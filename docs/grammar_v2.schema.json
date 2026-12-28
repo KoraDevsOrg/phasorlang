@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PhasorLang v2 / Kora-IR Machine-Readable Language Spec",
+  "version": "2.0.0",
+  "invariants": {
+    "zeroGC": true,
+    "maxHeapAllocBytesPerFrame": 0,
+    "memoryModel": "flat-soa-arena",
+    "defaultIdleMode": "reactive-dirty-only",
+    "targets": ["wasm", "wgsl", "c99", "pvm"]
+  },
+  "keywords": [
+    "import", "signal", "struct", "fn", "screen", "action",
+    "let", "if", "else", "while", "return"
+  ],
+  "types": ["f64", "f32", "i32", "bool", "vec3", "phasor", "field", "arena", "db", "pqc_key"],
+  "hardwareRegisters": {
+    "R228": "green_idle_mode (0.0=sleep when clean, 1.0=continuous)",
+    "R229": "cursor_style_code",
+    "R250": "viewport_width",
+    "R251": "viewport_height",
+    "R252": "pointer_x",
+    "R253": "pointer_y",
+    "R254": "pointer_primary_down",
+    "R255": "wheel_delta_y"
+  },
+  "intrinsics": {
+    "math": ["sin", "cos", "tan", "sqrt", "abs", "exp", "log", "floor", "pow"],
+    "soa": ["alloc_soa", "get_soa", "set_soa"],
+    "calculus": ["integrate", "diff", "cheb_eval", "plot_continuous"],
+    "graphics": ["cls", "rect", "circle", "line", "text", "text_num", "clip", "unclip"]
+  },
+  "irOps": [
+    "const", "load_global", "store_global", "load_local", "store_local",
+    "add", "sub", "mul", "div", "mod", "neg",
+    "eq", "ne", "lt", "le", "gt", "ge", "and", "or",
+    "sin", "cos", "tan", "sqrt", "abs", "exp", "log", "floor", "pow",
+    "alloc_soa", "get_soa", "set_soa",
+    "call", "if", "while", "return", "ui_cmd"
+  ]
+}

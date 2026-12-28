@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhasorLang v2 — Green AI & Sovereign Agent Studio (Zero-GC)</title>
+  <style>
+    :root {
+      --bg: #090d14; --panel: #111824; --card: #0c121b; --border: #223044;
+      --text: #e6edf3; --muted: #8b949e;
+      --cyan: #58a6ff; --green: #3fb950; --purple: #bc8cff; --amber: #f5b841; --red: #f85149;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      padding: 16px;
+    }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 15px; color: var(--cyan); }
+    .badge {
+      font-size: 11px; padding: 4px 10px; border-radius: 999px;
+      background: #0e2217; color: var(--green); border: 1px solid #235334; font-weight: 700;
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px;
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .title { font-size: 12px; color: var(--cyan); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+    .sub { font-size: 11px; color: var(--muted); line-height: 1.45; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button {
+      background: #172233; color: var(--text); border: 1px solid #2b3c54;
+      border-radius: 6px; padding: 7px 10px; font-family: inherit; font-size: 11px; cursor: pointer;
+    }
+    button:hover { background: #22344f; border-color: var(--cyan); }
+    button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; font-weight: 700; }
+    button.danger { background: #3b171b; border-color: var(--red); color: #ffb4b4; }
+    button.ok { background: #12331f; border-color: var(--green); color: #9df3b3; }
+    .canvases { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .cbox { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
+    .cbox span { display: block; font-size: 10px; color: var(--muted); margin-bottom: 6px; }
+    canvas { width: 100%; height: auto; border-radius: 4px; image-rendering: pixelated; display: block; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .stat { background: var(--card); border: 1px solid #1b2738; border-radius: 6px; padding: 7px; }
+    .stat .k { font-size: 9px; color: var(--muted); text-transform: uppercase; }
+    .stat .v { font-size: 13px; font-weight: 700; margin-top: 2px; }
+    .log {
+      background: #06090f; border: 1px solid var(--border); border-radius: 6px;
+      padding: 8px; font-size: 11px; height: 155px; overflow-y: auto; line-height: 1.5;
+    }
+    .ok-txt { color: var(--green); }
+    .err-txt { color: var(--red); }
+    .info-txt { color: var(--cyan); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🧠 PHASORLANG v2 · GREEN AI &amp; AGENT SANDBOX STUDIO (FASE 5)</h1>
+    <span class="badge">Zero-GC · 100% Offline · Sin Dependencias</span>
+  </header>
+
+  <div class="grid">
+    <!-- PANEL 1: ENTRENADOR KAN 388 BYTES EN TIEMPO REAL -->
+    <section class="card">
+      <div class="title">1. Entrenamiento Local KAN Espectral (388 Bytes)</div>
+      <div class="sub">
+        Entrena una red <strong>Kolmogorov-Arnold (97 parámetros = 388 B)</strong> en tu navegador sobre una superficie 2D no lineal y compárala contra la verdad exacta.
+      </div>
+      <div class="row">
+        <button class="primary" id="btnTrainWave">Entrenar: sin(πx)cos(πy)+0.3x²</button>
+        <button id="btnTrainGauss">Entrenar: exp(-2(x²+y²))</button>
+        <button id="btnTrainSaddle">Entrenar: x² - y²</button>
+      </div>
+      <div class="canvases">
+        <div class="cbox"><span>Verdad Exacta f(x, y)</span><canvas id="cvTrue" width="120" height="120"></canvas></div>
+        <div class="cbox"><span>Predicción KAN (388 B)</span><canvas id="cvPred" width="120" height="120"></canvas></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Tamaño KAN</div><div id="sKanBytes" class="v" style="color:var(--green)">388 B</div></div>
+        <div class="stat"><div class="k">Error MSE</div><div id="sKanMse" class="v" style="color:var(--cyan)">—</div></div>
+        <div class="stat"><div class="k">Tiempo Train</div><div id="sKanTime" class="v" style="color:var(--amber)">—</div></div>
+      </div>
+    </section>
+
+    <!-- PANEL 2: CUANTIZACIÓN BITNET 1.58-BIT TERNARIA (0 FMUL, 16x↓ RAM) -->
+    <section class="card">
+      <div class="title">2. Matriz BitNet 1.58-bit Ternaria (i2 · 0 FMUL)</div>
+      <div class="sub">
+        Cuantiza pesos FP32 a <strong>{-1, 0, +1}</strong> (2 bits/peso = <strong>16× menos RAM</strong>). Los píxeles oscuros (0) se saltan sin gastar energía; rojo = -1, verde = +1.
+      </div>
+      <div class="row">
+        <button class="primary" id="btnQuant">Generar &amp; Cuantizar Capa 64×64</button>
+      </div>
+      <div class="cbox">
+        <span>Mapa Visual de Pesos Ternarios {-1, 0, +1} (64×64 = 1 KB vs 16 KB FP32)</span>
+        <canvas id="cvBitnet" width="128" height="128" style="max-width:240px;margin:0 auto;"></canvas>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Ahorro RAM</div><div id="sBnRam" class="v" style="color:var(--green)">16.0x↓</div></div>
+        <div class="stat"><div class="k">Ceros Omitidos</div><div id="sBnSparsity" class="v" style="color:var(--amber)">—</div></div>
+        <div class="stat"><div class="k">Similitud Cos</div><div id="sBnCos" class="v" style="color:var(--cyan)">—</div></div>
+      </div>
+    </section>
+
+    <!-- PANEL 3: AGENTE LOCAL CON SANDBOX ESTRICTO DE RED -->
+    <section class="card">
+      <div class="title">3. Agente Autónomo con Sandbox de Permisos</div>
+      <div class="sub">
+        Integra cerebro KAN + memoria SSM O(1). Por seguridad estricta (<strong>GEMINI.md</strong>), toda salida a red externa está <strong>bloqueada por defecto</strong> hasta autorización explícita del usuario (1 solo uso).
+      </div>
+      <div class="row">
+        <button class="ok" id="btnToolLocal">Herramienta Local (Cálculo)</button>
+        <button class="danger" id="btnToolNet">Intentar Red Externa</button>
+        <button class="primary" id="btnGrantNet">Autorizar 1 Petición Red</button>
+      </div>
+      <div id="agentLog" class="log"></div>
+      <div class="stats">
+        <div class="stat"><div class="k">Acciones OK</div><div id="sAgOk" class="v" style="color:var(--green)">0</div></div>
+        <div class="stat"><div class="k">Bloqueadas</div><div id="sAgBlk" class="v" style="color:var(--red)">0</div></div>
+        <div class="stat"><div class="k">RAM Contexto SSM</div><div class="v" style="color:var(--cyan)">256 B O(1)</div></div>
+      </div>
+    </section>
+  </div>
+
+<script>
+(function() {
+  'use strict';
+
+
+// ============================================================================
+// COMPILER/GREEN_AI.JS — Motor de Inteligencia Artificial Verde Zero-GC
+// PhasorLang v2 / Kora-IR (Zero External Dependencies — Puro TypedArrays SoA)
+//
+// 4 Primitivas Científicas de Bajo Consumo Energético y Mínima RAM:
+//   1. ChebyshevKanZeroGC: Red Kolmogorov-Arnold entrenable con splines de
+//      Chebyshev en los bordes (10x menos parámetros que MLP, 0 B Heap).
+//   2. TernaryLinearI2ZeroGC: Capa cuantizada BitNet 1.58-bit (pesos ∈ {-1,0,+1}
+//      empaquetados a 2 bits/peso = 16x menos RAM vs FP32 y 0 FMUL internos!).
+//   3. SsmCellZeroGC: Modelo de Espacio de Estados (Mamba/SSM) con memoria O(1)
+//      constante sin importar la longitud del contexto (vs explosión KV-Cache).
+//   4. PhasorAgentZeroGC: Runtime de agente autónomo con sandbox estricto de
+//      permisos de red y hardware (cumple regla GEMINI.md: bloqueo por defecto).
+// ============================================================================
+
+// PRNG determinista rápido (xorshift32) para inicialización reproducible
+function makeRng(seed = 1337) {
+  let s = seed >>> 0;
+  return function nextFloat() {
+    s ^= (s << 13); s >>>= 0;
+    s ^= (s >>> 17); s >>>= 0;
+    s ^= (s << 5); s >>>= 0;
+    return (s / 4294967296.0);
+  };
+}
+
+// ============================================================================
+// 1. RED KAN ESPECTRAL ENTRENABLE ZERO-GC (Kolmogorov-Arnold Network)
+//    Arquitectura: inDim -> hiddenDim -> outDim
+//    Cada borde (i -> j) aprende una función univariada φ(x) = Σ c_k T_k(tanh(x))
+// ============================================================================
+class ChebyshevKanZeroGC {
+  constructor(inDim, hiddenDim, outDim, degree = 4, seed = 42) {
+    this.inDim = inDim;
+    this.hiddenDim = hiddenDim;
+    this.outDim = outDim;
+    this.degree = degree;
+    this.basisLen = degree + 1; // T_0..T_D
+
+    // Capa 1: inDim * hiddenDim * basisLen coeficientes
+    this.w1Len = inDim * hiddenDim * this.basisLen;
+    this.w1 = new Float32Array(this.w1Len);
+    this.b1 = new Float32Array(hiddenDim);
+
+    // Capa 2: hiddenDim * outDim * basisLen coeficientes
+    this.w2Len = hiddenDim * outDim * this.basisLen;
+    this.w2 = new Float32Array(this.w2Len);
+    this.b2 = new Float32Array(outDim);
+
+    // Buffers scratch preasignados (0 bytes Heap en forward y backward!)
+    this.u1 = new Float32Array(inDim);
+    this.t1 = new Float32Array(inDim * this.basisLen);
+    this.hPre = new Float32Array(hiddenDim);
+    this.u2 = new Float32Array(hiddenDim);
+    this.t2 = new Float32Array(hiddenDim * this.basisLen);
+    this.dt2 = new Float32Array(hiddenDim * this.basisLen); // dT_k/du para backprop exacto
+    this.out = new Float32Array(outDim);
+    this.dOut = new Float32Array(outDim);
+    this.dH = new Float32Array(hiddenDim);
+
+    // Inicialización analítica escalada (Xavier/Chebyshev)
+    const rng = makeRng(seed);
+    const s1 = 0.6 / Math.sqrt(inDim * this.basisLen);
+    const s2 = 0.6 / Math.sqrt(hiddenDim * this.basisLen);
+    for (let i = 0; i < this.w1Len; i++) this.w1[i] = (rng() * 2 - 1) * s1;
+    for (let i = 0; i < this.w2Len; i++) this.w2[i] = (rng() * 2 - 1) * s2;
+  }
+
+  get paramCount() {
+    return this.w1Len + this.hiddenDim + this.w2Len + this.outDim;
+  }
+
+  get modelBytes() {
+    return this.paramCount * 4; // Float32
+  }
+
+  _fillChebBasis(vals, count, outU, outT, outDt) {
+    const B = this.basisLen;
+    for (let i = 0; i < count; i++) {
+      const u = Math.tanh(vals[i]);
+      outU[i] = u;
+      const base = i * B;
+      outT[base] = 1.0;
+      if (B > 1) outT[base + 1] = u;
+      for (let k = 2; k < B; k++) {
+        outT[base + k] = 2.0 * u * outT[base + k - 1] - outT[base + k - 2];
+      }
+      if (outDt) {
+        // Derivadas analíticas dT_k(u)/du mediante recurrencia U_{k-1}(u)
+        outDt[base] = 0.0;
+        if (B > 1) outDt[base + 1] = 1.0;
+        if (B > 2) outDt[base + 2] = 4.0 * u;
+        for (let k = 3; k < B; k++) {
+          outDt[base + k] = 2.0 * outT[base + k - 1] + 2.0 * u * outDt[base + k - 1] - outDt[base + k - 2];
+        }
+      }
+    }
+  }
+
+  // Inferencia Zero-GC ABI void: escribe en this.out sin retornar float boxed a JS
+  forwardVoid(inputF32) {
+    const I = this.inDim, H = this.hiddenDim, O = this.outDim, B = this.basisLen;
+    this._fillChebBasis(inputF32, I, this.u1, this.t1, null);
+
+    // Capa 1: hPre[h] = b1[h] + Σ_i Σ_k W1[h,i,k] * T_k(tanh(x_i))
+    const w1 = this.w1, t1 = this.t1, hPre = this.hPre;
+    for (let h = 0; h < H; h++) {
+      let acc = this.b1[h];
+      const hOff = h * I * B;
+      for (let i = 0; i < I; i++) {
+        const wOff = hOff + i * B;
+        const tOff = i * B;
+        for (let k = 0; k < B; k++) {
+          acc += w1[wOff + k] * t1[tOff + k];
+        }
+      }
+      hPre[h] = acc;
+    }
+
+    this._fillChebBasis(hPre, H, this.u2, this.t2, this.dt2);
+
+    // Capa 2: out[o] = b2[o] + Σ_h Σ_k W2[o,h,k] * T_k(tanh(hPre_h))
+    const w2 = this.w2, t2 = this.t2, out = this.out;
+    for (let o = 0; o < O; o++) {
+      let acc = this.b2[o];
+      const oOff = o * H * B;
+      for (let h = 0; h < H; h++) {
+        const wOff = oOff + h * B;
+        const tOff = h * B;
+        for (let k = 0; k < B; k++) {
+          acc += w2[wOff + k] * t2[tOff + k];
+        }
+      }
+      out[o] = acc;
+    }
+  }
+
+  // Wrapper escalar de conveniencia
+  forward(inputF32) {
+    this.forwardVoid(inputF32);
+    return this.out[0];
+  }
+
+  // Paso de entrenamiento analítico (SGD Zero-GC): retorna error cuadrático del ejemplo
+  trainStep(inputF32, targetF32, lr) {
+    this.forward(inputF32);
+    const I = this.inDim, H = this.hiddenDim, O = this.outDim, B = this.basisLen;
+    let loss = 0.0;
+
+    for (let o = 0; o < O; o++) {
+      const diff = this.out[o] - targetF32[o];
+      this.dOut[o] = diff;
+      loss += diff * diff;
+    }
+
+    // Gradiente hacia capa oculta dH[h] = Σ_o dOut[o] * (Σ_k W2[o,h,k] * dT_k/du2) * (1 - u2^2)
+    const w2 = this.w2, t2 = this.t2, dt2 = this.dt2, u2 = this.u2, dH = this.dH;
+    for (let h = 0; h < H; h++) dH[h] = 0.0;
+
+    for (let o = 0; o < O; o++) {
+      const gOut = this.dOut[o];
+      this.b2[o] -= lr * gOut;
+      const oOff = o * H * B;
+      for (let h = 0; h < H; h++) {
+        const wOff = oOff + h * B;
+        const tOff = h * B;
+        let gradU = 0.0;
+        for (let k = 0; k < B; k++) {
+          const wVal = w2[wOff + k];
+          gradU += wVal * dt2[tOff + k];
+          w2[wOff + k] = wVal - lr * gOut * t2[tOff + k];
+        }
+        const tanhDeriv = 1.0 - u2[h] * u2[h];
+        dH[h] += gOut * gradU * tanhDeriv;
+      }
+    }
+
+    // Actualizar Capa 1
+    const w1 = this.w1, t1 = this.t1;
+    for (let h = 0; h < H; h++) {
+      const gh = dH[h];
+      this.b1[h] -= lr * gh;
+      const hOff = h * I * B;
+      for (let i = 0; i < I; i++) {
+        const wOff = hOff + i * B;
+        const tOff = i * B;
+        for (let k = 0; k < B; k++) {
+          w1[wOff + k] -= lr * gh * t1[tOff + k];
+        }
+      }
+    }
+
+    return loss / O;
+  }
+}
+
+// ============================================================================
+// 2. CAPA LINEAL CUANTIZADA BITNET 1.58-BIT TERNARIA (i2: 2 BITS/PESO, 0 FMUL!)
+//    Codificación de 2 bits por peso (4 pesos por byte en Uint8Array):
+//      00 (0) ->  0 (saltado = ahorro energético por dispersión!)
+//      01 (1) -> +1 (suma pura)
+//      10 (2) -> -1 (resta pura)
+// ============================================================================
+class TernaryLinearI2ZeroGC {
+  constructor(rows, cols) {
+    this.rows = rows;
+    this.cols = cols;
+    this.packedCols = Math.ceil(cols / 4);
+    this.packedW = new Uint8Array(rows * this.packedCols);
+    this.scale = 1.0;
+    this.zeroCount = 0;
+    this.nonZeroCount = 0;
+  }
+
+  get ramBytes() {
+    return this.packedW.byteLength + 8; // 16x menos que Float32Array(rows * cols)
+  }
+
+  get sparsityPct() {
+    const tot = this.rows * this.cols;
+    return tot > 0 ? Number(((this.zeroCount / tot) * 100).toFixed(2)) : 0;
+  }
+
+  /**
+   * Cuantiza una matriz FP32 a BitNet 1.58-bit {-1, 0, +1} usando absmean scaling:
+   *   γ = mean(|W|),  w_q = clip(round(w / γ), -1, 1)
+   */
+  quantizeFromFP32(fp32Weights) {
+    const total = this.rows * this.cols;
+    let absSum = 0.0;
+    for (let i = 0; i < total; i++) absSum += Math.abs(fp32Weights[i]);
+    const gamma = absSum > 1e-12 ? (absSum / total) : 1.0;
+    const invGamma = 1.0 / gamma;
+    this.scale = gamma;
+
+    this.packedW.fill(0);
+    let zeros = 0, nonZeros = 0;
+    const R = this.rows, C = this.cols, PC = this.packedCols;
+    const pw = this.packedW;
+
+    for (let r = 0; r < R; r++) {
+      const rowIn = r * C;
+      const rowOut = r * PC;
+      for (let c = 0; c < C; c++) {
+        const scaled = fp32Weights[rowIn + c] * invGamma;
+        let code = 0; // 0
+        if (scaled >= 0.5) { code = 1; nonZeros++; }      // +1
+        else if (scaled <= -0.5) { code = 2; nonZeros++; } // -1
+        else { zeros++; }
+        pw[rowOut + (c >> 2)] |= (code << ((c & 3) << 1));
+      }
+    }
+    this.zeroCount = zeros;
+    this.nonZeroCount = nonZeros;
+  }
+
+  /**
+   * Multiplicación Matriz-Vector SIN MULTIPLICACIONES INTERNAS (0 FMUL en bucle!)
+   * y Zero-GC (0 bytes Heap). Solo suma/resta y omite pesos 0.
+   */
+  matvecInto(inVecF32, outVecF32) {
+    const R = this.rows, C = this.cols, PC = this.packedCols;
+    const pw = this.packedW, scale = this.scale;
+    for (let r = 0; r < R; r++) {
+      let acc = 0.0;
+      const rowOff = r * PC;
+      let c = 0;
+      for (let pc = 0; pc < PC; pc++) {
+        const byte = pw[rowOff + pc];
+        if (byte === 0) { c += 4; continue; } // Salto rápido de 4 ceros a la vez!
+        // Desempaquetado de 4 pesos ternarios de 2 bits (0 FMUL)
+        const c0 = byte & 3;
+        if (c0 === 1) acc += inVecF32[c]; else if (c0 === 2) acc -= inVecF32[c];
+        if (c + 1 < C) {
+          const c1 = (byte >>> 2) & 3;
+          if (c1 === 1) acc += inVecF32[c + 1]; else if (c1 === 2) acc -= inVecF32[c + 1];
+        }
+        if (c + 2 < C) {
+          const c2 = (byte >>> 4) & 3;
+          if (c2 === 1) acc += inVecF32[c + 2]; else if (c2 === 2) acc -= inVecF32[c + 2];
+        }
+        if (c + 3 < C) {
+          const c3 = (byte >>> 6) & 3;
+          if (c3 === 1) acc += inVecF32[c + 3]; else if (c3 === 2) acc -= inVecF32[c + 3];
+        }
+        c += 4;
+      }
+      outVecF32[r] = acc * scale;
+    }
+  }
+}
+
+// ============================================================================
+// 3. STATE SPACE MODEL (SSM / MAMBA-STYLE) CON MEMORIA CONSTANTE O(1) ZERO-GC
+//    h_t = A_bar * h_{t-1} + B_bar * x_t,   y_t = sum(C * h_t) + D * x_t
+// ============================================================================
+class SsmCellZeroGC {
+  constructor(stateDim = 256, seed = 7) {
+    this.stateDim = stateDim;
+    this.h = new Float32Array(stateDim);     // Estado oculto fijo O(1) sin importar longitud de secuencia!
+    this.aBar = new Float32Array(stateDim);  // Decaimiento exponencial estable ∈ (0.85, 0.995)
+    this.bBar = new Float32Array(stateDim);
+    this.cVec = new Float32Array(stateDim);
+    this.dSkip = 0.25;
+
+    const rng = makeRng(seed);
+    for (let i = 0; i < stateDim; i++) {
+      this.aBar[i] = 0.85 + 0.145 * rng();
+      this.bBar[i] = (rng() * 2 - 1) * 0.15;
+      this.cVec[i] = (rng() * 2 - 1) * (1.0 / Math.sqrt(stateDim));
+    }
+  }
+
+  get stateRamBytes() {
+    return this.h.byteLength; // Constante sin importar si procesa 100 o 10,000,000 tokens!
+  }
+
+  reset() {
+    this.h.fill(0.0);
+  }
+
+  step(tokenScalar) {
+    const N = this.stateDim;
+    const h = this.h, A = this.aBar, B = this.bBar, C = this.cVec;
+    let y = this.dSkip * tokenScalar;
+    for (let i = 0; i < N; i++) {
+      const nh = A[i] * h[i] + B[i] * tokenScalar;
+      h[i] = nh;
+      y += C[i] * nh;
+    }
+    return y;
+  }
+}
+
+// ============================================================================
+// 4. PHASOR AGENT RUNTIME ZERO-GC CON SANDBOX ESTRICTO DE PERMISOS DE RED/HW
+//    Directriz GEMINI.md: toda petición de red externa bloqueada por defecto
+//    hasta autorización explícita del usuario.
+// ============================================================================
+const AGENT_CAP = {
+  LOCAL_MATH: 1,
+  LOCAL_DB: 2,
+  ROBOT_ACTUATOR: 4,
+  NET_EXTERNAL: 8
+};
+
+const AGENT_ERR = {
+  OK: 0,
+  ERR_UNKNOWN_TOOL: -1,
+  ERR_NET_PERMISSION_REQUIRED: -2,
+  ERR_CAPABILITY_DENIED: -3
+};
+
+class PhasorAgentZeroGC {
+  constructor(opts = {}) {
+    this.name = opts.name || 'kora_local_agent';
+    this.brainKan = opts.brainKan || new ChebyshevKanZeroGC(2, 6, 1, 4);
+    this.memorySsm = opts.memorySsm || new SsmCellZeroGC(64);
+    // Por defecto SOLO capacidades locales; NET_EXTERNAL = 0 (prohibido sin consentimiento)
+    this.grantedMask = (opts.grantedMask !== undefined)
+      ? (opts.grantedMask & ~AGENT_CAP.NET_EXTERNAL)
+      : (AGENT_CAP.LOCAL_MATH | AGENT_CAP.LOCAL_DB);
+    this.netAuthorizedOnce = false;
+    this.tools = new Map();
+    this.sensorBuf = new Float32Array(4);
+    this.blockedAttempts = 0;
+    this.executedActions = 0;
+  }
+
+  registerTool(id, requiredCap, handler) {
+    this.tools.set(id, { requiredCap, handler });
+  }
+
+  // Solicitud explícita del usuario para autorizar 1 petición de red o habilitar capacidad
+  authorizeNetwork(userApproved) {
+    this.netAuthorizedOnce = Boolean(userApproved);
+  }
+
+  perceiveAndDecide(s0, s1) {
+    this.sensorBuf[0] = s0;
+    this.sensorBuf[1] = s1;
+    const score = this.brainKan.forward(this.sensorBuf);
+    const ctx = this.memorySsm.step(score);
+    return ctx;
+  }
+
+  invokeTool(toolId, argValue) {
+    const tool = this.tools.get(toolId);
+    if (!tool) return { code: AGENT_ERR.ERR_UNKNOWN_TOOL, value: 0 };
+
+    if ((tool.requiredCap & AGENT_CAP.NET_EXTERNAL) !== 0) {
+      if (!this.netAuthorizedOnce) {
+        this.blockedAttempts++;
+        return { code: AGENT_ERR.ERR_NET_PERMISSION_REQUIRED, value: 0 };
+      }
+      // Permiso de un solo uso consumido por seguridad estricta
+      this.netAuthorizedOnce = false;
+    } else if ((this.grantedMask & tool.requiredCap) === 0) {
+      this.blockedAttempts++;
+      return { code: AGENT_ERR.ERR_CAPABILITY_DENIED, value: 0 };
+    }
+
+    this.executedActions++;
+    return { code: AGENT_ERR.OK, value: tool.handler(argValue) };
+  }
+}
+
+
+
+
+  function heatColor(v) {
+    const t = Math.max(0, Math.min(1, (v + 1.2) / 2.4));
+    const r = Math.round(25 + 225 * Math.pow(t, 1.5));
+    const g = Math.round(45 + 190 * Math.sin(t * Math.PI));
+    const b = Math.round(230 * (1 - t) + 40);
+    return [r, g, b];
+  }
+
+  function renderSurface(canvasId, fnEval) {
+    const cv = document.getElementById(canvasId);
+    const ctx = cv.getContext('2d');
+    const w = cv.width, h = cv.height;
+    const img = ctx.createImageData(w, h);
+    let p = 0;
+    for (let j = 0; j < h; j++) {
+      const y = 1.0 - (2.0 * j) / (h - 1);
+      for (let i = 0; i < w; i++) {
+        const x = -1.0 + (2.0 * i) / (w - 1);
+        const [r, g, b] = heatColor(fnEval(x, y));
+        img.data[p++] = r; img.data[p++] = g; img.data[p++] = b; img.data[p++] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  let activeKan = new ChebyshevKanZeroGC(2, 6, 1, 4, 101);
+
+  function trainSurface(fnTarget) {
+    activeKan = new ChebyshevKanZeroGC(2, 6, 1, 4, 101);
+    const N = 196;
+    const xs = new Float32Array(N * 2), ys = new Float32Array(N);
+    let idx = 0;
+    for (let i = 0; i < 14; i++) {
+      const x = -0.95 + (1.9 * i) / 13;
+      for (let j = 0; j < 14; j++) {
+        const y = -0.95 + (1.9 * j) / 13;
+        xs[idx * 2] = x; xs[idx * 2 + 1] = y;
+        ys[idx] = fnTarget(x, y); idx++;
+      }
+    }
+    const inp = new Float32Array(2), tgt = new Float32Array(1);
+    const t0 = performance.now();
+    let mse = 0;
+    for (let ep = 0; ep < 130; ep++) {
+      const lr = 0.016 * (1 - ep / 155);
+      mse = 0;
+      for (let s = 0; s < N; s++) {
+        inp[0] = xs[s * 2]; inp[1] = xs[s * 2 + 1]; tgt[0] = ys[s];
+        mse += activeKan.trainStep(inp, tgt, lr);
+      }
+      mse /= N;
+    }
+    const dt = performance.now() - t0;
+    document.getElementById('sKanBytes').textContent = activeKan.modelBytes + ' B';
+    document.getElementById('sKanMse').textContent = mse.toFixed(5);
+    document.getElementById('sKanTime').textContent = dt.toFixed(1) + ' ms';
+
+    renderSurface('cvTrue', fnTarget);
+    renderSurface('cvPred', (x, y) => { inp[0] = x; inp[1] = y; return activeKan.forward(inp); });
+  }
+
+  document.getElementById('btnTrainWave').onclick = () => trainSurface((x, y) => Math.sin(Math.PI * x) * Math.cos(Math.PI * y) + 0.3 * x * x);
+  document.getElementById('btnTrainGauss').onclick = () => trainSurface((x, y) => Math.exp(-2.2 * (x * x + y * y)));
+  document.getElementById('btnTrainSaddle').onclick = () => trainSurface((x, y) => x * x - y * y);
+
+  // Panel 2: BitNet 1.58-bit
+  let seedCounter = 2026;
+  function runBitnetDemo() {
+    const R = 64, C = 64;
+    const rng = makeRng(seedCounter++);
+    const fp32 = new Float32Array(R * C);
+    for (let i = 0; i < fp32.length; i++) fp32[i] = (rng() + rng() + rng() - 1.5) * 0.45;
+    const bn = new TernaryLinearI2ZeroGC(R, C);
+    bn.quantizeFromFP32(fp32);
+
+    const vIn = new Float32Array(C);
+    for (let i = 0; i < C; i++) vIn[i] = Math.sin(i * 0.2);
+    const outF = new Float32Array(R), outI = new Float32Array(R);
+    for (let r = 0; r < R; r++) {
+      let s = 0; for (let c = 0; c < C; c++) s += fp32[r * C + c] * vIn[c]; outF[r] = s;
+    }
+    bn.matvecInto(vIn, outI);
+    let dot = 0, nA = 0, nB = 0;
+    for (let i = 0; i < R; i++) { dot += outF[i] * outI[i]; nA += outF[i] * outF[i]; nB += outI[i] * outI[i]; }
+    const cos = dot / (Math.sqrt(nA) * Math.sqrt(nB));
+
+    document.getElementById('sBnRam').textContent = (fp32.byteLength / bn.ramBytes).toFixed(1) + 'x↓';
+    document.getElementById('sBnSparsity').textContent = bn.sparsityPct + '%';
+    document.getElementById('sBnCos').textContent = cos.toFixed(4);
+
+    const cv = document.getElementById('cvBitnet');
+    const ctx = cv.getContext('2d');
+    for (let r = 0; r < R; r++) {
+      for (let c = 0; c < C; c++) {
+        const byte = bn.packedW[r * bn.packedCols + (c >> 2)];
+        const code = (byte >>> ((c & 3) << 1)) & 3;
+        ctx.fillStyle = code === 1 ? '#3fb950' : (code === 2 ? '#f85149' : '#0b1018');
+        ctx.fillRect(c * 2, r * 2, 2, 2);
+      }
+    }
+  }
+  document.getElementById('btnQuant').onclick = runBitnetDemo;
+
+  // Panel 3: Agent Sandbox
+  const agent = new PhasorAgentZeroGC({ name: 'kora_studio_agent', brainKan: activeKan });
+  agent.registerTool('local_calc', AGENT_CAP.LOCAL_MATH, (x) => Math.sin(x) * 42.0);
+  agent.registerTool('net_sync', AGENT_CAP.NET_EXTERNAL, (x) => x * 100.0);
+
+  const logEl = document.getElementById('agentLog');
+  function logLine(cls, msg) {
+    const div = document.createElement('div');
+    div.className = cls;
+    div.textContent = msg;
+    logEl.appendChild(div);
+    logEl.scrollTop = logEl.scrollHeight;
+    document.getElementById('sAgOk').textContent = agent.executedActions;
+    document.getElementById('sAgBlk').textContent = agent.blockedAttempts;
+  }
+
+  document.getElementById('btnToolLocal').onclick = () => {
+    const score = agent.perceiveAndDecide(0.3, -0.2);
+    const res = agent.invokeTool('local_calc', score);
+    logLine('ok-txt', '[OK] local_calc ejecutado (0 red) -> ' + res.value.toFixed(4));
+  };
+  document.getElementById('btnToolNet').onclick = () => {
+    const res = agent.invokeTool('net_sync', 1.0);
+    if (res.code === AGENT_ERR.OK) {
+      logLine('ok-txt', '[OK] Petición red autorizada ejecutada -> permiso revocado automáticamente (auto-relock).');
+    } else {
+      logLine('err-txt', '[BLOQUEADO] ERR_NET_PERMISSION_REQUIRED: el agente requiere autorización explícita del usuario.');
+    }
+  };
+  document.getElementById('btnGrantNet').onclick = () => {
+    agent.authorizeNetwork(true);
+    logLine('info-txt', '[USUARIO] Permiso de red otorgado para 1 sola petición.');
+  };
+
+  logLine('info-txt', '[BOOT] Agente local listo. Permiso de red externa = BLOQUEADO.');
+  trainSurface((x, y) => Math.sin(Math.PI * x) * Math.cos(Math.PI * y) + 0.3 * x * x);
+  runBitnetDemo();
+})();
+</script>
+</body>
+</html>

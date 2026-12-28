@@ -1,0 +1,108 @@
+'use strict';
+
+// ============================================================================
+// LAB/RUNNER.JS — Orquestador Oficial del Laboratorio Científico PhasorLang v2
+// Uso: node --expose-gc lab/runner.js
+// ============================================================================
+
+const { saveJson, appendHistory } = require('./harness');
+const { runExperiment1 } = require('./experiments/exp01_zero_gc_runtime');
+const { runExperiment2 } = require('./experiments/exp02_continuous_calculus');
+const { runExperiment3 } = require('./experiments/exp03_compiler_wasm_vs_js_java');
+const { runExperiment4 } = require('./experiments/exp04_phasordb_pqc_p2p');
+const { runExperiment5 } = require('./experiments/exp05_gpu_continuous_rendering');
+const { runExperiment6 } = require('./experiments/exp06_green_ai_agents');
+const { runExperiment7 } = require('./experiments/exp07_text_to_video_avatar');
+const { runExperiment8 } = require('./experiments/exp08_robotics_hal_wasm_c99');
+
+async function main() {
+  if (typeof global.gc !== 'function') {
+    console.warn('⚠️  Advertencia: Ejecuta con `node --expose-gc lab/runner.js` para mediciones estrictas de Heap/GC.');
+  }
+
+  console.log('==============================================================================================');
+  console.log('  PHASORLANG v2 / KORA-IR — LABORATORIO CIENTÍFICO DE BENCHMARKS E INVARIANTES ZERO-GC        ');
+  console.log('==============================================================================================');
+
+  const exp1 = runExperiment1();
+  const exp2 = runExperiment2();
+  const exp3 = await runExperiment3();
+  const exp4 = runExperiment4();
+  const exp5 = runExperiment5();
+  const exp6 = runExperiment6();
+  const exp7 = runExperiment7();
+  const exp8 = await runExperiment8();
+
+  const summary = {
+    timestamp: new Date().toISOString(),
+    nodeVersion: process.version,
+    platform: process.platform,
+    arch: process.arch,
+    experiments: {
+      exp01: exp1,
+      exp02: exp2,
+      exp03: exp3,
+      exp04: exp4,
+      exp05: exp5,
+      exp06: exp6,
+      exp07: exp7,
+      exp08: exp8
+    },
+    allGatesPassed: false
+  };
+
+  const gateChecks = [];
+  for (const [k, v] of Object.entries(exp1.gates)) gateChecks.push([`exp01.${k}`, v]);
+  for (const [k, v] of Object.entries(exp2.gates)) gateChecks.push([`exp02.${k}`, v]);
+  for (const [k, v] of Object.entries(exp3.gates)) gateChecks.push([`exp03.${k}`, v]);
+  for (const [k, v] of Object.entries(exp4.gates)) gateChecks.push([`exp04.${k}`, v]);
+  for (const [k, v] of Object.entries(exp5.gates)) gateChecks.push([`exp05.${k}`, v]);
+  for (const [k, v] of Object.entries(exp6.gates)) gateChecks.push([`exp06.${k}`, v]);
+  for (const [k, v] of Object.entries(exp7.gates)) gateChecks.push([`exp07.${k}`, v]);
+  for (const [k, v] of Object.entries(exp8.gates)) gateChecks.push([`exp08.${k}`, v]);
+
+  const failed = gateChecks.filter(([, pass]) => !pass);
+  summary.allGatesPassed = failed.length === 0;
+
+  saveJson('latest_report.json', summary);
+  appendHistory({
+    timestamp: summary.timestamp,
+    allGatesPassed: summary.allGatesPassed,
+    exp01_chronos_p50Us: exp1.workloads['chronos_ide.ph'].v2.p50Us,
+    exp01_chronos_heapB: exp1.workloads['chronos_ide.ph'].v2.heapBytesPerIter,
+    exp01_runtimeBytes: exp1.runtimeSize.v2Bytes,
+    exp01_greenIdleSavingsPct: exp1.greenIdle.energyCycleSavingsPct,
+    exp02_gaussian_err: exp2.cases.gaussian_non_elementary.continuousSpectral.maxError,
+    exp02_gaussian_evalReduction: exp2.cases.gaussian_non_elementary.improvements.funcEvalReductionFactor,
+    exp03_wasm_p50Us: exp3.wasm.p50Us,
+    exp03_wasm_bytes: exp3.wasm.binaryBytes,
+    exp03_wasm_speedupVsPvm: exp3.comparisons.speedupWasmVsPvm,
+    exp03_irCodeReductionPct: exp3.codeSizeOptimization.reductionPct,
+    exp04_p2pDeltaBytes: exp4.wireEfficiency.phasorDeltaBytes,
+    exp04_bandwidthSavedPct: exp4.wireEfficiency.bandwidthSavedPct,
+    exp04_p2pHeapB: exp4.performance.phasorPqcP2P.heapBytesPerTx,
+    exp05_maxGpuUniformBytes: exp5.maxGpuActiveUniformBytes,
+    exp05_standaloneAppBytes: exp5.standaloneAppBytes,
+    exp06_kanParams: exp6.kanVsMlp.kanParams,
+    exp06_kanFinalMse: exp6.kanVsMlp.kanFinalMse,
+    exp06_bitnetRamReduction: exp6.bitnet158.ramReductionFactor,
+    exp06_ssmContextReduction: exp6.ssmVsKvCache.ramReductionFactor,
+    exp07_zeroStorageRatioH264: exp7.zeroStorageComparison.compressionRatioVsH264,
+    exp07_audioRealTimeFactor: exp7.formantAudioSynth.realTimeSpeedFactor,
+    exp08_robotWasmBytes: exp8.wasmBinaryBytes,
+    exp08_robotTickP50Us: exp8.performance.wasmTickP50Us
+  });
+
+  console.log('\n==============================================================================================');
+  console.log(`  VEREDICTO DEL LABORATORIO: ${summary.allGatesPassed ? '✅ TODOS LOS GATES APROBADOS' : '❌ GATES FALLIDOS: ' + failed.map(f => f[0]).join(', ')}`);
+  console.log('==============================================================================================');
+
+  if (!summary.allGatesPassed) {
+    process.exitCode = 1;
+  }
+}
+
+main().catch(err => {
+  console.error(err);
+  process.exit(1);
+});

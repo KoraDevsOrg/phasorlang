@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PhasorLang v2 — Gemelo Digital Robótico WASM + Firmware C99 Embebido</title>
+  <style>
+    :root {
+      --bg: #090d14; --panel: #111824; --card: #0c121b; --border: #223044;
+      --text: #e6edf3; --muted: #8b949e;
+      --cyan: #58a6ff; --green: #3fb950; --purple: #bc8cff; --amber: #f5b841; --red: #f85149;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      overflow: hidden;
+    }
+    .app { display: grid; grid-template-columns: 350px 1fr; width: 100%; height: 100%; }
+    .sidebar {
+      background: var(--panel); border-right: 1px solid var(--border);
+      padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+    }
+    .brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .brand h1 { font-size: 13px; margin: 0; color: var(--cyan); }
+    .pill {
+      font-size: 10px; padding: 3px 8px; border-radius: 999px; font-weight: 700;
+      border: 1px solid #235334; background: #0e2217; color: var(--green);
+    }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .card-title { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px; }
+    .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    button {
+      background: #172233; color: var(--text); border: 1px solid #2b3c54;
+      border-radius: 6px; padding: 6px 9px; font-family: inherit; font-size: 11px; cursor: pointer;
+    }
+    button:hover { background: #22344f; border-color: var(--cyan); }
+    button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; font-weight: 700; }
+    button.ok { background: #12331f; border-color: var(--green); color: #9df3b3; font-weight: 700; }
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .metric { background: #090d14; border: 1px solid #1b2738; border-radius: 6px; padding: 7px; }
+    .metric .k { font-size: 9px; color: var(--muted); text-transform: uppercase; }
+    .metric .v { font-size: 12px; font-weight: 700; margin-top: 2px; }
+    .stage { display: grid; grid-template-rows: 1fr 135px; width: 100%; height: 100%; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .pwm-strip { background: #070b11; border-top: 1px solid var(--border); position: relative; }
+    .hex-bar {
+      font-size: 10px; color: var(--amber); background: #070b11; border: 1px solid #1b2738;
+      border-radius: 6px; padding: 6px; word-break: break-all;
+    }
+    @media (max-width: 768px) {
+      .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+      .sidebar { max-height: 44vh; border-right: none; border-bottom: 1px solid var(--border); padding: 10px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <h1>🤖 PHASOR v2 · ROBÓTICA WASM+C99</h1>
+      <span class="pill">WASM 2975 B</span>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Control de Cinemática (Mismo Código .ph → WASM/C99)</div>
+      <div class="row">
+        <button id="btnElbow" class="primary">Codo: ARRIBA</button>
+        <button id="btnDemoOrbit">Auto-Trayectoria</button>
+        <button id="btnReset">Reset</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Hardware Real &amp; Firmware Embebido (ESP32 / STM32)</div>
+      <div class="row">
+        <button id="btnSerial" class="ok" style="flex:1">🔌 Conectar WebSerial (16B)</button>
+        <button id="btnDownloadC99" class="primary">⬇ Firmware C99</button>
+      </div>
+      <div id="serialStatus" style="font-size:10px;color:var(--muted);margin-top:6px;">
+        Trama binaria PHR2 (16 bytes + CRC-16) lista para UART/USB/BLE:
+      </div>
+      <div id="hexFrame" class="hex-bar" style="margin-top:4px;">50 48 ...</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Telemetría WASM en Vivo (Zero-GC SoA)</div>
+      <div class="metrics">
+        <div class="metric"><div class="k">Junta 1 (θ1)</div><div id="mTh1" class="v" style="color:var(--cyan)">0.0°</div></div>
+        <div class="metric"><div class="k">Junta 2 (θ2)</div><div id="mTh2" class="v" style="color:var(--purple)">0.0°</div></div>
+        <div class="metric"><div class="k">Servo 1 PWM</div><div id="mPwm1" class="v" style="color:var(--green)">1500 µs</div></div>
+        <div class="metric"><div class="k">Servo 2 PWM</div><div id="mPwm2" class="v" style="color:var(--amber)">1500 µs</div></div>
+        <div class="metric"><div class="k">Efector (X, Y)</div><div id="mEff" class="v">0.00, 0.00</div></div>
+        <div class="metric"><div class="k">Tick WASM</div><div id="mTickUs" class="v" style="color:var(--green)">—</div></div>
+      </div>
+    </div>
+
+    <div style="font-size:10px;color:var(--muted);line-height:1.45;">
+      Haz clic o arrastra sobre el área de trabajo para mover el objetivo del brazo.<br/>
+      El control FK/IK + PID + PWM corre <strong>dentro del binario WebAssembly (2975 B)</strong> compilado desde <code>robot_arm_controller.ph</code>.
+    </div>
+  </aside>
+
+  <main class="stage">
+    <canvas id="armCanvas" style="cursor:crosshair"></canvas>
+    <div class="pwm-strip">
+      <canvas id="pwmCanvas"></canvas>
+    </div>
+  </main>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+
+// ============================================================================
+// COMPILER/ROBOTICS_HAL.JS — Protocolo Binario Determinista 16-Bytes (PHR2)
+//                            para WebSerial / WebUSB / BLE / UART / CAN / ROS2
+// PhasorLang v2 / Kora-IR [Fase 7: HAL Multi-Dispositivo & Robótica Zero-GC]
+//
+// Formato de Trama de 16 bytes exactos (0 allocations en ruta caliente):
+//   [0..1]   Magic u16  = 0x5048 ("PH")
+//   [2..3]   Seq   u16  = contador monotónico de trama
+//   [4..5]   PWM0  u16  = pulso servo 1 en microsegundos (500..2500 µs)
+//   [6..7]   PWM1  u16  = pulso servo 2 en microsegundos (500..2500 µs)
+//   [8..9]   PWM2  u16  = pulso servo 3 en microsegundos (500..2500 µs)
+//   [10..11] PWM3  u16  = pulso servo 4 en microsegundos (500..2500 µs)
+//   [12..13] Flags u16  = bit0=ENABLE, bit1=ESTOP, bit2=CLOSED_LOOP
+//   [14..15] CRC16 u16  = CRC-16/CCITT-FALSE sobre bytes [0..13]
+// ============================================================================
+
+const ROBOT_FRAME_BYTES = 16;
+const ROBOT_MAGIC_HI = 0x50;
+const ROBOT_MAGIC_LO = 0x48;
+
+function crc16Ccitt(buf, len) {
+  let crc = 0xFFFF;
+  for (let i = 0; i < len; i++) {
+    crc ^= (buf[i] << 8);
+    for (let b = 0; b < 8; b++) {
+      if ((crc & 0x8000) !== 0) crc = ((crc << 1) ^ 0x1021) & 0xFFFF;
+      else crc = (crc << 1) & 0xFFFF;
+    }
+  }
+  return crc;
+}
+
+/**
+ * Empaqueta 4 canales PWM + secuencia + flags en un Uint8Array(16) preasignado (0 B Heap).
+ */
+function encodeRobotFrameZeroGC(seq, pwm0, pwm1, pwm2, pwm3, flags, out16) {
+  const s = seq & 0xFFFF;
+  const p0 = Math.max(500, Math.min(2500, pwm0 | 0));
+  const p1 = Math.max(500, Math.min(2500, pwm1 | 0));
+  const p2 = Math.max(500, Math.min(2500, pwm2 | 0));
+  const p3 = Math.max(500, Math.min(2500, pwm3 | 0));
+  const fl = flags & 0xFFFF;
+
+  out16[0] = ROBOT_MAGIC_HI; out16[1] = ROBOT_MAGIC_LO;
+  out16[2] = s & 0xFF;  out16[3] = (s >>> 8) & 0xFF;
+  out16[4] = p0 & 0xFF; out16[5] = (p0 >>> 8) & 0xFF;
+  out16[6] = p1 & 0xFF; out16[7] = (p1 >>> 8) & 0xFF;
+  out16[8] = p2 & 0xFF; out16[9] = (p2 >>> 8) & 0xFF;
+  out16[10] = p3 & 0xFF; out16[11] = (p3 >>> 8) & 0xFF;
+  out16[12] = fl & 0xFF; out16[13] = (fl >>> 8) & 0xFF;
+
+  const crc = crc16Ccitt(out16, 14);
+  out16[14] = crc & 0xFF;
+  out16[15] = (crc >>> 8) & 0xFF;
+  return ROBOT_FRAME_BYTES;
+}
+
+/**
+ * Decodifica y valida CRC-16 sobre un Uint8Array(16) escribiendo 6 valores en outU16[0..5]
+ * ([seq, pwm0, pwm1, pwm2, pwm3, flags]). Retorna 1 si válido, 0 si corrupto (0 B Heap).
+ */
+function decodeRobotFrameZeroGC(in16, outU16) {
+  if (in16[0] !== ROBOT_MAGIC_HI || in16[1] !== ROBOT_MAGIC_LO) return 0;
+  const expected = crc16Ccitt(in16, 14);
+  const got = in16[14] | (in16[15] << 8);
+  if (expected !== got) return 0;
+
+  outU16[0] = in16[2] | (in16[3] << 8);
+  outU16[1] = in16[4] | (in16[5] << 8);
+  outU16[2] = in16[6] | (in16[7] << 8);
+  outU16[3] = in16[8] | (in16[9] << 8);
+  outU16[4] = in16[10] | (in16[11] << 8);
+  outU16[5] = in16[12] | (in16[13] << 8);
+  return 1;
+}
+
+
+
+
+  const WASM_B64 = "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";
+  const C99_FIRMWARE = "/* Auto-generated by PhasorLang v2 / Kora-IR C99 Zero-Heap Emitter */\n#include <math.h>\n#include <stdint.h>\n\n#define PHASOR_HEAP_CAP 256\nstatic double ph_heap[PHASOR_HEAP_CAP];\nstatic double ph_hw_regs[256];\nstatic int32_t ph_heap_ptr = 0;\n\nstatic inline double ph_alloc_soa(double fields, double cap) {\n  int32_t base = ph_heap_ptr;\n  ph_heap_ptr += (int32_t)fields * (int32_t)cap;\n  return (double)base;\n}\nstatic inline double ph_get_soa(double base, double field, double idx, double cap) {\n  int32_t off = (int32_t)base + (int32_t)field * (int32_t)cap + (int32_t)idx;\n  return (off >= 0 && off < PHASOR_HEAP_CAP) ? ph_heap[off] : 0.0;\n}\nstatic inline double ph_set_soa(double base, double field, double idx, double cap, double val) {\n  int32_t off = (int32_t)base + (int32_t)field * (int32_t)cap + (int32_t)idx;\n  if (off >= 0 && off < PHASOR_HEAP_CAP) ph_heap[off] = val;\n  return val;\n}\n\nstatic double ph_L1 = 0.0;\nstatic double ph_L2 = 0.0;\nstatic double ph_kp = 0.0;\nstatic double ph_ki = 0.0;\nstatic double ph_kd = 0.0;\nstatic double ph_state_arena = 0.0;\n\ndouble ph_clamp(double ph_v, double ph_lo, double ph_hi);\ndouble ph_atan_unit(double ph_z);\ndouble ph_atan2_fast(double ph_y, double ph_x);\ndouble ph_fk_elbow_x(double ph_th1);\ndouble ph_fk_elbow_y(double ph_th1);\ndouble ph_fk_eff_x(double ph_th1, double ph_th2);\ndouble ph_fk_eff_y(double ph_th1, double ph_th2);\ndouble ph_solve_ik_th2(double ph_tx, double ph_ty, double ph_elbow_up);\ndouble ph_solve_ik_th1(double ph_tx, double ph_ty, double ph_th2);\ndouble ph_rad_to_pwm_us(double ph_rad);\nvoid ph_robot_reset(void);\nvoid ph_robot_tick(double ph_tx, double ph_ty, double ph_dt, double ph_elbow_up);\n\nvoid ph_init(void) {\n  ph_heap_ptr = 0;\n  ph_L1 = 1.2;\n  ph_L2 = 1.0;\n  ph_kp = 38.0;\n  ph_ki = 5.0;\n  ph_kd = 7.2;\n  ph_state_arena = ph_alloc_soa(1.0, 16.0);\n}\n\ndouble ph_clamp(double ph_v, double ph_lo, double ph_hi) {\n  if ((((double)((ph_v) < (ph_lo)))) != 0.0) {\n    return ph_lo;\n  }\n  if ((((double)((ph_v) > (ph_hi)))) != 0.0) {\n    return ph_hi;\n  }\n  return ph_v;\n  return 0.0;\n}\n\ndouble ph_atan_unit(double ph_z) {\n  double ph_z2 = 0.0;\n  ph_z2 = ((ph_z) * (ph_z));\n  return ((ph_z) * (((0.999866) + (((ph_z2) * (((-0.3302995) + (((ph_z2) * (((0.180141) + (((ph_z2) * (((-0.085133) + (((ph_z2) * (0.0208351))))))))))))))))));\n  return 0.0;\n}\n\ndouble ph_atan2_fast(double ph_y, double ph_x) {\n  double ph_ax = 0.0;\n  double ph_ay = 0.0;\n  double ph_pi = 0.0;\n  double ph_half_pi = 0.0;\n  double ph_a = 0.0;\n  ph_ax = fabs(ph_x);\n  ph_ay = fabs(ph_y);\n  ph_pi = 3.141592653589793;\n  ph_half_pi = 1.5707963267948966;\n  if ((((double)((((double)((ph_ax) < (1e-7)))) && (((double)((ph_ay) < (1e-7))))))) != 0.0) {\n    return 0.0;\n  }\n  if ((((double)((ph_ax) >= (ph_ay)))) != 0.0) {\n    ph_a = ph_atan_unit(((ph_y) / (ph_x)));\n    if ((((double)((ph_x) < (0.0)))) != 0.0) {\n      if ((((double)((ph_y) >= (0.0)))) != 0.0) {\n        return ((ph_a) + (ph_pi));\n      }\n      return ((ph_a) - (ph_pi));\n    }\n    return ph_a;\n  }\n  ph_a = ph_atan_unit(((ph_x) / (ph_y)));\n  if ((((double)((ph_y) > (0.0)))) != 0.0) {\n    return ((ph_half_pi) - (ph_a));\n  }\n  return (((-(ph_half_pi))) - (ph_a));\n  return 0.0;\n}\n\ndouble ph_fk_elbow_x(double ph_th1) {\n  return ((ph_L1) * (cos(ph_th1)));\n  return 0.0;\n}\n\ndouble ph_fk_elbow_y(double ph_th1) {\n  return ((ph_L1) * (sin(ph_th1)));\n  return 0.0;\n}\n\ndouble ph_fk_eff_x(double ph_th1, double ph_th2) {\n  return ((((ph_L1) * (cos(ph_th1)))) + (((ph_L2) * (cos(((ph_th1) + (ph_th2)))))));\n  return 0.0;\n}\n\ndouble ph_fk_eff_y(double ph_th1, double ph_th2) {\n  return ((((ph_L1) * (sin(ph_th1)))) + (((ph_L2) * (sin(((ph_th1) + (ph_th2)))))));\n  return 0.0;\n}\n\ndouble ph_solve_ik_th2(double ph_tx, double ph_ty, double ph_elbow_up) {\n  double ph_dist = 0.0;\n  double ph_max_r = 0.0;\n  double ph_min_r = 0.0;\n  double ph_r = 0.0;\n  double ph_cos_th2 = 0.0;\n  double ph_sin_th2 = 0.0;\n  ph_dist = sqrt(fabs(((((ph_tx) * (ph_tx))) + (((ph_ty) * (ph_ty))))));\n  ph_max_r = ((((ph_L1) + (ph_L2))) - (0.02));\n  ph_min_r = ((fabs(((ph_L1) - (ph_L2)))) + (0.02));\n  ph_r = ph_clamp(ph_dist, ph_min_r, ph_max_r);\n  ph_cos_th2 = ph_clamp(((((((((ph_r) * (ph_r))) - (((ph_L1) * (ph_L1))))) - (((ph_L2) * (ph_L2))))) / (((((2.0) * (ph_L1))) * (ph_L2)))), -1.0, 1.0);\n  ph_sin_th2 = sqrt(fabs(ph_clamp(((1.0) - (((ph_cos_th2) * (ph_cos_th2)))), 0.0, 1.0)));\n  if ((((double)((ph_elbow_up) == (0.0)))) != 0.0) {\n    ph_sin_th2 = (-(ph_sin_th2));\n  }\n  return ph_atan2_fast(ph_sin_th2, ph_cos_th2);\n  return 0.0;\n}\n\ndouble ph_solve_ik_th1(double ph_tx, double ph_ty, double ph_th2) {\n  double ph_k1 = 0.0;\n  double ph_k2 = 0.0;\n  ph_k1 = ((ph_L1) + (((ph_L2) * (cos(ph_th2)))));\n  ph_k2 = ((ph_L2) * (sin(ph_th2)));\n  return ((ph_atan2_fast(ph_ty, ph_tx)) - (ph_atan2_fast(ph_k2, ph_k1)));\n  return 0.0;\n}\n\ndouble ph_rad_to_pwm_us(double ph_rad) {\n  double ph_norm = 0.0;\n  ph_norm = ph_clamp(((((ph_rad) + (3.141592653589793))) / (6.283185307179586)), 0.0, 1.0);\n  return ((500.0) + (((ph_norm) * (2000.0))));\n  return 0.0;\n}\n\nvoid ph_robot_reset(void) {\n  double ph_i = 0.0;\n  ph_i = 0.0;\n  while ((((double)((ph_i) < (16.0)))) != 0.0) {\n    (void)(ph_set_soa(ph_state_arena, 0.0, ph_i, 16.0, 0.0));\n    ph_i = ((ph_i) + (1.0));\n  }\n  (void)(ph_set_soa(ph_state_arena, 0.0, 0.0, 16.0, 0.4));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 1.0, 16.0, 0.5));\n}\n\nvoid ph_robot_tick(double ph_tx, double ph_ty, double ph_dt, double ph_elbow_up) {\n  double ph_safe_dt = 0.0;\n  double ph_tgt2 = 0.0;\n  double ph_tgt1 = 0.0;\n  double ph_th1 = 0.0;\n  double ph_th2 = 0.0;\n  double ph_v1 = 0.0;\n  double ph_v2 = 0.0;\n  double ph_i1 = 0.0;\n  double ph_i2 = 0.0;\n  double ph_pe1 = 0.0;\n  double ph_pe2 = 0.0;\n  double ph_e1 = 0.0;\n  double ph_ni1 = 0.0;\n  double ph_d1 = 0.0;\n  double ph_u1 = 0.0;\n  double ph_e2 = 0.0;\n  double ph_ni2 = 0.0;\n  double ph_d2 = 0.0;\n  double ph_u2 = 0.0;\n  ph_safe_dt = ph_clamp(ph_dt, 0.001, 0.05);\n  ph_tgt2 = ph_solve_ik_th2(ph_tx, ph_ty, ph_elbow_up);\n  ph_tgt1 = ph_solve_ik_th1(ph_tx, ph_ty, ph_tgt2);\n  (void)(ph_set_soa(ph_state_arena, 0.0, 8.0, 16.0, ph_tgt1));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 9.0, 16.0, ph_tgt2));\n  ph_th1 = ph_get_soa(ph_state_arena, 0.0, 0.0, 16.0);\n  ph_th2 = ph_get_soa(ph_state_arena, 0.0, 1.0, 16.0);\n  ph_v1 = ph_get_soa(ph_state_arena, 0.0, 2.0, 16.0);\n  ph_v2 = ph_get_soa(ph_state_arena, 0.0, 3.0, 16.0);\n  ph_i1 = ph_get_soa(ph_state_arena, 0.0, 4.0, 16.0);\n  ph_i2 = ph_get_soa(ph_state_arena, 0.0, 5.0, 16.0);\n  ph_pe1 = ph_get_soa(ph_state_arena, 0.0, 6.0, 16.0);\n  ph_pe2 = ph_get_soa(ph_state_arena, 0.0, 7.0, 16.0);\n  ph_e1 = ((ph_tgt1) - (ph_th1));\n  ph_ni1 = ph_clamp(((ph_i1) + (((ph_e1) * (ph_safe_dt)))), -2.5, 2.5);\n  ph_d1 = ((((ph_e1) - (ph_pe1))) / (ph_safe_dt));\n  ph_u1 = ph_clamp(((((((ph_kp) * (ph_e1))) + (((ph_ki) * (ph_ni1))))) + (((ph_kd) * (ph_d1)))), -40.0, 40.0);\n  ph_v1 = ((((ph_v1) + (((ph_u1) * (ph_safe_dt))))) * (0.92));\n  ph_th1 = ((ph_th1) + (((ph_v1) * (ph_safe_dt))));\n  ph_e2 = ((ph_tgt2) - (ph_th2));\n  ph_ni2 = ph_clamp(((ph_i2) + (((ph_e2) * (ph_safe_dt)))), -2.5, 2.5);\n  ph_d2 = ((((ph_e2) - (ph_pe2))) / (ph_safe_dt));\n  ph_u2 = ph_clamp(((((((ph_kp) * (ph_e2))) + (((ph_ki) * (ph_ni2))))) + (((ph_kd) * (ph_d2)))), -40.0, 40.0);\n  ph_v2 = ((((ph_v2) + (((ph_u2) * (ph_safe_dt))))) * (0.92));\n  ph_th2 = ((ph_th2) + (((ph_v2) * (ph_safe_dt))));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 0.0, 16.0, ph_th1));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 1.0, 16.0, ph_th2));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 2.0, 16.0, ph_v1));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 3.0, 16.0, ph_v2));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 4.0, 16.0, ph_ni1));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 5.0, 16.0, ph_ni2));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 6.0, 16.0, ph_e1));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 7.0, 16.0, ph_e2));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 10.0, 16.0, ph_fk_elbow_x(ph_th1)));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 11.0, 16.0, ph_fk_elbow_y(ph_th1)));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 12.0, 16.0, ph_fk_eff_x(ph_th1, ph_th2)));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 13.0, 16.0, ph_fk_eff_y(ph_th1, ph_th2)));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 14.0, 16.0, ph_rad_to_pwm_us(ph_th1)));\n  (void)(ph_set_soa(ph_state_arena, 0.0, 15.0, 16.0, ph_rad_to_pwm_us(ph_th2)));\n}\n";
+
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  }
+
+  const armCanvas = document.getElementById('armCanvas');
+  const armCtx = armCanvas.getContext('2d', { alpha: false });
+  const pwmCanvas = document.getElementById('pwmCanvas');
+  const pwmCtx = pwmCanvas.getContext('2d', { alpha: false });
+
+  const frame16 = new Uint8Array(16);
+  let seq = 0;
+  let serialWriter = null;
+
+  const ui = {
+    tx: 1.45, ty: 0.75,
+    elbowUp: 1.0,
+    autoOrbit: true,
+    dragging: false,
+    t: 0.0
+  };
+
+  let wasm = null;
+  let arenaView = null;
+
+  async function boot() {
+    const bytes = b64ToBytes(WASM_B64);
+    const imports = { env: { sin: Math.sin, cos: Math.cos, tan: Math.tan, exp: Math.exp, log: Math.log, pow: Math.pow } };
+    const { instance } = await WebAssembly.instantiate(bytes, imports);
+    wasm = instance.exports;
+    wasm.__phasor_init();
+    wasm.robot_reset();
+    arenaView = new Float64Array(wasm.memory.buffer, 0, 16);
+    requestAnimationFrame(loop);
+  }
+
+  function screenToWorld(clientX, clientY) {
+    const rect = armCanvas.getBoundingClientRect();
+    const cx = rect.width * 0.5, cy = rect.height * 0.54;
+    const scale = Math.min(rect.width, rect.height) * 0.19;
+    return {
+      x: (clientX - rect.left - cx) / scale,
+      y: -(clientY - rect.top - cy) / scale
+    };
+  }
+
+  function drawArm() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = armCanvas.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (armCanvas.width !== w || armCanvas.height !== h) { armCanvas.width = w; armCanvas.height = h; }
+
+    const cx = w * 0.5, cy = h * 0.54;
+    const scale = Math.min(w, h) * 0.19;
+    const wx = (x) => cx + x * scale;
+    const wy = (y) => cy - y * scale;
+
+    armCtx.fillStyle = '#090d14';
+    armCtx.fillRect(0, 0, w, h);
+
+    // Espacio de trabajo alcanzable (L1+L2 = 2.2, |L1-L2| = 0.2)
+    armCtx.strokeStyle = '#1b283b';
+    armCtx.lineWidth = 1.5 * dpr;
+    armCtx.beginPath(); armCtx.arc(cx, cy, 2.2 * scale, 0, Math.PI * 2); armCtx.stroke();
+    armCtx.beginPath(); armCtx.arc(cx, cy, 0.2 * scale, 0, Math.PI * 2); armCtx.stroke();
+    armCtx.beginPath(); armCtx.moveTo(0, cy); armCtx.lineTo(w, cy); armCtx.moveTo(cx, 0); armCtx.lineTo(cx, h); armCtx.stroke();
+
+    const ex = arenaView[10], ey = arenaView[11];
+    const fx = arenaView[12], fy = arenaView[13];
+
+    // Objetivo
+    armCtx.strokeStyle = '#f5b841';
+    armCtx.lineWidth = 2 * dpr;
+    armCtx.beginPath(); armCtx.arc(wx(ui.tx), wy(ui.ty), 9 * dpr, 0, Math.PI * 2); armCtx.stroke();
+
+    // Eslabón 1 (Base -> Codo)
+    armCtx.strokeStyle = '#58a6ff';
+    armCtx.lineWidth = 8 * dpr;
+    armCtx.lineCap = 'round';
+    armCtx.beginPath(); armCtx.moveTo(cx, cy); armCtx.lineTo(wx(ex), wy(ey)); armCtx.stroke();
+
+    // Eslabón 2 (Codo -> Efector)
+    armCtx.strokeStyle = '#bc8cff';
+    armCtx.lineWidth = 6 * dpr;
+    armCtx.beginPath(); armCtx.moveTo(wx(ex), wy(ey)); armCtx.lineTo(wx(fx), wy(fy)); armCtx.stroke();
+
+    // Articulaciones
+    armCtx.fillStyle = '#e6edf3';
+    armCtx.beginPath(); armCtx.arc(cx, cy, 7 * dpr, 0, Math.PI * 2); armCtx.fill();
+    armCtx.fillStyle = '#58a6ff';
+    armCtx.beginPath(); armCtx.arc(wx(ex), wy(ey), 6 * dpr, 0, Math.PI * 2); armCtx.fill();
+    armCtx.fillStyle = '#3fb950';
+    armCtx.beginPath(); armCtx.arc(wx(fx), wy(fy), 6 * dpr, 0, Math.PI * 2); armCtx.fill();
+  }
+
+  function drawPwmScope(pwm1, pwm2) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = pwmCanvas.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (pwmCanvas.width !== w || pwmCanvas.height !== h) { pwmCanvas.width = w; pwmCanvas.height = h; }
+
+    pwmCtx.fillStyle = '#070b11';
+    pwmCtx.fillRect(0, 0, w, h);
+
+    const drawChannel = (pwmUs, yBase, chH, color, label) => {
+      const duty = pwmUs / 20000.0; // 50 Hz = 20,000 µs periodo
+      // Zoom visual 6x en el ancho del pulso para inspección clara
+      const visualDuty = Math.min(0.92, duty * 6.0);
+      pwmCtx.strokeStyle = color;
+      pwmCtx.lineWidth = 2 * dpr;
+      pwmCtx.beginPath();
+      const cycles = 3;
+      const cw = w / cycles;
+      for (let c = 0; c < cycles; c++) {
+        const x0 = c * cw;
+        const xHigh = x0 + cw * visualDuty;
+        if (c === 0) pwmCtx.moveTo(x0, yBase);
+        pwmCtx.lineTo(x0, yBase - chH);
+        pwmCtx.lineTo(xHigh, yBase - chH);
+        pwmCtx.lineTo(xHigh, yBase);
+        pwmCtx.lineTo(x0 + cw, yBase);
+      }
+      pwmCtx.stroke();
+      pwmCtx.fillStyle = color;
+      pwmCtx.font = (11 * dpr) + 'px monospace';
+      pwmCtx.fillText(label + ': ' + Math.round(pwmUs) + ' µs (50 Hz)', 10 * dpr, yBase - chH - 4 * dpr);
+    };
+    drawChannel(pwm1, h * 0.44, h * 0.24, '#3fb950', 'PWM CH1 (Junta 1)');
+    drawChannel(pwm2, h * 0.90, h * 0.24, '#f5b841', 'PWM CH2 (Junta 2)');
+  }
+
+  function loop() {
+    ui.t += 1 / 60;
+    if (ui.autoOrbit && !ui.dragging) {
+      ui.tx = 1.25 * Math.cos(ui.t * 0.95) + 0.35 * Math.cos(ui.t * 2.1);
+      ui.ty = 1.25 * Math.sin(ui.t * 0.95) + 0.25 * Math.sin(ui.t * 1.7);
+    }
+
+    const t0 = performance.now();
+    wasm.robot_tick(ui.tx, ui.ty, 1 / 60, ui.elbowUp);
+    const tickUs = (performance.now() - t0) * 1000;
+
+    const th1Deg = arenaView[0] * 57.2957795;
+    const th2Deg = arenaView[1] * 57.2957795;
+    const pwm1 = arenaView[14], pwm2 = arenaView[15];
+
+    encodeRobotFrameZeroGC(++seq, pwm1, pwm2, 1500, 1500, 5, frame16);
+    if (serialWriter) {
+      serialWriter.write(frame16).catch(() => {});
+    }
+
+    if ((seq & 3) === 0) {
+      document.getElementById('mTh1').textContent = th1Deg.toFixed(1) + '°';
+      document.getElementById('mTh2').textContent = th2Deg.toFixed(1) + '°';
+      document.getElementById('mPwm1').textContent = Math.round(pwm1) + ' µs';
+      document.getElementById('mPwm2').textContent = Math.round(pwm2) + ' µs';
+      document.getElementById('mEff').textContent = arenaView[12].toFixed(2) + ', ' + arenaView[13].toFixed(2);
+      document.getElementById('mTickUs').textContent = tickUs.toFixed(1) + ' µs';
+      let hex = '';
+      for (let i = 0; i < 16; i++) hex += frame16[i].toString(16).padStart(2, '0').toUpperCase() + (i < 15 ? ' ' : '');
+      document.getElementById('hexFrame').textContent = hex;
+    }
+
+    drawArm();
+    drawPwmScope(pwm1, pwm2);
+    requestAnimationFrame(loop);
+  }
+
+  armCanvas.addEventListener('pointerdown', (e) => {
+    ui.dragging = true; ui.autoOrbit = false;
+    const p = screenToWorld(e.clientX, e.clientY);
+    ui.tx = p.x; ui.ty = p.y;
+    armCanvas.setPointerCapture(e.pointerId);
+  });
+  armCanvas.addEventListener('pointermove', (e) => {
+    if (!ui.dragging) return;
+    const p = screenToWorld(e.clientX, e.clientY);
+    ui.tx = p.x; ui.ty = p.y;
+  });
+  armCanvas.addEventListener('pointerup', () => { ui.dragging = false; });
+
+  document.getElementById('btnElbow').onclick = (e) => {
+    ui.elbowUp = ui.elbowUp > 0.5 ? 0.0 : 1.0;
+    e.target.textContent = ui.elbowUp > 0.5 ? 'Codo: ARRIBA' : 'Codo: ABAJO';
+  };
+  document.getElementById('btnDemoOrbit').onclick = () => { ui.autoOrbit = !ui.autoOrbit; };
+  document.getElementById('btnReset').onclick = () => { if (wasm) wasm.robot_reset(); };
+
+  document.getElementById('btnDownloadC99').onclick = () => {
+    const blob = new Blob([C99_FIRMWARE], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'robot_arm_firmware_zero_heap.c';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  document.getElementById('btnSerial').onclick = async () => {
+    const st = document.getElementById('serialStatus');
+    if (!('serial' in navigator)) {
+      st.textContent = 'WebSerial requiere Chrome/Edge escritorio sobre localhost o file/https compatible.';
+      return;
+    }
+    try {
+      const port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 115200 });
+      serialWriter = port.writable.getWriter();
+      st.textContent = '🟢 Conectado por WebSerial @ 115200 baud (enviando tramas PHR2 16B).';
+    } catch (err) {
+      st.textContent = 'Conexión cancelada: ' + err.message;
+    }
+  };
+
+  boot();
+})();
+</script>
+</body>
+</html>
