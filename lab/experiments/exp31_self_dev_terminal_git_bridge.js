@@ -191,7 +191,7 @@ function runExperiment31() {
   if (mScript) {
     new Function(mScript[1]);
     appValid = !mScript[1].includes('module.exports') && !mScript[1].includes('require(') &&
-      html.includes('btnDevRunCmd') && html.includes('btnGitClone') && html.includes('btnShowCli');
+      html.includes('btnDevRunCmd') && html.includes('btnGitClone') && html.includes('academyFacultySel') && html.includes('academyCourseSel');
   }
   const serverSrc = fs.readFileSync(path.join(rootDir, 'ai', 'omnia_server.js'), 'utf8');
   const serverValid = serverSrc.includes('/api/dev/terminal') && serverSrc.includes('/api/dev/git') && serverSrc.includes('confirmedByUser');

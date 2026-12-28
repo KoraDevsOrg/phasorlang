@@ -1,0 +1,327 @@
+'use strict';
+// Semantic HTML Markup for Kora-Omnia (4 Tabs + Unified Chat)
+function getOmniaMarkup() {
+  return `<body>
+<div class="app">
+  <!-- PANEL IZQUIERDO: AVATAR 3D / IMAGINACIÓN + 4 PESTAÑAS DE ENTRENAMIENTO -->
+  <aside class="left">
+    <div class="stage-mini">
+      <canvas id="avatarGl"></canvas>
+      <div class="stage-hud">
+        <span class="pill ok" id="stageModePill">🧑 Kora Avatar · 60 FPS</span>
+        <span class="pill" id="secPill">🔒 RED BLOQUEADA</span>
+      </div>
+      <div class="stage-actions">
+        <button class="btn sm" id="btnBackAvatar" style="background:rgba(15,23,42,0.82)">🧑 Avatar</button>
+        <button class="btn sm ok" id="btnSnapStage" style="background:rgba(5,150,105,0.85)">📸 Foto HD</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tabScenes">👁️ Escenas</button>
+      <button class="tab-btn" data-tab="tabCode">💻 Código</button>
+      <button class="tab-btn" data-tab="tabVoice">🎙️ Voz</button>
+      <button class="tab-btn" data-tab="tabBrain">🧠 .KORA</button>
+    </div>
+
+    <div class="tab-body">
+      <!-- PESTAÑA 1: CÁMARA / IMÁGENES -> ONDAS FASORIALES + MEMORIA DE ESCENAS + OCR -->
+      <div class="tab-pane active" id="tabScenes">
+        <div class="card">
+          <h4>Traducir Cámara / Imagen → Ondas Fasoriales</h4>
+          <video id="camVideo" autoplay playsinline muted></video>
+          <div class="preview-split">
+            <canvas class="mini-vis" id="camPreview" width="160" height="84" title="Imagen / Cámara actual"></canvas>
+            <canvas class="mini-vis" id="wavePreview" width="160" height="84" title="Ondas Fasoriales 2D->1D"></canvas>
+          </div>
+          <div class="grid2">
+            <button class="btn primary sm" id="btnToggleCam">📷 Encender Cámara</button>
+            <button class="btn sm" id="btnUploadImg">🖼️ Subir Imagen</button>
+            <button class="btn sm" id="btnDemoScene">🎨 Escena Demo</button>
+            <button class="btn sm" id="btnOcrImg">📝 Leer Texto OCR</button>
+          </div>
+          <input type="file" id="fileImg" accept="image/*" style="display:none" />
+          <div class="row">
+            <input type="text" id="sceneNameIn" placeholder="Nombre (ej. escritorio, playa)" style="flex:1" />
+            <button class="btn ok sm" id="btnMemorizeScene">🧠 Memorizar</button>
+          </div>
+          <div class="row">
+            <button class="btn purple sm" id="btnRecognizeScene" style="flex:1">🔍 Reconocer Qué Veo</button>
+            <button class="btn sm" id="btnProject3D" style="flex:1">✨ Proyectar en 3D</button>
+          </div>
+          <div class="hint" id="visionStatus">Sube una foto, pega con Ctrl+V o enciende tu cámara: Kora la traduce a 64 ondas fasoriales (256 B) y la memoriza.</div>
+        </div>
+
+        <div class="card">
+          <h4>🎨 Compositor 3D Multi-Lóbulo + Posturas + Razas (.PHS)</h4>
+          <div class="grid2">
+            <select id="sceneStyleSel" aria-label="Estilo Visual">
+              <option value="0">📸 Realista (Fractal PBR)</option>
+              <option value="1">🎨 Caricatura (Toon)</option>
+              <option value="2">🖋️ Manga (Tinta 45°)</option>
+            </select>
+            <select id="scenePoseSel" aria-label="Postura Corporal">
+              <option value="0">🧍 De pie</option>
+              <option value="1">🪑 Sentado</option>
+              <option value="2">🏃 Corriendo</option>
+              <option value="3">🦘 Saltando</option>
+              <option value="4">🛌 Acostado</option>
+              <option value="5">🐾 Saludando</option>
+            </select>
+          </div>
+          <div class="row" style="flex-wrap:wrap;gap:4px">
+            <button class="btn sm primary" id="btnCompDolphin">🐬 Mar + Delfín</button>
+            <button class="btn sm" id="btnCompHusky">🐕 Husky Sentado</button>
+            <button class="btn sm" id="btnCompDalmata">🐕 Dálmata Corriendo</button>
+            <button class="btn sm" id="btnCompGolden">🐕 Golden Saludando</button>
+            <button class="btn sm" id="btnSavePhs" title="Guardar banco de razas .PHS">💾 .PHS</button>
+            <button class="btn sm" id="btnLoadPhs" title="Cargar banco .PHS">📂 .PHS</button>
+            <input type="file" id="filePhs" accept=".phs" style="display:none" />
+          </div>
+          <div class="row">
+            <button class="btn sm ok" id="btnTeachChild" style="flex:1">👶 Enseñar Como a un Niño (Foto + Descripción)</button>
+          </div>
+          <div class="hint" id="phsBankInfo">Bio-Cerebro Phasor: Hipotálamo · Corteza Motora (6 posturas) · Visual Fractal · SSM Híbrido.</div>
+        </div>
+
+        <div class="card">
+          <h4>🧠 Sintetizador Neural Gaussian Splat (.PHN)</h4>
+          <div class="row" style="align-items:center">
+            <canvas id="phnPreviewCanvas" width="64" height="64" style="width:64px;height:64px;border-radius:8px;border:1px solid #26364d;background:#070c14;flex-shrink:0"></canvas>
+            <div style="flex:1;display:flex;flex-direction:column;gap:4px">
+              <select id="phnModelSel" aria-label="Modelo Neural .PHN"></select>
+              <label style="font-size:10.5px;color:#93c5fd;display:flex;align-items:center;gap:5px;cursor:pointer">
+                <input type="checkbox" id="chkUseNeuralTex" checked /> Proyectar textura neural (.PHN) en 3D
+              </label>
+              <div class="hint" id="phnMetricsInfo">5 modelos fotográficos cargados (K=96 Gaussianas · 0.0 B Heap).</div>
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn sm ok" id="btnTrainPhotoPhn" style="flex:1">📷 Entrenar 1 o Varias Fotos (.PHN)</button>
+            <button class="btn sm" id="btnSavePhn" title="Guardar modelos neuronales .PHN">💾 .PHN</button>
+            <button class="btn sm" id="btnLoadPhn" title="Cargar modelos neuronales .PHN">📂 .PHN</button>
+            <input type="file" id="fileTrainPhn" accept="image/*" multiple style="display:none" />
+            <input type="file" id="fileLoadPhn" accept=".phn" style="display:none" />
+          </div>
+        </div>
+
+        <div class="card">
+          <h4>🌐 Entrenar Razas desde Internet (Default-Deny)</h4>
+          <div class="row">
+            <input type="text" id="netImgQuery" placeholder="Buscar foto libre (ej. perro poodle, orca, lobo)" style="flex:1" />
+            <button class="btn sm ok" id="btnNetSearchImg">🌐 Buscar</button>
+          </div>
+          <div class="hint">Cada búsqueda pide tu permiso explícito de red y aplica Auto-Relock. Fuentes libres: Stanford Dogs, iNaturalist y Wikimedia Commons (0 derechos de autor).</div>
+          <div id="netImgResults" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px"></div>
+        </div>
+
+        <div class="card">
+          <h4>Escenas Memorizadas en Ondas (<span id="sceneCount">0</span>)</h4>
+          <div class="list-box" id="scenesList">
+            <div class="hint">Aún no memorizaste escenas. Prueba "🎨 Escena Demo" o sube una foto y pulsa Memorizar.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 2: ENSEÑAR A PROGRAMAR Y AYUDA DE CÓDIGO -->
+      <div class="tab-pane" id="tabCode">
+        <div class="card">
+          <h4>Enséñame a Programar (Phasor / JS / Py / C)</h4>
+          <div class="grid2">
+            <input type="text" id="codeTitle" placeholder="Título (ej. Sensor PID)" />
+            <select id="codeLang">
+              <option value="phasor">PhasorLang (.ph)</option>
+              <option value="javascript">JavaScript</option>
+              <option value="python">Python</option>
+              <option value="c99">C99 / Embebido</option>
+            </select>
+          </div>
+          <input type="text" id="codeTags" placeholder="Palabras clave (ej. pid, robot, motor, cero gc)" />
+          <textarea class="code-in" id="codeBody" placeholder="// Escribe o pega el código que quieres que Kora aprenda..."></textarea>
+          <div class="row">
+            <button class="btn ok sm" id="btnTeachCode" style="flex:1">🎓 Enseñar Código</button>
+            <button class="btn sm" id="btnLoadCodeFile">📂 Archivo</button>
+            <input type="file" id="fileCode" accept=".ph,.js,.py,.c,.h,.txt,.md" style="display:none" />
+          </div>
+          <div class="hint" id="codeStatus">Kora ya conoce 4 patrones base Zero-GC. Todo lo que le enseñes aquí lo usará al instante para ayudarte en el chat.</div>
+        </div>
+
+        <div class="card">
+          <h4>Lecciones de Código Aprendidas (<span id="codeCount">4</span>)</h4>
+          <div class="list-box" id="codeList"></div>
+        </div>
+
+        <div class="card">
+          <h4>🛠️ Auto-Dev: Archivos Propios, Terminal y Git/GitHub</h4>
+          <div class="hint">Requiere <code>INICIAR_KORA_OMNIA.bat</code> (localhost:8768). Cada escritura, comando o acción de red solicita tu permiso explícito (Auto-Relock).</div>
+          <div class="row">
+            <input type="text" id="devFilePath" value="compiler/kora_brain_v2.js" placeholder="Ruta relativa (ej. compiler/kora_brain_v2.js)" style="flex:1" />
+            <button class="btn sm" id="btnDevList">📂</button>
+            <button class="btn sm primary" id="btnDevRead">📖 Leer</button>
+          </div>
+          <textarea class="code-in" id="devFileEditor" placeholder="Contenido del archivo propio seleccionado..."></textarea>
+          <div class="row">
+            <button class="btn sm" id="btnDevDiff">📝 Ver Diff</button>
+            <button class="btn ok sm" id="btnDevSave" style="flex:1">🔐 Autorizar y Guardar</button>
+            <button class="btn danger sm" id="btnDevRollback">↩️ Rollback</button>
+          </div>
+          <div class="row">
+            <input type="text" id="devCmdInput" value="git status --short" placeholder="Comando consola (ej. node --expose-gc lab/experiments/exp31...)" style="flex:1" />
+            <button class="btn primary sm" id="btnDevRunCmd">🔐 Ejecutar</button>
+          </div>
+          <div class="row" style="flex-wrap:wrap;gap:4px">
+            <button class="btn sm" id="btnGitStatus">git status</button>
+            <button class="btn sm" id="btnGitDiff">git diff</button>
+            <button class="btn sm" id="btnGitLog">git log</button>
+            <button class="btn sm" id="btnGitPull">🔄 Pull</button>
+            <button class="btn sm" id="btnGitPush">⬆️ Push</button>
+            <button class="btn sm" id="btnGitClone">🐙 Clone/Fork</button>
+          </div>
+          <pre id="devConsoleOut" style="max-height:110px;overflow:auto;background:#070c14;border:1px solid #1e2d42;border-radius:8px;padding:8px;font-size:10px;color:#93c5fd;margin:0;white-space:pre-wrap">Listo (Default-Deny activo: ninguna acción se ejecuta sin tu permiso).</pre>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 3: APRENDIZAJE DE VOZ .PHV DIRECTO EN EL CHAT -->
+      <div class="tab-pane" id="tabVoice">
+        <div class="card">
+          <h4>Voz del Agente y Roles (5 Tonos)</h4>
+          <div class="grid2">
+            <select id="voiceEngineSel">
+              <option value="tts">🗣️ Voz Española (Sistema)</option>
+              <option value="phv">🎙️ Mi Voz Aprendida (.PHV)</option>
+              <option value="silent">🔇 Silencio</option>
+            </select>
+            <select id="roleSel">
+              <option value="amigo">🤝 Amigo</option>
+              <option value="hermano">🧑 Hermano</option>
+              <option value="hija">👧 Hija</option>
+              <option value="turista">🧭 Turista</option>
+              <option value="cientifico">🔬 Científico</option>
+            </select>
+          </div>
+          <div class="hint" id="voiceInfo">Banco .PHV local: 0 palabras. Puedes enseñar palabras aquí mismo durante el chat.</div>
+        </div>
+
+        <div class="card">
+          <h4>Enseñar Palabra de Voz Aquí (Sin Servidores)</h4>
+          <input type="text" id="quickVoiceWord" placeholder="Palabra o sílaba (ej. hola, mamá, ,)" />
+          <div class="row">
+            <button class="btn danger sm" id="btnRecWord" style="flex:1">🔴 Grabar Mic</button>
+            <button class="btn sm" id="btnTestPhv">▶ Probar</button>
+          </div>
+          <div class="grid2">
+            <button class="btn sm" id="btnLoadPhv">📂 Cargar .PHV</button>
+            <button class="btn sm" id="btnSavePhv">💾 Guardar .PHV</button>
+          </div>
+          <input type="file" id="filePhv" accept=".phv" style="display:none" />
+          <div class="hint">Tip: en <code>file://</code> Chrome limita el micrófono por seguridad; si quieres grabar en vivo abre <code>INICIAR_KORA_OMNIA.bat</code> o carga tu <code>.phv</code>.</div>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 4: CEREBRO HÍBRIDO .PHB/.PHM + ACADEMIA FÍSICA + BÓVEDA .KORA -->
+      <div class="tab-pane" id="tabBrain">
+        <div class="card">
+          <h4>⚖️ Pesos Neuronales Reales (Modelo .PHB)</h4>
+          <div class="hint" id="weightMetricsBox">Entrenando pesos W en CPU local...</div>
+          <div class="row">
+            <button class="btn primary sm" id="btnRetrainWeights" style="flex:1">⚡ Ajustar Pesos (+10 ép.)</button>
+            <button class="btn ok sm" id="btnSavePhb">💾 .PHB</button>
+            <button class="btn sm" id="btnLoadPhb">📂 .PHB</button>
+          </div>
+          <input type="file" id="filePhb" accept=".phb" style="display:none" />
+        </div>
+
+        <div class="card">
+          <h4>🎓 Academia Kora (17 Cursos · Ley de Hick UX)</h4>
+          <div class="grid2">
+            <select id="academyFacultySel" aria-label="Facultad">
+              <option value="matematicas">📐 Matemáticas (Grados 1–4)</option>
+              <option value="vida">🧬 Ciencias de la Vida (G1–G4)</option>
+              <option value="fisica">🔬 Facultad de Física (G1–G4)</option>
+              <option value="ingenieria">🏛️ Ingeniería de Software</option>
+              <option value="ux_cli">🎨 UI/UX y Terminal/Git</option>
+            </select>
+            <select id="academyCourseSel" aria-label="Curso"></select>
+          </div>
+          <div class="list-box" id="physicsUnitsList" style="max-height:115px"></div>
+        </div>
+
+        <div class="card">
+          <h4>📚 Entrenar Cerebro Local (Kora-Brain v2)</h4>
+          <div class="hint" id="brainStats">29 neuronas base destiladas + 0 enseñadas por ti (&lt; 0.5 ms CPU).</div>
+          <input type="text" id="teachTopicIn" placeholder="Pregunta o tema (ej. qué es un superconductor)" />
+          <textarea id="teachAnswerIn" style="min-height:66px" placeholder="Respuesta verificada o forma en que quieres que Kora responda..."></textarea>
+          <div class="row">
+            <button class="btn ok sm" id="btnTeachKnowledge" style="flex:1">🎓 Enseñar (&lt;1 ms)</button>
+            <button class="btn sm" id="btnTeachBatchFile" title="Cargar .txt con bloques Tema :: Respuesta o párrafos">📄 Lote .TXT</button>
+            <button class="btn sm" id="btnExportJsonl" title="Exportar dataset SFT para entrenar futuros .PHM">⬇️ .JSONL</button>
+          </div>
+          <input type="file" id="fileBatchTxt" accept=".txt,.md" style="display:none" />
+        </div>
+
+        <div class="card">
+          <h4>🌿 Energía y Hardware Adaptativo (.PHM)</h4>
+          <select id="powerModeSel">
+            <option value="eco">🌿 Ecológico / No Invasivo (≤25% CPU · Recomendado)</option>
+            <option value="balanced">⚖️ Equilibrado (~35-50% CPU)</option>
+            <option value="turbo">⚡ Turbo Máximo (Núcleos físicos)</option>
+            <option value="single">🐢 1-Hilo Mínimo (Ultra-ahorro / PC 1-core)</option>
+          </select>
+          <div class="hint" id="hwProfileInfo">Detectando núcleos y memoria compartida...</div>
+          <div class="row">
+            <button class="btn primary sm" id="btnLoadPhm" style="flex:1">🧠 Cargar .PHM</button>
+            <button class="btn ok sm" id="btnLoadPhl" title="Cargar adaptador destilado soberano kora_sovereign_*.phl">🧬 .PHL LoRA</button>
+          </div>
+          <label class="hint" style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text)">
+            <input type="checkbox" id="chkHybridFast" checked /> ⚡ Modo Híbrido (hechos en &lt;1 ms + .PHM RAG + KV-Cache)
+          </label>
+          <input type="file" id="filePhm" accept=".phm" style="display:none" />
+          <input type="file" id="filePhl" accept=".phl" style="display:none" />
+          <div class="hint" id="phmStatus">Kora-Brain v2 activo (Conversación, Valores, Ciencia, Código, Matemáticas). Carga un .PHM para charla libre generativa.</div>
+        </div>
+
+        <div class="card">
+          <h4>Bóveda Cifrada Post-Cuántica (.KORA)</h4>
+          <input type="password" id="vaultPass" value="kora-omnia-local" placeholder="Clave secreta local (ChaCha20-256)" />
+          <div class="grid2">
+            <button class="btn ok sm" id="btnExportKora">🔐 Exportar .KORA</button>
+            <button class="btn sm" id="btnImportKora">🔓 Importar .KORA</button>
+          </div>
+          <input type="file" id="fileKora" accept=".kora" style="display:none" />
+          <div class="hint" id="vaultStatus">Guarda escenas (ondas), código, conocimiento entrenado y recuerdos en 1 archivo cifrado PC ↔ Celular.</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- PANEL DERECHO: CHAT MULTIMODAL UNIFICADO -->
+  <main class="right">
+    <div class="chat-top">
+      <div class="chat-title">🌌 KORA-OMNIA · Agente Multimodal Soberano</div>
+      <div class="row">
+        <span class="pill" id="memSummaryPill">0 escenas · 4 códigos · 0 voz</span>
+        <button class="btn danger sm" id="btnBargeIn">✋ Callar</button>
+        <button class="btn sm" id="btnClearChat">🧹 Limpiar</button>
+      </div>
+    </div>
+
+    <div class="chat-log" id="chatLog"></div>
+
+    <div class="chat-bottom">
+      <div class="quick-bar">
+        <button class="btn sm" id="qPhysics">🍎 Física Grado 1</button>
+        <button class="btn sm" id="qValues">🕊️ Felicidad y Ciencia</button>
+        <button class="btn sm" id="qCode">💻 Ayúdame Zero-GC</button>
+        <button class="btn sm" id="qImagine">✨ Imagina Planeta</button>
+        <button class="btn sm" id="qMath">📐 Integral Exacta</button>
+      </div>
+      <div class="input-row">
+        <input type="text" id="chatInput" placeholder="Habla, pide ayuda programando, di 'imagina ...' o pega una imagen (Ctrl+V)..." />
+        <button class="btn primary" id="btnSend">Enviar</button>
+      </div>
+    </div>
+  </main>
+</div>
+`;
+}
+module.exports = { getOmniaMarkup };

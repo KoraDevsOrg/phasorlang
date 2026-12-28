@@ -37,6 +37,13 @@ const { runExperiment28 } = require('./experiments/exp28_software_design_course'
 const { runExperiment29 } = require('./experiments/exp29_phasorlang_mastery_course');
 const { runExperiment30 } = require('./experiments/exp30_ui_ux_design_course');
 const { runExperiment31 } = require('./experiments/exp31_self_dev_terminal_git_bridge');
+const { runExperiment32 } = require('./experiments/exp32_self_improvement_refactor');
+const { runExperiment33 } = require('./experiments/exp33_math_and_life_sciences_grades');
+const { runExperiment34 } = require('./experiments/exp34_compositional_scenes_breeds_styles');
+const { runExperiment35 } = require('./experiments/exp35_interactive_scene_editing_and_living_animals');
+const { runExperiment36 } = require('./experiments/exp36_neural_gaussian_texture_synth');
+const { runExperiment37 } = require('./experiments/exp37_multiphoto_neural_accumulation');
+const { runExperiment38 } = require('./experiments/exp38_bio_brain_poses_fractal_sharpness');
 
 async function main() {
   if (typeof global.gc !== 'function') {
@@ -78,6 +85,13 @@ async function main() {
   const exp29 = runExperiment29();
   const exp30 = runExperiment30();
   const exp31 = runExperiment31();
+  const exp32 = await runExperiment32();
+  const exp33 = runExperiment33();
+  const exp34 = runExperiment34();
+  const exp35 = runExperiment35();
+  const exp36 = runExperiment36();
+  const exp37 = runExperiment37();
+  const exp38 = runExperiment38();
 
   const summary = {
     timestamp: new Date().toISOString(),
@@ -115,7 +129,14 @@ async function main() {
       exp28: exp28,
       exp29: exp29,
       exp30: exp30,
-      exp31: exp31
+      exp31: exp31,
+      exp32: exp32,
+      exp33: exp33,
+      exp34: exp34,
+      exp35: exp35,
+      exp36: exp36,
+      exp37: exp37,
+      exp38: exp38
     },
     allGatesPassed: false
   };
@@ -152,6 +173,13 @@ async function main() {
   for (const [k, v] of Object.entries(exp29.gates)) gateChecks.push([`exp29.${k}`, v]);
   for (const [k, v] of Object.entries(exp30.gates)) gateChecks.push([`exp30.${k}`, v]);
   for (const [k, v] of Object.entries(exp31.gates)) gateChecks.push([`exp31.${k}`, v]);
+  for (const [k, v] of Object.entries(exp32.gates)) gateChecks.push([`exp32.${k}`, v]);
+  for (const [k, v] of Object.entries(exp33.gates)) gateChecks.push([`exp33.${k}`, v]);
+  for (const [k, v] of Object.entries(exp34.gates)) gateChecks.push([`exp34.${k}`, v]);
+  for (const [k, v] of Object.entries(exp35.gates)) gateChecks.push([`exp35.${k}`, v]);
+  for (const [k, v] of Object.entries(exp36.gates)) gateChecks.push([`exp36.${k}`, v]);
+  for (const [k, v] of Object.entries(exp37.gates)) gateChecks.push([`exp37.${k}`, v]);
+  for (const [k, v] of Object.entries(exp38.gates)) gateChecks.push([`exp38.${k}`, v]);
 
   const failed = gateChecks.filter(([, pass]) => !pass);
   summary.allGatesPassed = failed.length === 0;
@@ -246,7 +274,24 @@ async function main() {
     exp30_uxScore: exp30.uxScore,
     exp30_neuronCount: exp30.neuronCount,
     exp31_cliScore: exp31.cliScore,
-    exp31_neuronCount: exp31.neuronCount
+    exp31_neuronCount: exp31.neuronCount,
+    exp32_builderLines: exp32.builderLines,
+    exp32_prefillMs: exp32.prefillMs,
+    exp32_ecoTokPerSec: exp32.ecoTokPerSec,
+    exp33_neuronCount: exp33.neuronCount,
+    exp33_mathScore: exp33.mathScore,
+    exp33_lifeScore: exp33.lifeScore,
+    exp34_breedCount: exp34.breedCount,
+    exp34_trainedRealPhotos: exp34.trainedRealPhotos,
+    exp34_phsBytes: exp34.phsBytes,
+    exp35_livingAnimalOk: exp35.livingAnimalOk,
+    exp36_modelCount: exp36.modelCount,
+    exp36_phnBytes: exp36.phnBytes,
+    exp36_avgPsnrDb: exp36.avgPsnrDb,
+    exp37_realAvgPsnrDb: exp37.realAvgPsnrDb,
+    exp37_psnr3Photos: exp37.psnr3Photos,
+    exp38_ssmP50Us: exp38.ssmP50Us,
+    exp38_ssmHeapB: exp38.ssmHeapB
   });
 
   console.log('\n==============================================================================================');

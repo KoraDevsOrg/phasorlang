@@ -1,6 +1,6 @@
 {
   "schema": "kora_lora_sft_v1",
-  "generatedAt": "2026-12-28T20:30:53.063Z",
+  "generatedAt": "2026-12-28T21:50:51.921Z",
   "targetBaseModel": "ai/models/kora_mind_1.5b_es.phm",
   "weightsPhbPath": "ai/models/kora_brain_weights.phb",
   "masterDatasetPath": "ai/datasets/kora_master_sft.jsonl",

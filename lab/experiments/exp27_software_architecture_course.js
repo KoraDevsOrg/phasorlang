@@ -157,7 +157,7 @@ function runExperiment27() {
   let appValid = false;
   if (mScript) {
     new Function(mScript[1]);
-    appValid = !mScript[1].includes('module.exports') && !mScript[1].includes('require(') && html.includes('btnShowArq');
+    appValid = !mScript[1].includes('module.exports') && !mScript[1].includes('require(') && html.includes('academyFacultySel');
   }
   const appBytes = appBuilt.bytes || fs.statSync(appBuilt.outPath).size;
 

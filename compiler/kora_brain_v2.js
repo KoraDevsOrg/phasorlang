@@ -609,6 +609,12 @@ class KoraBrainV2ZeroGC {
       if (typeof TERMINAL_GIT_LESSONS !== 'undefined' && Array.isArray(TERMINAL_GIT_LESSONS)) {
         this.loadCurriculumPack(TERMINAL_GIT_LESSONS, 'Academia Consola y Git', false);
       }
+      if (typeof ALL_MATH_GRADES_LESSONS !== 'undefined' && Array.isArray(ALL_MATH_GRADES_LESSONS)) {
+        this.loadCurriculumPack(ALL_MATH_GRADES_LESSONS, 'Academia Matemáticas G1-G4', false);
+      }
+      if (typeof ALL_LIFE_SCIENCES_LESSONS !== 'undefined' && Array.isArray(ALL_LIFE_SCIENCES_LESSONS)) {
+        this.loadCurriculumPack(ALL_LIFE_SCIENCES_LESSONS, 'Academia Ciencias de la Vida G1-G4', false);
+      }
       this.trainNeuralWeights(24, 0.55);
     }
   }
@@ -986,7 +992,7 @@ class KoraBrainV2ZeroGC {
 
     const dec = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
     const metaStr = dec
-      ? dec.decode(uint8.subarray(16, 16 + metaLen))
+      ? dec.decode(uint8.slice(16, 16 + metaLen))
       : Buffer.from(uint8.subarray(16, 16 + metaLen)).toString('utf8');
     const meta = JSON.parse(metaStr);
 

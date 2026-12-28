@@ -3898,8 +3898,9 @@ function parsePhmInWasmMemory(wasmMemory, phmByteLength) {
     throw new Error(`Formato .phm inválido (magic=${magic})`);
   }
   const headerLen = dv.getUint32(PHM_WASM_BASE + 4, true);
+  // Usar .slice() (copia no compartida) para cumplir la spec WHATWG TextDecoder con SharedArrayBuffer en navegadores
   const headerStr = new TextDecoder('utf-8').decode(
-    u8.subarray(PHM_WASM_BASE + 8, PHM_WASM_BASE + 8 + headerLen)
+    u8.slice(PHM_WASM_BASE + 8, PHM_WASM_BASE + 8 + headerLen)
   );
   const header = JSON.parse(headerStr);
   const dataStart = PHM_WASM_BASE + Math.ceil((8 + headerLen) / 16) * 16;
