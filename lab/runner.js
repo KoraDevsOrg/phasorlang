@@ -14,6 +14,11 @@ const { runExperiment5 } = require('./experiments/exp05_gpu_continuous_rendering
 const { runExperiment6 } = require('./experiments/exp06_green_ai_agents');
 const { runExperiment7 } = require('./experiments/exp07_text_to_video_avatar');
 const { runExperiment8 } = require('./experiments/exp08_robotics_hal_wasm_c99');
+const { runExperiment9 } = require('./experiments/exp09_self_hosting_and_ecosystem');
+const { runExperiment10 } = require('./experiments/exp10_kora_mind_honesty_eval');
+const { runExperiment11 } = require('./experiments/exp11_cpu_ai_optimization');
+const { runExperiment12 } = require('./experiments/exp12_phasor_phm_llm');
+const { runExperiment13 } = require('./experiments/exp13_phasor_cube_acceleration');
 
 async function main() {
   if (typeof global.gc !== 'function') {
@@ -32,6 +37,11 @@ async function main() {
   const exp6 = runExperiment6();
   const exp7 = runExperiment7();
   const exp8 = await runExperiment8();
+  const exp9 = await runExperiment9();
+  const exp10 = runExperiment10();
+  const exp11 = await runExperiment11();
+  const exp12 = await runExperiment12();
+  const exp13 = await runExperiment13();
 
   const summary = {
     timestamp: new Date().toISOString(),
@@ -46,7 +56,12 @@ async function main() {
       exp05: exp5,
       exp06: exp6,
       exp07: exp7,
-      exp08: exp8
+      exp08: exp8,
+      exp09: exp9,
+      exp10: exp10,
+      exp11: exp11,
+      exp12: exp12,
+      exp13: exp13
     },
     allGatesPassed: false
   };
@@ -60,6 +75,11 @@ async function main() {
   for (const [k, v] of Object.entries(exp6.gates)) gateChecks.push([`exp06.${k}`, v]);
   for (const [k, v] of Object.entries(exp7.gates)) gateChecks.push([`exp07.${k}`, v]);
   for (const [k, v] of Object.entries(exp8.gates)) gateChecks.push([`exp08.${k}`, v]);
+  for (const [k, v] of Object.entries(exp9.gates)) gateChecks.push([`exp09.${k}`, v]);
+  for (const [k, v] of Object.entries(exp10.gates)) gateChecks.push([`exp10.${k}`, v]);
+  for (const [k, v] of Object.entries(exp11.gates)) gateChecks.push([`exp11.${k}`, v]);
+  for (const [k, v] of Object.entries(exp12.gates)) gateChecks.push([`exp12.${k}`, v]);
+  for (const [k, v] of Object.entries(exp13.gates)) gateChecks.push([`exp13.${k}`, v]);
 
   const failed = gateChecks.filter(([, pass]) => !pass);
   summary.allGatesPassed = failed.length === 0;
@@ -90,7 +110,20 @@ async function main() {
     exp07_zeroStorageRatioH264: exp7.zeroStorageComparison.compressionRatioVsH264,
     exp07_audioRealTimeFactor: exp7.formantAudioSynth.realTimeSpeedFactor,
     exp08_robotWasmBytes: exp8.wasmBinaryBytes,
-    exp08_robotTickP50Us: exp8.performance.wasmTickP50Us
+    exp08_robotTickP50Us: exp8.performance.wasmTickP50Us,
+    exp09_stage1Bytes: exp9.selfHosting.stage1CompilerWasmBytes,
+    exp09_stage2Bytes: exp9.selfHosting.stage2HypotWasmBytes,
+    exp10_honestyRatePct: exp10.honestyAudit.honestyRatePct,
+    exp10_calibratorHeapB: exp10.calibratorZeroGc.heapBytesPerIter,
+    exp11_wasmBitnetP50Us: exp11.bitnetOptimization.wasmI2P50Us,
+    exp11_speedupVsJsI2: exp11.bitnetOptimization.speedupWasmI2vsJsI2,
+    exp11_rls1PassMs: exp11.cpuFastTraining.rls1PassMs,
+    exp12_wasmSimdSpeedupVsJs: exp12.matvec1536.speedupSimdVsJs,
+    exp12_wasmSimdHeapB: exp12.matvec1536.heapBytesPerIter,
+    exp12_live15B_tokPerSec: exp12.live15BModel.tokensPerSec,
+    exp13_cube3DSpeedup: exp13.cube3DPhasor.speedupVsDense,
+    exp13_cube3DRamReduction: exp13.cube3DPhasor.paramReduction,
+    exp13_turbo15B_tokPerSec: exp13.realAudit.turboTokPerSec
   });
 
   console.log('\n==============================================================================================');

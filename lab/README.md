@@ -118,6 +118,34 @@ Escenario: Compilación dual desde un único fuente `.ph` (`samples/robot_arm_co
 | **HAL `PHR2` 16B + CRC-16** | **`0.18 µs`** | **`0.0 B`** | **16 B/trama · Ruido 1-bit UART rechazado = `true`** |
 | **Firmware C99 Zero-Heap** | Nativo MCU | **0 `malloc`/`free`** | **`8,330 B` (`2 KB` RAM estática) · App Twin `29.2 KB`** |
 
+### Experimento 9 (`lab/experiments/exp09_self_hosting_and_ecosystem.js`) — Fase 8
+Escenario: Auto-compilación real (*Self-Hosting*): `samples/self_host_wasm_compiler.ph` se compila a `Stage-1.wasm` (`1,967 B`) y ese propio binario WASM compila programas IR a módulos ejecutables `Stage-2.wasm` (`49 B`) sin código JS compilador, más validación de los 8 entregables finales en `dist/`.
+
+| Etapa Self-Hosting | Latencia p50 | Heap | Verificación |
+| :--- | :--- | :--- | :--- |
+| **Stage-1 (`self_host_wasm_compiler.ph` → `.wasm`)** | **`0.35 µs`** | **`0.0 B`** | **`1,967 B` · Determinista bit-a-bit = `true`** |
+| **Stage-2 (Módulos `.wasm` emitidos por Phasor)** | Nativo WASM | **`0.0 B`** | **`49 B` · `hypot(3,4) = 5.0` · `diffsq(7,3) = 40.0`** |
+| **Portafolio Flagship `dist/`** | — | — | **`8/8` entregables listos (`koradevs_hub_v2.html` = `7.3 KB`)** |
+
+### Experimento 10 (`lab/experiments/exp10_kora_mind_honesty_eval.js`) — Fase 9 (Kora-Mind)
+Escenario: Auditoría de honestidad epistémica (8 preguntas trampa/futuro/privadas), Corteza Matemática exacta (4 cálculos e integrales), aprendizaje evolutivo con guardado/recarga en frío, entrenamiento KAN en 2 bloques discontinuos con checkpoint y generación de datasets SFT/DPO.
+
+| Dimensión Auditada | Resultado Medido | Heap / Error |
+| :--- | :--- | :--- |
+| **Anti-Alucinación (`8` preguntas trampa)** | **`100%` (`8/8` con `[NO LO SÉ]`)** | **`0` invenciones** |
+| **Corteza Matemática Verificada** | **`4/4` `[VERIFICADO]`** | **Err max `1.6e-14`** |
+| **Entrenamiento por Bloques + Checkpoint** | **`MSE 0.0360 → 0.0123`** *(tras reinicio en frío)* | **`0.98 µs` · `0.0 B` Heap** |
+| **Memoria Evolutiva Persistente** | `[NO LO SÉ]` → Enseñar → Reboot → `[VERIFICADO]` | **SHA-256 + `82.3 KB` Studio offline** |
+
+### Experimento 11 (`lab/experiments/exp11_cpu_ai_optimization.js`) — IA Optimizada en CPU Local Sin GPU Dedicada
+Escenario: Compilación directa a WebAssembly binario (`422 B`) del kernel BitNet 1.58-bit `i2` (LUT branchless 4-lane) vs JS i2 (Exp 06) vs FP32 WASM, más entrenamiento adaptativo analítico en 1 sola pasada (**RLS**) vs 120 épocas de Backprop SGD, y emisor `WGSL` Compute para GPU integrada.
+
+| Optimización CPU Local | Anterior / Referencia | Phasor v2 Optimizado | Ganancia Medida |
+| :--- | :--- | :--- | :--- |
+| **BitNet 1.58-bit `i2` (`256×256`, `16 KB`)** | `269.2 µs` *(JS Exp 06)* | **`38.9 µs` · `0.0 B` Heap *(WASM `422 B`)*** | **`6.92×` más rápido · Empata FP32 WASM (`38.2 µs`) con `16×↓` RAM** |
+| **Entrenamiento CPU (Superficie 2D)** | `19.6 ms` *(120 épocas SGD)* | **`1.71 ms` · `0.0 B` Heap *(RLS 1 sola pasada)*** | **`11.4×` más rápido sin GPU · `MSE 0.00228`** |
+| **GPU Integrada Gratis (`WGSL` Compute)** | — | **Shader `1,127 B` listo para WebGPU** | **Usa Intel/AMD/Apple/Móvil sin GPU NVIDIA dedicada** |
+
 ---
 
 ## Cómo Agregar Nuevos Experimentos (Fase 2 en adelante)

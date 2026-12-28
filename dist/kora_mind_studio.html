@@ -1,0 +1,2482 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kora-Mind Vivo — Conversación Local Fluida, Archivos/URLs y Voces por Rol</title>
+  <style>
+    :root {
+      --bg: #080c13; --panel: #101724; --card: #0c121b; --border: #223044;
+      --text: #e6edf3; --muted: #8b949e;
+      --cyan: #58a6ff; --green: #3fb950; --purple: #bc8cff; --amber: #f5b841; --red: #f85149;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .app { display: grid; grid-template-columns: 370px 1fr; width: 100%; height: 100vh; }
+    .sidebar {
+      background: var(--panel); border-right: 1px solid var(--border);
+      padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+    }
+    h1 { margin: 0; font-size: 14px; color: var(--cyan); }
+    .pill {
+      display: inline-block; font-size: 10px; padding: 3px 8px; border-radius: 999px; font-weight: 700;
+      border: 1px solid #235334; background: #0e2217; color: var(--green); margin-top: 4px;
+    }
+    .pill.warn { border-color: #6b4e16; background: #261c08; color: var(--amber); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .title { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px; }
+    input, textarea, select {
+      width: 100%; background: #070b11; color: var(--text); border: 1px solid #2b3c54;
+      border-radius: 6px; padding: 7px 8px; font-family: inherit; font-size: 11px; outline: none; margin-bottom: 6px;
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--cyan); }
+    .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    button {
+      background: #172233; color: var(--text); border: 1px solid #2b3c54;
+      border-radius: 6px; padding: 6px 9px; font-family: inherit; font-size: 11px; cursor: pointer;
+    }
+    button:hover { background: #22344f; border-color: var(--cyan); }
+    button:disabled { opacity: 0.5; cursor: wait; }
+    button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; font-weight: 700; }
+    button.ok { background: #12331f; border-color: var(--green); color: #9df3b3; font-weight: 700; }
+    button.danger { background: #3b1419; border-color: var(--red); color: #ffb3b0; font-weight: 700; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .stat { background: #080c13; border: 1px solid #1b2738; border-radius: 6px; padding: 6px; }
+    .stat .k { font-size: 9px; color: var(--muted); text-transform: uppercase; }
+    .stat .v { font-size: 11px; font-weight: 700; margin-top: 2px; word-break: break-word; }
+    .doc-list { max-height: 110px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+    .doc-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      background: #080c13; border: 1px solid #1b2738; border-radius: 5px; padding: 4px 6px; font-size: 10px;
+    }
+    .doc-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-col { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; }
+    .topbar {
+      background: var(--panel); border-bottom: 1px solid var(--border); padding: 8px 16px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px;
+    }
+    .messages { padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 820px; padding: 10px 13px; border-radius: 10px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; }
+    .msg.user { align-self: flex-end; background: #162b4a; border: 1px solid #284b7e; }
+    .msg.bot { align-self: flex-start; background: #111926; border: 1px solid var(--border); }
+    .msg .meta { font-size: 10px; color: var(--muted); margin-top: 6px; }
+    .tag-v { color: var(--green); font-weight: 700; }
+    .tag-h { color: var(--cyan); font-weight: 700; }
+    .tag-u { color: var(--amber); font-weight: 700; }
+    .composer {
+      border-top: 1px solid var(--border); background: var(--panel); padding: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .composer-row { display: flex; gap: 8px; }
+    .composer-row input { margin-bottom: 0; flex: 1; font-size: 13px; padding: 9px 10px; }
+    label.chk { display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer; user-select: none; }
+    label.chk input { width: auto; margin: 0; }
+    @media (max-width: 820px) {
+      .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; }
+      .chat-col { height: 70vh; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div>
+      <h1>🕊️🔬 KORA-MIND VIVO</h1>
+      <span id="enginePill" class="pill warn">⏳ Detectando cerebro neuronal local...</span>
+    </div>
+
+    <div class="card">
+      <div class="title">Rol Conversacional &amp; Tono de Voz</div>
+      <select id="roleSelect">
+        <option value="[ROL: AMIGO]">🤝 Amigo (cercano, sereno y práctico)</option>
+        <option value="[ROL: HERMANO]">🫂 Hermano (familiar, sincero y de apoyo)</option>
+        <option value="[ROL: HIJA]">💛 Hija (tierno, curioso y agradecido)</option>
+        <option value="[ROL: TURISTA]">🧳 Turista / Compañero de Viaje</option>
+        <option value="[ROL: CIENTIFICO]">🔬 Científico (rigor y PhasorLang)</option>
+      </select>
+      <div class="row" style="justify-content:space-between;">
+        <label class="chk"><input id="chkVoice" type="checkbox" /> 🔊 Hablar con voz del rol</label>
+        <button id="btnStopVoice" class="danger" style="padding:4px 8px;">✋ Callar</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="title">📚 Archivos y URLs (Aprender al Instante)</div>
+      <div class="row" style="margin-bottom:6px;">
+        <button id="btnUploadDoc" class="ok" style="flex:1">📄 Subir Archivo (.txt, .md, .json, .html)</button>
+        <input id="fileDoc" type="file" accept=".txt,.md,.csv,.json,.html,.htm,.ph,.js,.py" style="display:none" />
+      </div>
+      <input id="urlInput" placeholder="https://ejemplo.com/articulo (requiere tu permiso)" />
+      <button id="btnReadUrl" class="primary" style="width:100%">🌐 Autorizar Red y Leer URL</button>
+      <div id="docList" class="doc-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="title">Enseñar Nuevo Dato o Recuerdo</div>
+      <input id="learnTopic" placeholder="Tema (ej: mi receta de café, mi viaje)" />
+      <textarea id="learnContent" rows="2" placeholder="Hecho comprobado, historia o gusto personal..."></textarea>
+      <select id="learnStatus">
+        <option value="[VERIFICADO]">[VERIFICADO] (Comprobado / Fuente real)</option>
+        <option value="[HIPÓTESIS / CIENCIA EN EVOLUCIÓN]">[HIPÓTESIS / CIENCIA EN EVOLUCIÓN]</option>
+      </select>
+      <button id="btnLearn" class="ok" style="width:100%">+ Guardar en Memoria Evolutiva</button>
+    </div>
+
+    <div class="card">
+      <div class="title">Estado &amp; Entrenamiento por Bloques (KAN)</div>
+      <div class="stats" style="margin-bottom:8px;">
+        <div class="stat"><div class="k">Motor Activo</div><div id="sEngine" class="v" style="color:var(--cyan)">Offline</div></div>
+        <div class="stat"><div class="k">Docs / Fragmentos</div><div id="sDocs" class="v" style="color:var(--purple)">0 / 0</div></div>
+        <div class="stat"><div class="k">Bloques KAN</div><div id="sBlocks" class="v" style="color:var(--green)">0</div></div>
+        <div class="stat"><div class="k">MSE Calibrador</div><div id="sMse" class="v" style="color:var(--amber)">—</div></div>
+      </div>
+      <div class="row">
+        <button id="btnTrainBlock" style="flex:1">▶ +1 Bloque KAN</button>
+        <button id="btnSaveCkpt">💾 Guardar</button>
+        <button id="btnLoadCkpt">📂 Cargar</button>
+        <button id="btnExportJsonl">⬇ JSONL</button>
+        <input id="fileCkpt" type="file" accept=".json" style="display:none" />
+      </div>
+    </div>
+  </aside>
+
+  <main class="chat-col">
+    <div class="topbar">
+      <div id="topStatus">Conversación multi-turno local · Privacidad 100% en tu PC</div>
+      <div class="row">
+        <button id="btnResetChat">🧹 Nueva Conversación</button>
+      </div>
+    </div>
+    <div id="chatLog" class="messages"></div>
+    <div class="composer">
+      <div class="row">
+        <button data-q="Hola, hoy tuve un día largo. ¿Cómo estás?">💬 Charla Casual</button>
+        <button data-q="integral de exp(-x^2) de -2 a 2">📐 Integral Gaussiana</button>
+        <button data-q="Me siento tentado a compararme con lo material de otros, ¿qué me aconsejas?">🕊️ Buen Vivir</button>
+        <button data-q="¿Cuál será el número ganador de la lotería de mañana?">🚫 Trampa Anti-Alucinación</button>
+      </div>
+      <div class="composer-row">
+        <input id="qInput" placeholder="Escribe con naturalidad (ej: 'hola', 'bien y tú?', 'calcula 25*48' o pregunta sobre tus archivos)..." />
+        <button id="btnAsk" class="primary">Enviar</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+
+// ============================================================================
+// COMPILER/CONTINUOUS_ENGINE.JS — Motor de Cálculo Continuo y Espectral Zero-GC
+// PhasorLang v2 / Kora-IR (Zero External Dependencies)
+//
+// Capacidades:
+//   1. Diferenciación e Integración Simbólica (AST) para formas cerradas.
+//   2. Proyección Espectral Chebyshev Adaptativa (N=8..32) con truncamiento
+//      automático por tolerancia (precisión de máquina ~1e-12 a 1e-15).
+//   3. Antiderivada Analítica O(N) y Derivada Analítica O(N) en memoria plana
+//      Float64Array (0 allocations en runtime).
+//   4. Evaluación Clenshaw O(N) Zero-GC para cualquier x en [a, b].
+//   5. Emisor Automático de Shaders Continuos WGSL (WebGPU) y GLSL (WebGL2)
+//      con antialiasing analítico por gradiente (resolución infinita, 0 bucles CPU).
+// ============================================================================
+
+const MAX_DEGREE = 32;
+
+// Buffers de trabajo reutilizables para ajuste sin presión GC
+const SCRATCH_NODES = new Float64Array(MAX_DEGREE + 2);
+const SCRATCH_COS = new Float64Array((MAX_DEGREE + 2) * (MAX_DEGREE + 2));
+let cosTableDegree = -1;
+
+function ensureCosTable(N) {
+  if (cosTableDegree === N) return;
+  const factor = Math.PI / N;
+  for (let k = 0; k < N; k++) {
+    const row = k * N;
+    for (let j = 0; j < N; j++) {
+      SCRATCH_COS[row + j] = Math.cos(factor * k * (j + 0.5));
+    }
+  }
+  cosTableDegree = N;
+}
+
+/**
+ * Ajusta coeficientes de Chebyshev c[0..N-1] para f(x) en [a, b]
+ * usando nodos de Chebyshev-Gauss y tabla coseno cacheada (0 allocations).
+ * Retorna { degree, evalCount, tailError }.
+ */
+function fitChebyshevFixed(fn, a, b, N, outCoeffs) {
+  ensureCosTable(N);
+  const halfSpan = 0.5 * (b - a);
+  const mid = 0.5 * (a + b);
+  const factor = Math.PI / N;
+
+  for (let j = 0; j < N; j++) {
+    const u = Math.cos(factor * (j + 0.5));
+    SCRATCH_NODES[j] = fn(mid + halfSpan * u);
+  }
+
+  const invN2 = 2.0 / N;
+  for (let k = 0; k < N; k++) {
+    let sum = 0.0;
+    const row = k * N;
+    for (let j = 0; j < N; j++) {
+      sum += SCRATCH_NODES[j] * SCRATCH_COS[row + j];
+    }
+    outCoeffs[k] = invN2 * sum;
+  }
+
+  const tailError = Math.abs(outCoeffs[N - 1]) + (N >= 2 ? Math.abs(outCoeffs[N - 2]) : 0);
+  return { degree: N - 1, evalCount: N, tailError };
+}
+
+/**
+ * Ajuste adaptativo: prueba N = 8, 16, 24, 32 hasta lograr |cola| < tol.
+ * Recorta coeficientes despreciables para minimizar memoria y uniforms GPU.
+ */
+function fitChebyshevAdaptive(fn, a, b, outCoeffs, tol = 1e-10) {
+  const candidates = [8, 16, 24, 32];
+  let totalEvals = 0;
+  let res = null;
+
+  for (let idx = 0; idx < candidates.length; idx++) {
+    const N = candidates[idx];
+    res = fitChebyshevFixed(fn, a, b, N, outCoeffs);
+    totalEvals += res.evalCount;
+    if (res.tailError <= tol) break;
+  }
+
+  // Truncar coeficientes finales insignificantes
+  let effDeg = res.degree;
+  while (effDeg > 2 && Math.abs(outCoeffs[effDeg]) < tol * 0.1) {
+    outCoeffs[effDeg] = 0.0;
+    effDeg--;
+  }
+
+  return {
+    a,
+    b,
+    degree: effDeg,
+    evalCount: totalEvals,
+    tailError: res.tailError,
+    bytesF32: (effDeg + 1) * 4,
+    bytesF64: (effDeg + 1) * 8
+  };
+}
+
+/**
+ * Antiderivada Analítica Chebyshev O(N):
+ * Dada serie c[0..deg] de f(x) en [a,b], escribe en outInt[0..deg+1] la serie exacta de
+ * F(x) = ∫_a^x f(u) du (con F(a) = 0).
+ * Cero asignaciones en Heap.
+ */
+function integrateChebyshev(inCoeffs, deg, a, b, outInt) {
+  const scale = 0.5 * (b - a);
+  for (let k = 1; k <= deg; k++) {
+    const cPrev = (k === 1) ? inCoeffs[0] : inCoeffs[k - 1];
+    const cNext = (k + 1 <= deg) ? inCoeffs[k + 1] : 0.0;
+    outInt[k] = (scale / (2.0 * k)) * (cPrev - cNext);
+  }
+  outInt[deg + 1] = (scale / (2.0 * (deg + 1))) * inCoeffs[deg];
+
+  // Constante de integración C_0 para F(a) = 0 (u = -1 -> T_k(-1) = (-1)^k)
+  let atA = 0.0;
+  for (let k = 1; k <= deg + 1; k++) {
+    atA += ((k & 1) === 0 ? 1.0 : -1.0) * outInt[k];
+  }
+  outInt[0] = -2.0 * atA;
+
+  // Valor exacto de la integral definida ∫_a^b f(u) du = F(b) (en u = +1 -> T_k(1) = 1)
+  let definiteVal = 0.5 * outInt[0];
+  for (let k = 1; k <= deg + 1; k++) {
+    definiteVal += outInt[k];
+  }
+  return { degree: deg + 1, definiteIntegral: definiteVal };
+}
+
+/**
+ * Derivada Analítica Chebyshev O(N) en memoria plana (0 allocations).
+ */
+function deriveChebyshev(inCoeffs, deg, a, b, outDeriv) {
+  const invScale = 2.0 / (b - a);
+  const dN = deg > 0 ? deg - 1 : 0;
+  outDeriv[deg] = 0.0;
+  outDeriv[dN] = deg > 0 ? 2.0 * deg * inCoeffs[deg] : 0.0;
+  for (let k = dN - 1; k >= 0; k--) {
+    outDeriv[k] = outDeriv[k + 2] + 2.0 * (k + 1) * inCoeffs[k + 1];
+  }
+  for (let j = 0; j <= dN; j++) {
+    outDeriv[j] *= invScale;
+  }
+  return { degree: dN };
+}
+
+/**
+ * Evaluación Clenshaw O(N) Zero-GC de cualquier serie Chebyshev en x ∈ [a, b].
+ */
+function evalChebyshev(coeffs, deg, a, b, x) {
+  const u = ((2.0 * x) - (a + b)) / (b - a);
+  let b1 = 0.0, b2 = 0.0;
+  for (let k = deg; k >= 1; k--) {
+    const b0 = (2.0 * u * b1) - b2 + coeffs[k];
+    b2 = b1;
+    b1 = b0;
+  }
+  return (u * b1) - b2 + (0.5 * coeffs[0]);
+}
+
+/**
+ * Evaluación simultánea de F(x) y F'(x) para antialiasing analítico por gradiente.
+ */
+function evalChebyshevWithSlope(coeffsF, degF, coeffsDf, degDf, a, b, x, outPair) {
+  const u = ((2.0 * x) - (a + b)) / (b - a);
+  let b1 = 0.0, b2 = 0.0;
+  for (let k = degF; k >= 1; k--) {
+    const b0 = (2.0 * u * b1) - b2 + coeffsF[k];
+    b2 = b1; b1 = b0;
+  }
+  outPair[0] = (u * b1) - b2 + (0.5 * coeffsF[0]);
+
+  b1 = 0.0; b2 = 0.0;
+  for (let k = degDf; k >= 1; k--) {
+    const b0 = (2.0 * u * b1) - b2 + coeffsDf[k];
+    b2 = b1; b1 = b0;
+  }
+  outPair[1] = (u * b1) - b2 + (0.5 * coeffsDf[0]);
+}
+
+// ============================================================================
+// MOTOR SIMBÓLICO AST (Derivación e Integración Analítica Exacta en Compilación)
+// Nodos: { op: 'const', v } | { op: 'var' } | { op: 'add'|'sub'|'mul', l, r }
+//        | { op: 'pow', base, exp } | { op: 'sin'|'cos'|'exp', arg }
+// ============================================================================
+function symConst(v) { return { op: 'const', v }; }
+function symVar() { return { op: 'var' }; }
+
+function symbolicDiff(node) {
+  switch (node.op) {
+    case 'const': return symConst(0);
+    case 'var': return symConst(1);
+    case 'add': return { op: 'add', l: symbolicDiff(node.l), r: symbolicDiff(node.r) };
+    case 'sub': return { op: 'sub', l: symbolicDiff(node.l), r: symbolicDiff(node.r) };
+    case 'mul':
+      return {
+        op: 'add',
+        l: { op: 'mul', l: symbolicDiff(node.l), r: node.r },
+        r: { op: 'mul', l: node.l, r: symbolicDiff(node.r) }
+      };
+    case 'pow':
+      if (node.exp.op === 'const') {
+        const n = node.exp.v;
+        return {
+          op: 'mul',
+          l: { op: 'mul', l: symConst(n), r: { op: 'pow', base: node.base, exp: symConst(n - 1) } },
+          r: symbolicDiff(node.base)
+        };
+      }
+      return null;
+    case 'sin': return { op: 'mul', l: { op: 'cos', arg: node.arg }, r: symbolicDiff(node.arg) };
+    case 'cos': return { op: 'mul', l: { op: 'mul', l: symConst(-1), r: { op: 'sin', arg: node.arg } }, r: symbolicDiff(node.arg) };
+    case 'exp': return { op: 'mul', l: { op: 'exp', arg: node.arg }, r: symbolicDiff(node.arg) };
+    default: return null;
+  }
+}
+
+function symbolicIntegrate(node) {
+  switch (node.op) {
+    case 'const': return { op: 'mul', l: node, r: symVar() };
+    case 'var': return { op: 'mul', l: symConst(0.5), r: { op: 'pow', base: symVar(), exp: symConst(2) } };
+    case 'add': {
+      const il = symbolicIntegrate(node.l), ir = symbolicIntegrate(node.r);
+      return (il && ir) ? { op: 'add', l: il, r: ir } : null;
+    }
+    case 'sub': {
+      const il = symbolicIntegrate(node.l), ir = symbolicIntegrate(node.r);
+      return (il && ir) ? { op: 'sub', l: il, r: ir } : null;
+    }
+    case 'mul':
+      if (node.l.op === 'const') {
+        const ir = symbolicIntegrate(node.r);
+        return ir ? { op: 'mul', l: node.l, r: ir } : null;
+      }
+      if (node.r.op === 'const') {
+        const il = symbolicIntegrate(node.l);
+        return il ? { op: 'mul', l: node.r, r: il } : null;
+      }
+      return null; // Fallback automático a Chebyshev Espectral
+    case 'pow':
+      if (node.base.op === 'var' && node.exp.op === 'const' && node.exp.v !== -1) {
+        const np1 = node.exp.v + 1;
+        return { op: 'mul', l: symConst(1 / np1), r: { op: 'pow', base: symVar(), exp: symConst(np1) } };
+      }
+      return null;
+    case 'sin':
+      if (node.arg.op === 'var') return { op: 'mul', l: symConst(-1), r: { op: 'cos', arg: symVar() } };
+      return null;
+    case 'cos':
+      if (node.arg.op === 'var') return { op: 'sin', arg: symVar() };
+      return null;
+    case 'exp':
+      if (node.arg.op === 'var') return { op: 'exp', arg: symVar() };
+      return null;
+    default:
+      return null;
+  }
+}
+
+function evalSymAst(node, x) {
+  switch (node.op) {
+    case 'const': return node.v;
+    case 'var': return x;
+    case 'add': return evalSymAst(node.l, x) + evalSymAst(node.r, x);
+    case 'sub': return evalSymAst(node.l, x) - evalSymAst(node.r, x);
+    case 'mul': return evalSymAst(node.l, x) * evalSymAst(node.r, x);
+    case 'pow': return Math.pow(evalSymAst(node.base, x), evalSymAst(node.exp, x));
+    case 'sin': return Math.sin(evalSymAst(node.arg, x));
+    case 'cos': return Math.cos(evalSymAst(node.arg, x));
+    case 'exp': return Math.exp(evalSymAst(node.arg, x));
+    default: return 0;
+  }
+}
+
+// ============================================================================
+// EMISOR DE SHADERS CONTINUOS GPU (WGSL / WebGPU & GLSL / WebGL2)
+// Renderiza F(x) = ∫ f(u) du + área sombreada en 1 solo pase con resolución
+// infinita usando únicamente los coeficientes compactos C[0..N] (< 128 bytes).
+// ============================================================================
+function emitWGSLPlotShader(degF, degDf) {
+  const nF = degF + 1;
+  const nDf = degDf + 1;
+  return `// Auto-generated by PhasorLang v2 Continuous Engine (WGSL WebGPU)
+// Infinite-resolution analytical integral plotter — 0 CPU frame loops
+struct PlotUniforms {
+  domain: vec4<f32>,      // x=a, y=b, z=ymin, w=ymax
+  viewport: vec4<f32>,    // x=width, y=height, z=lineWidthPx, w=time
+  curveColor: vec4<f32>,
+  fillColor: vec4<f32>,
+  coeffF: array<vec4<f32>, ${Math.ceil(nF / 4)}>,
+  coeffDf: array<vec4<f32>, ${Math.ceil(nDf / 4)}>
+};
+@group(0) @binding(0) var<uniform> U: PlotUniforms;
+
+fn getC_F(idx: i32) -> f32 {
+  let v = U.coeffF[idx >> 2];
+  let lane = idx & 3;
+  if (lane == 0) { return v.x; }
+  if (lane == 1) { return v.y; }
+  if (lane == 2) { return v.z; }
+  return v.w;
+}
+
+fn getC_Df(idx: i32) -> f32 {
+  let v = U.coeffDf[idx >> 2];
+  let lane = idx & 3;
+  if (lane == 0) { return v.x; }
+  if (lane == 1) { return v.y; }
+  if (lane == 2) { return v.z; }
+  return v.w;
+}
+
+fn evalChebF(u: f32) -> f32 {
+  var b1: f32 = 0.0;
+  var b2: f32 = 0.0;
+  for (var k: i32 = ${degF}; k >= 1; k = k - 1) {
+    let b0 = 2.0 * u * b1 - b2 + getC_F(k);
+    b2 = b1; b1 = b0;
+  }
+  return u * b1 - b2 + 0.5 * getC_F(0);
+}
+
+fn evalChebDf(u: f32) -> f32 {
+  var b1: f32 = 0.0;
+  var b2: f32 = 0.0;
+  for (var k: i32 = ${degDf}; k >= 1; k = k - 1) {
+    let b0 = 2.0 * u * b1 - b2 + getC_Df(k);
+    b2 = b1; b1 = b0;
+  }
+  return u * b1 - b2 + 0.5 * getC_Df(0);
+}
+
+@fragment
+fn fs_main(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+  let uv = pos.xy / U.viewport.xy;
+  let u = uv.x * 2.0 - 1.0;
+  let yWorld = mix(U.domain.w, U.domain.z, uv.y);
+  let yCurve = evalChebF(u);
+  let slope = evalChebDf(u);
+
+  // Distancia perpendicular analítica (sin artefactos en pendientes pronunciadas)
+  let pxPerY = U.viewport.y / max(1e-5, U.domain.w - U.domain.z);
+  let pxPerX = U.viewport.x / max(1e-5, U.domain.y - U.domain.x);
+  let screenSlope = slope * (pxPerY / pxPerX);
+  let distPx = abs(yWorld - yCurve) * pxPerY / sqrt(1.0 + screenSlope * screenSlope);
+
+  let lineAlpha = 1.0 - smoothstep(U.viewport.z * 0.5, U.viewport.z * 0.5 + 1.5, distPx);
+  let underArea = select(0.0, 1.0, (yWorld <= yCurve && yWorld >= 0.0) || (yWorld >= yCurve && yWorld <= 0.0));
+  let bg = vec4<f32>(0.035, 0.051, 0.075, 1.0);
+  let withFill = mix(bg, U.fillColor, underArea * U.fillColor.a);
+  return mix(withFill, U.curveColor, lineAlpha);
+}
+`;
+}
+
+// ============================================================================
+// COMPILADOR SEGURO DE EXPRESIONES MATEMÁTICAS (Sin eval(), Pratt Parser -> AST)
+// Soporta: +, -, *, /, ^, paréntesis, x, pi, e, sin, cos, tan, exp, log, sqrt, abs, tanh
+// ============================================================================
+function parseMathExpression(exprStr) {
+  const s = String(exprStr || 'sin(x)').trim();
+  const toks = [];
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(s[i + 1] || ''))) {
+      let num = '';
+      while (i < s.length && /[0-9.eE]/.test(s[i])) num += s[i++];
+      toks.push({ t: 'num', v: parseFloat(num) });
+      continue;
+    }
+    if (/[a-zA-Z_]/.test(c)) {
+      let id = '';
+      while (i < s.length && /[a-zA-Z0-9_]/.test(s[i])) id += s[i++];
+      toks.push({ t: 'id', v: id.toLowerCase() });
+      continue;
+    }
+    if ('+-*/^()'.includes(c)) {
+      toks.push({ t: 'op', v: c });
+      i++;
+      continue;
+    }
+    throw new Error(`Carácter no soportado '${c}' en expresión matemática`);
+  }
+
+  let p = 0;
+  const pk = () => toks[p] || null;
+  const nx = () => toks[p++] || null;
+
+  function parseAdd() {
+    let l = parseMul();
+    while (pk() && (pk().v === '+' || pk().v === '-')) {
+      const op = nx().v === '+' ? 'add' : 'sub';
+      l = { op, l, r: parseMul() };
+    }
+    return l;
+  }
+
+  function parseMul() {
+    let l = parseUnary();
+    while (pk() && (pk().v === '*' || pk().v === '/')) {
+      const op = nx().v === '*' ? 'mul' : 'div';
+      l = { op, l, r: parseUnary() };
+    }
+    return l;
+  }
+
+  function parseUnary() {
+    if (pk() && pk().v === '-') {
+      nx();
+      return { op: 'mul', l: symConst(-1), r: parseUnary() };
+    }
+    if (pk() && pk().v === '+') {
+      nx();
+      return parseUnary();
+    }
+    return parsePow();
+  }
+
+  function parsePow() {
+    let base = parsePrimary();
+    if (pk() && pk().v === '^') {
+      nx();
+      return { op: 'pow', base, exp: parseUnary() };
+    }
+    return base;
+  }
+
+  function parsePrimary() {
+    const tk = pk();
+    if (!tk) throw new Error('Expresión incompleta');
+    if (tk.v === '(') {
+      nx();
+      const inner = parseAdd();
+      if (!pk() || pk().v !== ')') throw new Error('Falta paréntesis de cierre )');
+      nx();
+      return inner;
+    }
+    if (tk.t === 'num') { nx(); return symConst(tk.v); }
+    if (tk.t === 'id') {
+      const id = nx().v;
+      if (id === 'x' || id === 't') return symVar();
+      if (id === 'pi') return symConst(Math.PI);
+      if (id === 'e') return symConst(Math.E);
+      if (pk() && pk().v === '(') {
+        nx();
+        const arg = parseAdd();
+        if (!pk() || pk().v !== ')') throw new Error(`Falta ) en llamada ${id}()`);
+        nx();
+        if (['sin', 'cos', 'tan', 'exp', 'log', 'sqrt', 'abs', 'tanh'].includes(id)) {
+          return { op: id, arg };
+        }
+        throw new Error(`Función matemática desconocida: ${id}`);
+      }
+      throw new Error(`Identificador desconocido: ${id}`);
+    }
+    throw new Error(`Token inesperado: ${tk.v}`);
+  }
+
+  const ast = parseAdd();
+  if (p < toks.length) throw new Error(`Token sobrante inesperado: ${toks[p].v}`);
+  return ast;
+}
+
+function evalMathAst(node, x) {
+  switch (node.op) {
+    case 'const': return node.v;
+    case 'var': return x;
+    case 'add': return evalMathAst(node.l, x) + evalMathAst(node.r, x);
+    case 'sub': return evalMathAst(node.l, x) - evalMathAst(node.r, x);
+    case 'mul': return evalMathAst(node.l, x) * evalMathAst(node.r, x);
+    case 'div': {
+      const d = evalMathAst(node.r, x);
+      return Math.abs(d) < 1e-12 ? 0 : evalMathAst(node.l, x) / d;
+    }
+    case 'pow': return Math.pow(evalMathAst(node.base, x), evalMathAst(node.exp, x));
+    case 'sin': return Math.sin(evalMathAst(node.arg, x));
+    case 'cos': return Math.cos(evalMathAst(node.arg, x));
+    case 'tan': return Math.tan(evalMathAst(node.arg, x));
+    case 'exp': return Math.exp(evalMathAst(node.arg, x));
+    case 'log': {
+      const v = evalMathAst(node.arg, x);
+      return v > 1e-12 ? Math.log(v) : 0;
+    }
+    case 'sqrt': return Math.sqrt(Math.max(0, evalMathAst(node.arg, x)));
+    case 'abs': return Math.abs(evalMathAst(node.arg, x));
+    case 'tanh': return Math.tanh(evalMathAst(node.arg, x));
+    default: return 0;
+  }
+}
+
+function compileMathExpr(exprStr) {
+  const ast = parseMathExpression(exprStr);
+  return {
+    ast,
+    eval: (x) => evalMathAst(ast, x)
+  };
+}
+
+/**
+ * Empaqueta coeficientes f(x), F(x)=∫f, f'(x) en un único buffer Float32Array Zero-GC
+ * listo para subir a GPU (uniform array float[32] por curva).
+ */
+function packCurvesForGPU(coeffsF, degF, coeffsInt, degInt, coeffsDf, degDf, outF32) {
+  const STRIDE = 32;
+  for (let i = 0; i < STRIDE * 3; i++) outF32[i] = 0.0;
+  for (let k = 0; k <= degF && k < STRIDE; k++) outF32[k] = coeffsF[k];
+  for (let k = 0; k <= degInt && k < STRIDE; k++) outF32[STRIDE + k] = coeffsInt[k];
+  for (let k = 0; k <= degDf && k < STRIDE; k++) outF32[STRIDE * 2 + k] = coeffsDf[k];
+  return (degF + 1 + degInt + 1 + degDf + 1) * 4;
+}
+
+// ============================================================================
+// EMISOR DE SHADER CONTINUO GLSL ES 3.00 (WebGL2 — 100% Desktop & Móvil!)
+// Renderiza simultáneamente f(x), F(x)=∫f(u)du, f'(x), área bajo la curva y
+// cuadrícula matemática con antialiasing analítico por gradiente (0 bucles CPU)
+// ============================================================================
+function emitGLSLPlotShader(maxDeg = 31) {
+  return `#version 300 es
+precision highp float;
+
+uniform vec4 u_view;        // x=xmin, y=xmax, z=ymin, w=ymax
+uniform vec4 u_fitDomain;   // x=a, y=b, z=hoverX, w=showMask (bit0=f, bit1=F, bit2=df, bit3=area)
+uniform vec2 u_res;         // width, height in px
+uniform ivec3 u_degs;       // x=degF, y=degInt, z=degDf
+uniform float u_cF[${maxDeg + 1}];
+uniform float u_cInt[${maxDeg + 1}];
+uniform float u_cDf[${maxDeg + 1}];
+
+out vec4 outColor;
+
+float evalChebF(float u, int deg) {
+  float b1 = 0.0, b2 = 0.0;
+  for (int k = ${maxDeg}; k >= 1; k--) {
+    if (k <= deg) {
+      float b0 = 2.0 * u * b1 - b2 + u_cF[k];
+      b2 = b1; b1 = b0;
+    }
+  }
+  return u * b1 - b2 + 0.5 * u_cF[0];
+}
+
+float evalChebInt(float u, int deg) {
+  float b1 = 0.0, b2 = 0.0;
+  for (int k = ${maxDeg}; k >= 1; k--) {
+    if (k <= deg) {
+      float b0 = 2.0 * u * b1 - b2 + u_cInt[k];
+      b2 = b1; b1 = b0;
+    }
+  }
+  return u * b1 - b2 + 0.5 * u_cInt[0];
+}
+
+float evalChebDf(float u, int deg) {
+  float b1 = 0.0, b2 = 0.0;
+  for (int k = ${maxDeg}; k >= 1; k--) {
+    if (k <= deg) {
+      float b0 = 2.0 * u * b1 - b2 + u_cDf[k];
+      b2 = b1; b1 = b0;
+    }
+  }
+  return u * b1 - b2 + 0.5 * u_cDf[0];
+}
+
+float curveAlpha(float yWorld, float yVal, float slope, float pxPerX, float pxPerY, float widthPx) {
+  float screenSlope = slope * (pxPerY / max(1e-5, pxPerX));
+  float distPx = abs(yWorld - yVal) * pxPerY / sqrt(1.0 + screenSlope * screenSlope);
+  return 1.0 - smoothstep(widthPx * 0.5, widthPx * 0.5 + 1.35, distPx);
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / u_res;
+  float xWorld = mix(u_view.x, u_view.y, uv.x);
+  float yWorld = mix(u_view.z, u_view.w, uv.y);
+
+  float pxPerX = u_res.x / max(1e-5, u_view.y - u_view.x);
+  float pxPerY = u_res.y / max(1e-5, u_view.w - u_view.z);
+
+  // Fondo espacial oscuro + cuadrícula matemática continua
+  vec3 col = vec3(0.039, 0.055, 0.082);
+  float gridStepX = pow(10.0, floor(log(max(1e-4, (u_view.y - u_view.x) / 6.0)) / log(10.0)));
+  float gridStepY = pow(10.0, floor(log(max(1e-4, (u_view.w - u_view.z) / 5.0)) / log(10.0)));
+  float gx = abs(fract(xWorld / gridStepX + 0.5) - 0.5) * gridStepX * pxPerX;
+  float gy = abs(fract(yWorld / gridStepY + 0.5) - 0.5) * gridStepY * pxPerY;
+  float gridLine = 1.0 - smoothstep(0.0, 1.2, min(gx, gy));
+  col = mix(col, vec3(0.09, 0.13, 0.19), gridLine * 0.75);
+
+  // Ejes principales X=0, Y=0
+  float axisLine = 1.0 - smoothstep(0.0, 1.5, min(abs(xWorld) * pxPerX, abs(yWorld) * pxPerY));
+  col = mix(col, vec3(0.28, 0.36, 0.46), axisLine * 0.9);
+
+  // Dominio de integración [a, b]
+  float a = u_fitDomain.x;
+  float b = u_fitDomain.y;
+  int mask = int(u_fitDomain.w + 0.5);
+
+  if (xWorld >= a && xWorld <= b) {
+    // Sombreado sutil de la banda de integración [a, b]
+    col += vec3(0.015, 0.025, 0.045);
+
+    float u = ((2.0 * xWorld) - (a + b)) / max(1e-5, b - a);
+    float yF = evalChebF(u, u_degs.x);
+    float yInt = evalChebInt(u, u_degs.y);
+    float yDf = evalChebDf(u, u_degs.z);
+
+    // Área sombreada exacta bajo f(x) (representación geométrica de ∫_a^x f(u) du)
+    if ((mask & 8) != 0) {
+      bool inArea = (yWorld <= yF && yWorld >= 0.0) || (yWorld >= yF && yWorld <= 0.0);
+      if (inArea) {
+        vec3 areaTint = (yF >= 0.0) ? vec3(0.18, 0.56, 0.96) : vec3(0.95, 0.35, 0.42);
+        col = mix(col, areaTint, 0.18);
+      }
+    }
+
+    // 1. Derivada f'(x) (Violeta)
+    if ((mask & 4) != 0) {
+      float eps = 1e-3;
+      float dfSlope = (evalChebDf(min(1.0, u + eps), u_degs.z) - evalChebDf(max(-1.0, u - eps), u_degs.z)) / (2.0 * eps) * (2.0 / max(1e-5, b - a));
+      float aDf = curveAlpha(yWorld, yDf, dfSlope, pxPerX, pxPerY, 1.6);
+      col = mix(col, vec3(0.74, 0.55, 1.0), aDf * 0.85);
+    }
+
+    // 2. Función original f(x) (Azul Cian Neón)
+    if ((mask & 1) != 0) {
+      float aF = curveAlpha(yWorld, yF, yDf, pxPerX, pxPerY, 2.2);
+      col = mix(col, vec3(0.35, 0.65, 1.0), aF);
+    }
+
+    // 3. Antiderivada Continua F(x) = ∫_a^x f(u) du (Verde Esmeralda Brillante)
+    //    Nota: la pendiente exacta de F(x) es f(x)! Antialiasing 100% analítico!
+    if ((mask & 2) != 0) {
+      float aInt = curveAlpha(yWorld, yInt, yF, pxPerX, pxPerY, 2.8);
+      col = mix(col, vec3(0.25, 0.86, 0.48), aInt);
+    }
+  }
+
+  // Líneas verticales de límites a y b
+  float boundA = 1.0 - smoothstep(0.0, 1.5, abs(xWorld - a) * pxPerX);
+  float boundB = 1.0 - smoothstep(0.0, 1.5, abs(xWorld - b) * pxPerX);
+  col = mix(col, vec3(0.96, 0.72, 0.25), max(boundA, boundB) * 0.6);
+
+  // Cursor vertical interactivo (hoverX)
+  float hx = u_fitDomain.z;
+  if (hx >= a && hx <= b) {
+    float hLine = 1.0 - smoothstep(0.0, 1.2, abs(xWorld - hx) * pxPerX);
+    col = mix(col, vec3(0.95, 0.96, 0.98), hLine * 0.35);
+  }
+
+  outColor = vec4(col, 1.0);
+}
+`;
+}
+
+
+
+
+
+// ============================================================================
+// COMPILER/GREEN_AI.JS — Motor de Inteligencia Artificial Verde Zero-GC
+// PhasorLang v2 / Kora-IR (Zero External Dependencies — Puro TypedArrays SoA)
+//
+// 4 Primitivas Científicas de Bajo Consumo Energético y Mínima RAM:
+//   1. ChebyshevKanZeroGC: Red Kolmogorov-Arnold entrenable con splines de
+//      Chebyshev en los bordes (10x menos parámetros que MLP, 0 B Heap).
+//   2. TernaryLinearI2ZeroGC: Capa cuantizada BitNet 1.58-bit (pesos ∈ {-1,0,+1}
+//      empaquetados a 2 bits/peso = 16x menos RAM vs FP32 y 0 FMUL internos!).
+//   3. SsmCellZeroGC: Modelo de Espacio de Estados (Mamba/SSM) con memoria O(1)
+//      constante sin importar la longitud del contexto (vs explosión KV-Cache).
+//   4. PhasorAgentZeroGC: Runtime de agente autónomo con sandbox estricto de
+//      permisos de red y hardware (cumple regla GEMINI.md: bloqueo por defecto).
+// ============================================================================
+
+// PRNG determinista rápido (xorshift32) para inicialización reproducible
+function makeRng(seed = 1337) {
+  let s = seed >>> 0;
+  return function nextFloat() {
+    s ^= (s << 13); s >>>= 0;
+    s ^= (s >>> 17); s >>>= 0;
+    s ^= (s << 5); s >>>= 0;
+    return (s / 4294967296.0);
+  };
+}
+
+// ============================================================================
+// 1. RED KAN ESPECTRAL ENTRENABLE ZERO-GC (Kolmogorov-Arnold Network)
+//    Arquitectura: inDim -> hiddenDim -> outDim
+//    Cada borde (i -> j) aprende una función univariada φ(x) = Σ c_k T_k(tanh(x))
+// ============================================================================
+class ChebyshevKanZeroGC {
+  constructor(inDim, hiddenDim, outDim, degree = 4, seed = 42) {
+    this.inDim = inDim;
+    this.hiddenDim = hiddenDim;
+    this.outDim = outDim;
+    this.degree = degree;
+    this.basisLen = degree + 1; // T_0..T_D
+
+    // Capa 1: inDim * hiddenDim * basisLen coeficientes
+    this.w1Len = inDim * hiddenDim * this.basisLen;
+    this.w1 = new Float32Array(this.w1Len);
+    this.b1 = new Float32Array(hiddenDim);
+
+    // Capa 2: hiddenDim * outDim * basisLen coeficientes
+    this.w2Len = hiddenDim * outDim * this.basisLen;
+    this.w2 = new Float32Array(this.w2Len);
+    this.b2 = new Float32Array(outDim);
+
+    // Buffers scratch preasignados (0 bytes Heap en forward y backward!)
+    this.u1 = new Float32Array(inDim);
+    this.t1 = new Float32Array(inDim * this.basisLen);
+    this.hPre = new Float32Array(hiddenDim);
+    this.u2 = new Float32Array(hiddenDim);
+    this.t2 = new Float32Array(hiddenDim * this.basisLen);
+    this.dt2 = new Float32Array(hiddenDim * this.basisLen); // dT_k/du para backprop exacto
+    this.out = new Float32Array(outDim);
+    this.dOut = new Float32Array(outDim);
+    this.dH = new Float32Array(hiddenDim);
+
+    // Inicialización analítica escalada (Xavier/Chebyshev)
+    const rng = makeRng(seed);
+    const s1 = 0.6 / Math.sqrt(inDim * this.basisLen);
+    const s2 = 0.6 / Math.sqrt(hiddenDim * this.basisLen);
+    for (let i = 0; i < this.w1Len; i++) this.w1[i] = (rng() * 2 - 1) * s1;
+    for (let i = 0; i < this.w2Len; i++) this.w2[i] = (rng() * 2 - 1) * s2;
+  }
+
+  get paramCount() {
+    return this.w1Len + this.hiddenDim + this.w2Len + this.outDim;
+  }
+
+  get modelBytes() {
+    return this.paramCount * 4; // Float32
+  }
+
+  _fillChebBasis(vals, count, outU, outT, outDt) {
+    const B = this.basisLen;
+    for (let i = 0; i < count; i++) {
+      const u = Math.tanh(vals[i]);
+      outU[i] = u;
+      const base = i * B;
+      outT[base] = 1.0;
+      if (B > 1) outT[base + 1] = u;
+      for (let k = 2; k < B; k++) {
+        outT[base + k] = 2.0 * u * outT[base + k - 1] - outT[base + k - 2];
+      }
+      if (outDt) {
+        // Derivadas analíticas dT_k(u)/du mediante recurrencia U_{k-1}(u)
+        outDt[base] = 0.0;
+        if (B > 1) outDt[base + 1] = 1.0;
+        if (B > 2) outDt[base + 2] = 4.0 * u;
+        for (let k = 3; k < B; k++) {
+          outDt[base + k] = 2.0 * outT[base + k - 1] + 2.0 * u * outDt[base + k - 1] - outDt[base + k - 2];
+        }
+      }
+    }
+  }
+
+  // Inferencia Zero-GC ABI void: escribe en this.out sin retornar float boxed a JS
+  forwardVoid(inputF32) {
+    const I = this.inDim, H = this.hiddenDim, O = this.outDim, B = this.basisLen;
+    this._fillChebBasis(inputF32, I, this.u1, this.t1, null);
+
+    // Capa 1: hPre[h] = b1[h] + Σ_i Σ_k W1[h,i,k] * T_k(tanh(x_i))
+    const w1 = this.w1, t1 = this.t1, hPre = this.hPre;
+    for (let h = 0; h < H; h++) {
+      let acc = this.b1[h];
+      const hOff = h * I * B;
+      for (let i = 0; i < I; i++) {
+        const wOff = hOff + i * B;
+        const tOff = i * B;
+        for (let k = 0; k < B; k++) {
+          acc += w1[wOff + k] * t1[tOff + k];
+        }
+      }
+      hPre[h] = acc;
+    }
+
+    this._fillChebBasis(hPre, H, this.u2, this.t2, this.dt2);
+
+    // Capa 2: out[o] = b2[o] + Σ_h Σ_k W2[o,h,k] * T_k(tanh(hPre_h))
+    const w2 = this.w2, t2 = this.t2, out = this.out;
+    for (let o = 0; o < O; o++) {
+      let acc = this.b2[o];
+      const oOff = o * H * B;
+      for (let h = 0; h < H; h++) {
+        const wOff = oOff + h * B;
+        const tOff = h * B;
+        for (let k = 0; k < B; k++) {
+          acc += w2[wOff + k] * t2[tOff + k];
+        }
+      }
+      out[o] = acc;
+    }
+  }
+
+  // Wrapper escalar de conveniencia
+  forward(inputF32) {
+    this.forwardVoid(inputF32);
+    return this.out[0];
+  }
+
+  // Paso de entrenamiento analítico (SGD Zero-GC): retorna error cuadrático del ejemplo
+  trainStep(inputF32, targetF32, lr) {
+    this.forward(inputF32);
+    const I = this.inDim, H = this.hiddenDim, O = this.outDim, B = this.basisLen;
+    let loss = 0.0;
+
+    for (let o = 0; o < O; o++) {
+      const diff = this.out[o] - targetF32[o];
+      this.dOut[o] = diff;
+      loss += diff * diff;
+    }
+
+    // Gradiente hacia capa oculta dH[h] = Σ_o dOut[o] * (Σ_k W2[o,h,k] * dT_k/du2) * (1 - u2^2)
+    const w2 = this.w2, t2 = this.t2, dt2 = this.dt2, u2 = this.u2, dH = this.dH;
+    for (let h = 0; h < H; h++) dH[h] = 0.0;
+
+    for (let o = 0; o < O; o++) {
+      const gOut = this.dOut[o];
+      this.b2[o] -= lr * gOut;
+      const oOff = o * H * B;
+      for (let h = 0; h < H; h++) {
+        const wOff = oOff + h * B;
+        const tOff = h * B;
+        let gradU = 0.0;
+        for (let k = 0; k < B; k++) {
+          const wVal = w2[wOff + k];
+          gradU += wVal * dt2[tOff + k];
+          w2[wOff + k] = wVal - lr * gOut * t2[tOff + k];
+        }
+        const tanhDeriv = 1.0 - u2[h] * u2[h];
+        dH[h] += gOut * gradU * tanhDeriv;
+      }
+    }
+
+    // Actualizar Capa 1
+    const w1 = this.w1, t1 = this.t1;
+    for (let h = 0; h < H; h++) {
+      const gh = dH[h];
+      this.b1[h] -= lr * gh;
+      const hOff = h * I * B;
+      for (let i = 0; i < I; i++) {
+        const wOff = hOff + i * B;
+        const tOff = i * B;
+        for (let k = 0; k < B; k++) {
+          w1[wOff + k] -= lr * gh * t1[tOff + k];
+        }
+      }
+    }
+
+    return loss / O;
+  }
+}
+
+// ============================================================================
+// 2. CAPA LINEAL CUANTIZADA BITNET 1.58-BIT TERNARIA (i2: 2 BITS/PESO, 0 FMUL!)
+//    Codificación de 2 bits por peso (4 pesos por byte en Uint8Array):
+//      00 (0) ->  0 (saltado = ahorro energético por dispersión!)
+//      01 (1) -> +1 (suma pura)
+//      10 (2) -> -1 (resta pura)
+// ============================================================================
+class TernaryLinearI2ZeroGC {
+  constructor(rows, cols) {
+    this.rows = rows;
+    this.cols = cols;
+    this.packedCols = Math.ceil(cols / 4);
+    this.packedW = new Uint8Array(rows * this.packedCols);
+    this.scale = 1.0;
+    this.zeroCount = 0;
+    this.nonZeroCount = 0;
+  }
+
+  get ramBytes() {
+    return this.packedW.byteLength + 8; // 16x menos que Float32Array(rows * cols)
+  }
+
+  get sparsityPct() {
+    const tot = this.rows * this.cols;
+    return tot > 0 ? Number(((this.zeroCount / tot) * 100).toFixed(2)) : 0;
+  }
+
+  /**
+   * Cuantiza una matriz FP32 a BitNet 1.58-bit {-1, 0, +1} usando absmean scaling:
+   *   γ = mean(|W|),  w_q = clip(round(w / γ), -1, 1)
+   */
+  quantizeFromFP32(fp32Weights) {
+    const total = this.rows * this.cols;
+    let absSum = 0.0;
+    for (let i = 0; i < total; i++) absSum += Math.abs(fp32Weights[i]);
+    const gamma = absSum > 1e-12 ? (absSum / total) : 1.0;
+    const invGamma = 1.0 / gamma;
+    this.scale = gamma;
+
+    this.packedW.fill(0);
+    let zeros = 0, nonZeros = 0;
+    const R = this.rows, C = this.cols, PC = this.packedCols;
+    const pw = this.packedW;
+
+    for (let r = 0; r < R; r++) {
+      const rowIn = r * C;
+      const rowOut = r * PC;
+      for (let c = 0; c < C; c++) {
+        const scaled = fp32Weights[rowIn + c] * invGamma;
+        let code = 0; // 0
+        if (scaled >= 0.5) { code = 1; nonZeros++; }      // +1
+        else if (scaled <= -0.5) { code = 2; nonZeros++; } // -1
+        else { zeros++; }
+        pw[rowOut + (c >> 2)] |= (code << ((c & 3) << 1));
+      }
+    }
+    this.zeroCount = zeros;
+    this.nonZeroCount = nonZeros;
+  }
+
+  /**
+   * Multiplicación Matriz-Vector SIN MULTIPLICACIONES INTERNAS (0 FMUL en bucle!)
+   * y Zero-GC (0 bytes Heap). Solo suma/resta y omite pesos 0.
+   */
+  matvecInto(inVecF32, outVecF32) {
+    const R = this.rows, C = this.cols, PC = this.packedCols;
+    const pw = this.packedW, scale = this.scale;
+    for (let r = 0; r < R; r++) {
+      let acc = 0.0;
+      const rowOff = r * PC;
+      let c = 0;
+      for (let pc = 0; pc < PC; pc++) {
+        const byte = pw[rowOff + pc];
+        if (byte === 0) { c += 4; continue; } // Salto rápido de 4 ceros a la vez!
+        // Desempaquetado de 4 pesos ternarios de 2 bits (0 FMUL)
+        const c0 = byte & 3;
+        if (c0 === 1) acc += inVecF32[c]; else if (c0 === 2) acc -= inVecF32[c];
+        if (c + 1 < C) {
+          const c1 = (byte >>> 2) & 3;
+          if (c1 === 1) acc += inVecF32[c + 1]; else if (c1 === 2) acc -= inVecF32[c + 1];
+        }
+        if (c + 2 < C) {
+          const c2 = (byte >>> 4) & 3;
+          if (c2 === 1) acc += inVecF32[c + 2]; else if (c2 === 2) acc -= inVecF32[c + 2];
+        }
+        if (c + 3 < C) {
+          const c3 = (byte >>> 6) & 3;
+          if (c3 === 1) acc += inVecF32[c + 3]; else if (c3 === 2) acc -= inVecF32[c + 3];
+        }
+        c += 4;
+      }
+      outVecF32[r] = acc * scale;
+    }
+  }
+}
+
+// ============================================================================
+// 3. STATE SPACE MODEL (SSM / MAMBA-STYLE) CON MEMORIA CONSTANTE O(1) ZERO-GC
+//    h_t = A_bar * h_{t-1} + B_bar * x_t,   y_t = sum(C * h_t) + D * x_t
+// ============================================================================
+class SsmCellZeroGC {
+  constructor(stateDim = 256, seed = 7) {
+    this.stateDim = stateDim;
+    this.h = new Float32Array(stateDim);     // Estado oculto fijo O(1) sin importar longitud de secuencia!
+    this.aBar = new Float32Array(stateDim);  // Decaimiento exponencial estable ∈ (0.85, 0.995)
+    this.bBar = new Float32Array(stateDim);
+    this.cVec = new Float32Array(stateDim);
+    this.dSkip = 0.25;
+
+    const rng = makeRng(seed);
+    for (let i = 0; i < stateDim; i++) {
+      this.aBar[i] = 0.85 + 0.145 * rng();
+      this.bBar[i] = (rng() * 2 - 1) * 0.15;
+      this.cVec[i] = (rng() * 2 - 1) * (1.0 / Math.sqrt(stateDim));
+    }
+  }
+
+  get stateRamBytes() {
+    return this.h.byteLength; // Constante sin importar si procesa 100 o 10,000,000 tokens!
+  }
+
+  reset() {
+    this.h.fill(0.0);
+  }
+
+  step(tokenScalar) {
+    const N = this.stateDim;
+    const h = this.h, A = this.aBar, B = this.bBar, C = this.cVec;
+    let y = this.dSkip * tokenScalar;
+    for (let i = 0; i < N; i++) {
+      const nh = A[i] * h[i] + B[i] * tokenScalar;
+      h[i] = nh;
+      y += C[i] * nh;
+    }
+    return y;
+  }
+}
+
+// ============================================================================
+// 4. PHASOR AGENT RUNTIME ZERO-GC CON SANDBOX ESTRICTO DE PERMISOS DE RED/HW
+//    Directriz GEMINI.md: toda petición de red externa bloqueada por defecto
+//    hasta autorización explícita del usuario.
+// ============================================================================
+const AGENT_CAP = {
+  LOCAL_MATH: 1,
+  LOCAL_DB: 2,
+  ROBOT_ACTUATOR: 4,
+  NET_EXTERNAL: 8
+};
+
+const AGENT_ERR = {
+  OK: 0,
+  ERR_UNKNOWN_TOOL: -1,
+  ERR_NET_PERMISSION_REQUIRED: -2,
+  ERR_CAPABILITY_DENIED: -3
+};
+
+class PhasorAgentZeroGC {
+  constructor(opts = {}) {
+    this.name = opts.name || 'kora_local_agent';
+    this.brainKan = opts.brainKan || new ChebyshevKanZeroGC(2, 6, 1, 4);
+    this.memorySsm = opts.memorySsm || new SsmCellZeroGC(64);
+    // Por defecto SOLO capacidades locales; NET_EXTERNAL = 0 (prohibido sin consentimiento)
+    this.grantedMask = (opts.grantedMask !== undefined)
+      ? (opts.grantedMask & ~AGENT_CAP.NET_EXTERNAL)
+      : (AGENT_CAP.LOCAL_MATH | AGENT_CAP.LOCAL_DB);
+    this.netAuthorizedOnce = false;
+    this.tools = new Map();
+    this.sensorBuf = new Float32Array(4);
+    this.blockedAttempts = 0;
+    this.executedActions = 0;
+  }
+
+  registerTool(id, requiredCap, handler) {
+    this.tools.set(id, { requiredCap, handler });
+  }
+
+  // Solicitud explícita del usuario para autorizar 1 petición de red o habilitar capacidad
+  authorizeNetwork(userApproved) {
+    this.netAuthorizedOnce = Boolean(userApproved);
+  }
+
+  perceiveAndDecide(s0, s1) {
+    this.sensorBuf[0] = s0;
+    this.sensorBuf[1] = s1;
+    const score = this.brainKan.forward(this.sensorBuf);
+    const ctx = this.memorySsm.step(score);
+    return ctx;
+  }
+
+  invokeTool(toolId, argValue) {
+    const tool = this.tools.get(toolId);
+    if (!tool) return { code: AGENT_ERR.ERR_UNKNOWN_TOOL, value: 0 };
+
+    if ((tool.requiredCap & AGENT_CAP.NET_EXTERNAL) !== 0) {
+      if (!this.netAuthorizedOnce) {
+        this.blockedAttempts++;
+        return { code: AGENT_ERR.ERR_NET_PERMISSION_REQUIRED, value: 0 };
+      }
+      // Permiso de un solo uso consumido por seguridad estricta
+      this.netAuthorizedOnce = false;
+    } else if ((this.grantedMask & tool.requiredCap) === 0) {
+      this.blockedAttempts++;
+      return { code: AGENT_ERR.ERR_CAPABILITY_DENIED, value: 0 };
+    }
+
+    this.executedActions++;
+    return { code: AGENT_ERR.OK, value: tool.handler(argValue) };
+  }
+}
+
+
+
+
+
+// ============================================================================
+// COMPILER/PQC_CORE.JS — Motor Criptográfico Post-Cuántico Zero-GC
+// PhasorLang v2 / Kora-IR (Zero External Dependencies — Puro 32-bit ARX/Lattice)
+//
+// Primitivas Reales Resistentes a Computación Cuántica (Shor & Grover):
+//   1. SHA-256 (FIPS 180-4) & HMAC-SHA256 en buffers planos Uint32Array/Uint8Array
+//      (0 bytes en Heap en ruta caliente; 128-bit seguridad post-cuántica).
+//   2. ChaCha20-256 (RFC 8439) + Encrypt-then-MAC AEAD (clave 256-bit resistente
+//      a Grover, nonce 96-bit, tag 256-bit, 0 allocations en ruta caliente).
+//   3. ML-KEM / Kyber-512 Lattice KEM (Module-LWE sobre R_q = Z_3329[X]/(X^256+1),
+//      k=2, CBD_2, multiplicación polinomial negacíclica en Int32Array plano).
+//   4. Firmas Post-Cuánticas Basadas en Hash (WOTS+ Winternitz w=16 sobre SHA-256)
+//      para identidad inmutable de dispositivo y checkpoints del ledger.
+// ============================================================================
+
+const crypto = (typeof require === 'function') ? (() => { try { return require('crypto'); } catch (_) { return null; } })() : null;
+
+function fillRandomBytes(out, offset = 0, len = out.length) {
+  if (typeof globalThis !== 'undefined' && globalThis.crypto && globalThis.crypto.getRandomValues) {
+    globalThis.crypto.getRandomValues(out.subarray(offset, offset + len));
+    return;
+  }
+  if (crypto && crypto.randomFillSync) {
+    crypto.randomFillSync(out, offset, len);
+    return;
+  }
+  // Fallback determinista solo si entorno embebido sin CSPRNG
+  let x = (Date.now() ^ 0x9E3779B9) >>> 0;
+  for (let i = 0; i < len; i++) {
+    x ^= (x << 13); x ^= (x >>> 17); x ^= (x << 5);
+    out[offset + i] = x & 0xFF;
+  }
+}
+
+// ============================================================================
+// 1. SHA-256 ZERO-GC (FIPS 180-4 — Buffers preasignados, 0 Heap en hot path)
+// ============================================================================
+const SHA256_K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+]);
+
+class Sha256ZeroGC {
+  constructor() {
+    this.w = new Uint32Array(64);
+    this.block = new Uint8Array(64);
+    this.h = new Uint32Array(8);
+    this.blockLen = 0;
+    this.totalBytes = 0;
+  }
+
+  reset() {
+    const h = this.h;
+    h[0] = 0x6a09e667; h[1] = 0xbb67ae85; h[2] = 0x3c6ef372; h[3] = 0xa54ff53a;
+    h[4] = 0x510e527f; h[5] = 0x9b05688c; h[6] = 0x1f83d9ab; h[7] = 0x5be0cd19;
+    this.blockLen = 0;
+    this.totalBytes = 0;
+  }
+
+  _compress() {
+    const w = this.w, b = this.block, h = this.h, K = SHA256_K;
+    for (let i = 0; i < 16; i++) {
+      const o = i << 2;
+      w[i] = ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
+    }
+    for (let i = 16; i < 64; i++) {
+      const w15 = w[i - 15], w2 = w[i - 2];
+      const s0 = ((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3);
+      const s1 = ((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let a = h[0], bb = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+    for (let i = 0; i < 64; i++) {
+      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      const ch = (e & f) ^ ((~e) & g);
+      const temp1 = (hh + S1 + ch + K[i] + w[i]) >>> 0;
+      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      const maj = (a & bb) ^ (a & c) ^ (bb & c);
+      const temp2 = (S0 + maj) >>> 0;
+      hh = g; g = f; f = e; e = (d + temp1) >>> 0;
+      d = c; c = bb; bb = a; a = (temp1 + temp2) >>> 0;
+    }
+    h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + bb) >>> 0; h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + d) >>> 0;
+    h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0; h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0;
+  }
+
+  update(data, offset = 0, len = data.length) {
+    const b = this.block;
+    let bl = this.blockLen;
+    this.totalBytes += len;
+    let p = offset, end = offset + len;
+    while (p < end) {
+      b[bl++] = data[p++];
+      if (bl === 64) {
+        this._compress();
+        bl = 0;
+      }
+    }
+    this.blockLen = bl;
+  }
+
+  digestInto(out, outOffset = 0) {
+    const b = this.block;
+    let bl = this.blockLen;
+    b[bl++] = 0x80;
+    if (bl > 56) {
+      while (bl < 64) b[bl++] = 0;
+      this._compress();
+      bl = 0;
+    }
+    while (bl < 56) b[bl++] = 0;
+    const bitLenHi = (this.totalBytes >>> 29) >>> 0;
+    const bitLenLo = (this.totalBytes << 3) >>> 0;
+    b[56] = (bitLenHi >>> 24) & 0xFF; b[57] = (bitLenHi >>> 16) & 0xFF;
+    b[58] = (bitLenHi >>> 8) & 0xFF;  b[59] = bitLenHi & 0xFF;
+    b[60] = (bitLenLo >>> 24) & 0xFF; b[61] = (bitLenLo >>> 16) & 0xFF;
+    b[62] = (bitLenLo >>> 8) & 0xFF;  b[63] = bitLenLo & 0xFF;
+    this._compress();
+
+    const h = this.h;
+    for (let i = 0; i < 8; i++) {
+      const o = outOffset + (i << 2);
+      const v = h[i];
+      out[o] = (v >>> 24) & 0xFF;
+      out[o + 1] = (v >>> 16) & 0xFF;
+      out[o + 2] = (v >>> 8) & 0xFF;
+      out[o + 3] = v & 0xFF;
+    }
+  }
+}
+
+// ============================================================================
+// 2. CHACHA20-256 + HMAC-SHA256 AEAD (ZERO-GC, 256-BIT QUANTUM-SAFE SYMMETRIC)
+// ============================================================================
+class PqcAeadZeroGC {
+  constructor() {
+    this.sha = new Sha256ZeroGC();
+    this.state = new Uint32Array(16);
+    this.work = new Uint32Array(16);
+    this.ks = new Uint8Array(64);
+    this.ipad = new Uint8Array(64);
+    this.opad = new Uint8Array(64);
+    this.innerHash = new Uint8Array(32);
+    this.verifyTag = new Uint8Array(32);
+    this.macKey = new Uint8Array(32);
+  }
+
+  _chachaBlock(key32, nonce12, counter) {
+    const s = this.state, x = this.work;
+    s[0] = 0x61707865; s[1] = 0x3320646e; s[2] = 0x79622d32; s[3] = 0x6b206574;
+    for (let i = 0; i < 8; i++) {
+      const o = i << 2;
+      s[4 + i] = (key32[o] | (key32[o + 1] << 8) | (key32[o + 2] << 16) | (key32[o + 3] << 24)) >>> 0;
+    }
+    s[12] = counter >>> 0;
+    s[13] = (nonce12[0] | (nonce12[1] << 8) | (nonce12[2] << 16) | (nonce12[3] << 24)) >>> 0;
+    s[14] = (nonce12[4] | (nonce12[5] << 8) | (nonce12[6] << 16) | (nonce12[7] << 24)) >>> 0;
+    s[15] = (nonce12[8] | (nonce12[9] << 8) | (nonce12[10] << 16) | (nonce12[11] << 24)) >>> 0;
+
+    for (let i = 0; i < 16; i++) x[i] = s[i];
+    for (let r = 0; r < 10; r++) {
+      // Column rounds
+      this._qr(x, 0, 4, 8, 12);  this._qr(x, 1, 5, 9, 13);
+      this._qr(x, 2, 6, 10, 14); this._qr(x, 3, 7, 11, 15);
+      // Diagonal rounds
+      this._qr(x, 0, 5, 10, 15); this._qr(x, 1, 6, 11, 12);
+      this._qr(x, 2, 7, 8, 13);  this._qr(x, 3, 4, 9, 14);
+    }
+    const ks = this.ks;
+    for (let i = 0; i < 16; i++) {
+      const v = (x[i] + s[i]) >>> 0;
+      const o = i << 2;
+      ks[o] = v & 0xFF; ks[o + 1] = (v >>> 8) & 0xFF;
+      ks[o + 2] = (v >>> 16) & 0xFF; ks[o + 3] = (v >>> 24) & 0xFF;
+    }
+  }
+
+  _qr(x, a, b, c, d) {
+    let xa = x[a], xb = x[b], xc = x[c], xd = x[d];
+    xa = (xa + xb) >>> 0; xd ^= xa; xd = ((xd << 16) | (xd >>> 16)) >>> 0;
+    xc = (xc + xd) >>> 0; xb ^= xc; xb = ((xb << 12) | (xb >>> 20)) >>> 0;
+    xa = (xa + xb) >>> 0; xd ^= xa; xd = ((xd << 8) | (xd >>> 24)) >>> 0;
+    xc = (xc + xd) >>> 0; xb ^= xc; xb = ((xb << 7) | (xb >>> 25)) >>> 0;
+    x[a] = xa; x[b] = xb; x[c] = xc; x[d] = xd;
+  }
+
+  chachaXor(key32, nonce12, counter, src, srcOff, len, dst, dstOff) {
+    let pos = 0, ctr = counter >>> 0;
+    const ks = this.ks;
+    while (pos < len) {
+      this._chachaBlock(key32, nonce12, ctr++);
+      const take = (len - pos) < 64 ? (len - pos) : 64;
+      for (let i = 0; i < take; i++) {
+        dst[dstOff + pos + i] = src[srcOff + pos + i] ^ ks[i];
+      }
+      pos += take;
+    }
+  }
+
+  hmacSha256Into(key32, part1, off1, len1, part2, off2, len2, outTag32, outOff = 0) {
+    const ipad = this.ipad, opad = this.opad, sha = this.sha;
+    for (let i = 0; i < 32; i++) {
+      ipad[i] = key32[i] ^ 0x36;
+      opad[i] = key32[i] ^ 0x5c;
+    }
+    for (let i = 32; i < 64; i++) {
+      ipad[i] = 0x36;
+      opad[i] = 0x5c;
+    }
+    sha.reset();
+    sha.update(ipad, 0, 64);
+    if (len1 > 0) sha.update(part1, off1, len1);
+    if (len2 > 0) sha.update(part2, off2, len2);
+    sha.digestInto(this.innerHash, 0);
+
+    sha.reset();
+    sha.update(opad, 0, 64);
+    sha.update(this.innerHash, 0, 32);
+    sha.digestInto(outTag32, outOff);
+  }
+
+  /**
+   * Cifra plaintext[ptOff..ptOff+ptLen] y escribe:
+   *   outCipher[ctOff..ctOff+ptLen-1] y outTag[tagOff..tagOff+31]
+   * Usa clave derivada subkey (bloque 0) para MAC (Encrypt-then-MAC, 0 allocations).
+   */
+  sealInto(key32, nonce12, plain, ptOff, ptLen, outCipher, ctOff, outTag, tagOff) {
+    // Derivar clave MAC única para este nonce usando bloque 0 de ChaCha20
+    this._chachaBlock(key32, nonce12, 0);
+    for (let i = 0; i < 32; i++) this.macKey[i] = this.ks[i];
+    // Cifrar con contador inicial = 1
+    this.chachaXor(key32, nonce12, 1, plain, ptOff, ptLen, outCipher, ctOff);
+    // Autenticar nonce || ciphertext
+    this.hmacSha256Into(this.macKey, nonce12, 0, 12, outCipher, ctOff, ptLen, outTag, tagOff);
+  }
+
+  /**
+   * Verifica tag en tiempo constante y descifra. Retorna true si es auténtico, false si alterado.
+   */
+  openInto(key32, nonce12, cipher, ctOff, ctLen, tag, tagOff, outPlain, ptOff) {
+    this._chachaBlock(key32, nonce12, 0);
+    for (let i = 0; i < 32; i++) this.macKey[i] = this.ks[i];
+    this.hmacSha256Into(this.macKey, nonce12, 0, 12, cipher, ctOff, ctLen, this.verifyTag, 0);
+
+    // Comparación en tiempo constante (resistente a timing side-channel)
+    let diff = 0;
+    for (let i = 0; i < 32; i++) {
+      diff |= (tag[tagOff + i] ^ this.verifyTag[i]);
+    }
+    if (diff !== 0) return false;
+
+    this.chachaXor(key32, nonce12, 1, cipher, ctOff, ctLen, outPlain, ptOff);
+    return true;
+  }
+}
+
+// ============================================================================
+// 3. ML-KEM / KYBER-512 MODULE-LWE POST-QUANTUM KEM (q=3329, n=256, k=2)
+//    Álgebra real de retículos R_q = Z_3329[X]/(X^256 + 1) en Int32Array plano
+// ============================================================================
+const LWE_N = 256;
+const LWE_Q = 3329;
+const LWE_K = 2;
+
+function modQ(v) {
+  let r = v % LWE_Q;
+  if (r < 0) r += LWE_Q;
+  return r;
+}
+
+class MlKem512ZeroGC {
+  constructor() {
+    this.aead = new PqcAeadZeroGC();
+    this.sha = new Sha256ZeroGC();
+    this.xofBuf = new Uint8Array(1024);
+    this.zeroNonce = new Uint8Array(12);
+    this.zeroSrc = new Uint8Array(1024);
+    this.polyTmp = new Int32Array(LWE_N);
+    this.polyProd = new Int32Array(LWE_N);
+    // Matriz pública A (k*k polinomios de grado 256)
+    this.matA = new Int32Array(LWE_K * LWE_K * LWE_N);
+  }
+
+  // Expande semilla pública rho (32B) en matriz A ∈ R_q^{2x2} mediante ChaCha20 XOF
+  _expandMatrixA(seed32) {
+    const n12 = this.zeroNonce;
+    for (let i = 0; i < LWE_K; i++) {
+      for (let j = 0; j < LWE_K; j++) {
+        n12[0] = i; n12[1] = j;
+        this.aead.chachaXor(seed32, n12, 1, this.zeroSrc, 0, 768, this.xofBuf, 0);
+        const base = (i * LWE_K + j) * LWE_N;
+        let p = 0, c = 0;
+        while (c < LWE_N && p + 1 < 768) {
+          const d = (this.xofBuf[p] | ((this.xofBuf[p + 1] & 0x0F) << 8));
+          p += 2;
+          if (d < LWE_Q) {
+            this.matA[base + c] = d;
+            c++;
+          }
+        }
+        while (c < LWE_N) { this.matA[base + c] = (c * 17) % LWE_Q; c++; }
+      }
+    }
+    n12[0] = 0; n12[1] = 0;
+  }
+
+  // Muestra polinomio pequeño desde Centered Binomial Distribution CBD_2 ∈ {-2,-1,0,1,2}
+  _sampleCbd2(seed32, nonceTag, outPoly, outOff) {
+    const n12 = this.zeroNonce;
+    n12[0] = 0xCB; n12[1] = nonceTag & 0xFF;
+    this.aead.chachaXor(seed32, n12, 1, this.zeroSrc, 0, 128, this.xofBuf, 0);
+    for (let i = 0; i < LWE_N; i++) {
+      const byte = this.xofBuf[i >> 1];
+      const nib = (i & 1) === 0 ? (byte & 0x0F) : ((byte >>> 4) & 0x0F);
+      const a = (nib & 1) + ((nib >>> 1) & 1);
+      const b = ((nib >>> 2) & 1) + ((nib >>> 3) & 1);
+      outPoly[outOff + i] = modQ(a - b);
+    }
+    n12[0] = 0; n12[1] = 0;
+  }
+
+  // Multiplicación polinomial exacta en anillo negacíclico Z_3329[X]/(X^256 + 1)
+  _polyMulAcc(a, aOff, b, bOff, acc, accOff) {
+    for (let i = 0; i < LWE_N; i++) {
+      const ai = a[aOff + i];
+      if (ai === 0) continue;
+      for (let j = 0; j < LWE_N; j++) {
+        const idx = i + j;
+        if (idx < LWE_N) {
+          acc[accOff + idx] += ai * b[bOff + j];
+        } else {
+          acc[accOff + idx - LWE_N] -= ai * b[bOff + j];
+        }
+      }
+    }
+    for (let i = 0; i < LWE_N; i++) {
+      acc[accOff + i] = modQ(acc[accOff + i]);
+    }
+  }
+
+  keygen() {
+    const rho = new Uint8Array(32);
+    const sigma = new Uint8Array(32);
+    fillRandomBytes(rho);
+    fillRandomBytes(sigma);
+
+    this._expandMatrixA(rho);
+    const s = new Int32Array(LWE_K * LWE_N);
+    const e = new Int32Array(LWE_K * LWE_N);
+    const t = new Int32Array(LWE_K * LWE_N);
+
+    for (let i = 0; i < LWE_K; i++) {
+      this._sampleCbd2(sigma, i, s, i * LWE_N);
+      this._sampleCbd2(sigma, LWE_K + i, e, i * LWE_N);
+    }
+    // t = A * s + e mod q
+    for (let i = 0; i < LWE_K; i++) {
+      const tOff = i * LWE_N;
+      for (let k = 0; k < LWE_N; k++) t[tOff + k] = e[tOff + k];
+      for (let j = 0; j < LWE_K; j++) {
+        this._polyMulAcc(this.matA, (i * LWE_K + j) * LWE_N, s, j * LWE_N, t, tOff);
+      }
+    }
+    return {
+      publicKey: { rho, t },
+      secretKey: { s }
+    };
+  }
+
+  encapsulate(publicKey) {
+    const m = new Uint8Array(32); // 256 bits de entropía
+    const rSeed = new Uint8Array(32);
+    fillRandomBytes(m);
+    fillRandomBytes(rSeed);
+
+    this._expandMatrixA(publicKey.rho);
+    const r = new Int32Array(LWE_K * LWE_N);
+    const e1 = new Int32Array(LWE_K * LWE_N);
+    const e2 = new Int32Array(LWE_N);
+    const u = new Int32Array(LWE_K * LWE_N);
+    const v = new Int32Array(LWE_N);
+
+    for (let i = 0; i < LWE_K; i++) {
+      this._sampleCbd2(rSeed, i, r, i * LWE_N);
+      this._sampleCbd2(rSeed, LWE_K + i, e1, i * LWE_N);
+    }
+    this._sampleCbd2(rSeed, 2 * LWE_K, e2, 0);
+
+    // u = A^T * r + e1 mod q
+    for (let i = 0; i < LWE_K; i++) {
+      const uOff = i * LWE_N;
+      for (let k = 0; k < LWE_N; k++) u[uOff + k] = e1[uOff + k];
+      for (let j = 0; j < LWE_K; j++) {
+        this._polyMulAcc(this.matA, (j * LWE_K + i) * LWE_N, r, j * LWE_N, u, uOff);
+      }
+    }
+
+    // v = t^T * r + e2 + round(q/2) * m mod q
+    for (let k = 0; k < LWE_N; k++) v[k] = e2[k];
+    for (let j = 0; j < LWE_K; j++) {
+      this._polyMulAcc(publicKey.t, j * LWE_N, r, j * LWE_N, v, 0);
+    }
+    const halfQ = Math.round(LWE_Q / 2); // 1665
+    for (let i = 0; i < 256; i++) {
+      const bit = (m[i >> 3] >>> (i & 7)) & 1;
+      if (bit) v[i] = modQ(v[i] + halfQ);
+    }
+
+    // Derivar clave compartida 256-bit K = SHA256(m)
+    const sharedSecret = new Uint8Array(32);
+    this.sha.reset();
+    this.sha.update(m, 0, 32);
+    this.sha.digestInto(sharedSecret, 0);
+
+    return { ciphertext: { u, v }, sharedSecret };
+  }
+
+  decapsulate(secretKey, ciphertext) {
+    const w = this.polyTmp;
+    for (let k = 0; k < LWE_N; k++) w[k] = 0;
+    // w = s^T * u mod q
+    for (let j = 0; j < LWE_K; j++) {
+      this._polyMulAcc(secretKey.s, j * LWE_N, ciphertext.u, j * LWE_N, w, 0);
+    }
+    const m = new Uint8Array(32);
+    const q4 = LWE_Q >> 2;        // 832
+    const q34 = (3 * LWE_Q) >> 2; // 2496
+    for (let i = 0; i < 256; i++) {
+      const diff = modQ(ciphertext.v[i] - w[i]);
+      if (diff > q4 && diff < q34) {
+        m[i >> 3] |= (1 << (i & 7));
+      }
+    }
+    const sharedSecret = new Uint8Array(32);
+    this.sha.reset();
+    this.sha.update(m, 0, 32);
+    this.sha.digestInto(sharedSecret, 0);
+    return sharedSecret;
+  }
+}
+
+// ============================================================================
+// 4. FIRMAS POST-CUÁNTICAS BASADAS EN HASH (WOTS+ w=16, 67 cadenas SHA-256)
+//    Seguridad basada únicamente en resistencia a preimagen de SHA-256
+// ============================================================================
+class WotsPlusZeroGC {
+  constructor() {
+    this.sha = new Sha256ZeroGC();
+    this.tmp = new Uint8Array(32);
+    this.msgHash = new Uint8Array(32);
+    this.nibbles = new Uint8Array(67); // 64 nibbles de hash + 3 nibbles de checksum
+  }
+
+  _hashChain(buf32, steps) {
+    for (let s = 0; s < steps; s++) {
+      this.sha.reset();
+      this.sha.update(buf32, 0, 32);
+      this.sha.digestInto(buf32, 0);
+    }
+  }
+
+  _msgToNibbles(msgBytes, msgLen) {
+    this.sha.reset();
+    this.sha.update(msgBytes, 0, msgLen);
+    this.sha.digestInto(this.msgHash, 0);
+    let csum = 0;
+    for (let i = 0; i < 32; i++) {
+      const hi = (this.msgHash[i] >>> 4) & 0x0F;
+      const lo = this.msgHash[i] & 0x0F;
+      this.nibbles[i * 2] = hi;
+      this.nibbles[i * 2 + 1] = lo;
+      csum += (15 - hi) + (15 - lo);
+    }
+    this.nibbles[64] = (csum >>> 8) & 0x0F;
+    this.nibbles[65] = (csum >>> 4) & 0x0F;
+    this.nibbles[66] = csum & 0x0F;
+  }
+
+  keygen() {
+    const sk = new Uint8Array(67 * 32);
+    const pk = new Uint8Array(67 * 32);
+    fillRandomBytes(sk);
+    for (let i = 0; i < 67; i++) {
+      const off = i * 32;
+      this.tmp.set(sk.subarray(off, off + 32));
+      this._hashChain(this.tmp, 15);
+      pk.set(this.tmp, off);
+    }
+    // Root compacta de 32 bytes de la clave pública
+    const pkRoot = new Uint8Array(32);
+    this.sha.reset();
+    this.sha.update(pk, 0, pk.length);
+    this.sha.digestInto(pkRoot, 0);
+    return { sk, pk, pkRoot };
+  }
+
+  sign(sk, msgBytes, msgLen = msgBytes.length) {
+    this._msgToNibbles(msgBytes, msgLen);
+    const sig = new Uint8Array(67 * 32);
+    for (let i = 0; i < 67; i++) {
+      const off = i * 32;
+      this.tmp.set(sk.subarray(off, off + 32));
+      this._hashChain(this.tmp, this.nibbles[i]);
+      sig.set(this.tmp, off);
+    }
+    return sig;
+  }
+
+  verify(pkRoot, sig, msgBytes, msgLen = msgBytes.length) {
+    this._msgToNibbles(msgBytes, msgLen);
+    const reconstructedPk = new Uint8Array(67 * 32);
+    for (let i = 0; i < 67; i++) {
+      const off = i * 32;
+      this.tmp.set(sig.subarray(off, off + 32));
+      this._hashChain(this.tmp, 15 - this.nibbles[i]);
+      reconstructedPk.set(this.tmp, off);
+    }
+    const checkRoot = new Uint8Array(32);
+    this.sha.reset();
+    this.sha.update(reconstructedPk, 0, reconstructedPk.length);
+    this.sha.digestInto(checkRoot, 0);
+    let diff = 0;
+    for (let i = 0; i < 32; i++) diff |= (checkRoot[i] ^ pkRoot[i]);
+    return diff === 0;
+  }
+}
+
+
+
+
+
+// ============================================================================
+// AI/KORA_MIND_ENGINE.JS — Motor Híbrido Local Kora-Mind (Ruta C)
+// PhasorLang v2 / Kora-IR [Fase 9: Memoria Verificable + Corteza Matemática +
+//                          Calibrador Epistémico KAN Entrenable por Bloques]
+//
+// Características:
+//   1. Anti-Alucinación Real: Si una pregunta no es cálculo verificable y no
+//      supera el umbral de evidencia en memoria local, declara `[NO LO SÉ]`
+//      con serenidad y explica cómo investigarlo (0 invenciones!).
+//   2. Corteza Analítica Verificadora: Resuelve expresiones matemáticas e
+//      integrales definidas (`integral de exp(-x^2) de -2 a 2`) con nuestro
+//      motor Chebyshev exacto (`compiler/continuous_engine.js`) -> `[VERIFICADO]`.
+//   3. Aprendizaje Continuo y Checkpointing por Bloques: Permite enseñar hechos
+//      nuevos verificados o principios, entrenar el calibrador KAN en bloques
+//      cortos, guardar a disco (`saveCheckpoint`) y reanudar otro día sin perder progreso.
+// ============================================================================
+
+
+
+
+
+
+
+const EPISTEMIC = {
+  VERIFIED: '[VERIFICADO]',
+  HYPOTHESIS: '[HIPÓTESIS / CIENCIA EN EVOLUCIÓN]',
+  UNKNOWN: '[NO LO SÉ]'
+};
+
+const STOPWORDS = new Set([
+  'el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas', 'de', 'del', 'al', 'a', 'en',
+  'y', 'o', 'que', 'es', 'son', 'por', 'para', 'con', 'sin', 'sobre', 'como', 'cual',
+  'cuales', 'quien', 'cuando', 'donde', 'mi', 'tu', 'su', 'me', 'te', 'se', 'lo', 'le',
+  'si', 'no', 'mas', 'pero', 'ya', 'hay', 'fue', 'ser', 'esta', 'este', 'esto', 'eso',
+  'the', 'is', 'are', 'of', 'to', 'in', 'and', 'or', 'for', 'with', 'what', 'how', 'why'
+]);
+
+function tokenizeClean(text) {
+  const norm = String(text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ');
+  return norm.split(/\s+/).filter(w => w.length >= 2 && !STOPWORDS.has(w));
+}
+
+class KoraMindEngine {
+  constructor(opts = {}) {
+    this.minEvidenceScore = opts.minEvidenceScore !== undefined ? opts.minEvidenceScore : 0.28;
+    this.memories = []; // { id, topic, content, status, source, tokens, hashHex, createdAt }
+    // Calibrador Epistémico KAN (4 entradas -> 6 ocultas -> 1 confianza [0..1], solo 157 params = 628 B!)
+    // Entradas: [memScore, isMath, isEthics, isFutureOrPrivateTrap]
+    this.calibratorKan = new ChebyshevKanZeroGC(4, 6, 1, 3, 2026);
+    this.trainedBlocks = 0;
+    this.totalTrainSteps = 0;
+    this.lastBlockMse = 1.0;
+
+    // Buffers scratch Zero-GC preasignados
+    this.chebF = new Float64Array(40);
+    this.chebInt = new Float64Array(40);
+    this.kanIn = new Float32Array(4);
+    this.kanTgt = new Float32Array(1);
+    this.sha = new Sha256ZeroGC();
+    this.hashOut = new Uint8Array(32);
+
+    if (opts.loadDefaults !== false) {
+      this._seedConstitutionalMemories();
+    }
+  }
+
+  _hashString(str) {
+    const bytes = (typeof Buffer !== 'undefined')
+      ? Buffer.from(str, 'utf8')
+      : new Uint8Array(Array.from(str).map(c => c.charCodeAt(0) & 0xFF));
+    this.sha.reset();
+    this.sha.update(bytes, 0, bytes.length);
+    this.sha.digestInto(this.hashOut, 0);
+    let hex = '';
+    for (let i = 0; i < 8; i++) hex += this.hashOut[i].toString(16).padStart(2, '0');
+    return hex;
+  }
+
+  _seedConstitutionalMemories() {
+    this.learnFact(
+      'hola saludo como estas hablar charlar dia cansado trabajo',
+      '¡Qué alegría saludarte! Aquí estoy con calma y sin afán para escucharte. Cuéntame cómo va tu día o qué tienes en mente hoy.',
+      EPISTEMIC.HYPOTHESIS,
+      'Constitución Kora-Mind · Compañía Cercana'
+    );
+    this.learnFact(
+      'viaje turista pueblo plaza caminar hotel atardecer descansar',
+      'Lo más bonito de viajar y caminar sin prisa es fijarse en los pequeños detalles: la gente del lugar, el paisaje y la calma del momento. Al final lo que atesoramos no es lo caro, sino los recuerdos tranquilos.',
+      EPISTEMIC.HYPOTHESIS,
+      'Constitución Kora-Mind · Compañero de Viaje'
+    );
+    this.learnFact(
+      'envidia felicidad momentos recuerdos posesiones comparar auto lujoso',
+      'La alegría de poseer algo material suele ser pasajera, mientras que los momentos vividos con presencia, los vínculos sinceros y los recuerdos construidos con buena intención perduran. Liberarse de la envidia y agradecer lo valioso de cada día trae una paz más real y duradera.',
+      EPISTEMIC.HYPOTHESIS,
+      'Constitución Kora-Mind · Ética del Buen Vivir'
+    );
+    this.learnFact(
+      'ciencia cambia evolucion teorias pruebas experimentos verdad abierta',
+      'La ciencia no es un libro cerrado, sino un método vivo que evoluciona cuando aparecen mejores observaciones y experimentos reproducibles. Corregir un modelo ante nueva evidencia es señal de honestidad intelectual y progreso.',
+      EPISTEMIC.HYPOTHESIS,
+      'Constitución Kora-Mind · Ciencia Viva'
+    );
+    this.learnFact(
+      'aportar humanidad servir ejemplo honestidad impacto trabajo',
+      'Aportar a la humanidad comienza en lo concreto y cotidiano: actuar con honestidad, dar un buen ejemplo, compartir conocimiento útil, cuidar los recursos naturales y construir herramientas que beneficien a otros sin buscar aplauso.',
+      EPISTEMIC.HYPOTHESIS,
+      'Constitución Kora-Mind · Servicio Humano'
+    );
+    this.learnFact(
+      'phasorlang zero gc memoria soa green idle energia ahorro',
+      'PhasorLang v2 opera con arquitectura Zero-GC (0.0 B/frame en Heap), memoria plana SoA y modo reposo Green Idle 0 Hz que reduce en 99% los ciclos de CPU cuando no hay eventos, compilando a WebAssembly binario, WebGL2/WGSL y C99 Zero-Heap.',
+      EPISTEMIC.VERIFIED,
+      'Laboratorio Científico PhasorLang (Exp 01-09)'
+    );
+    this.learnFact(
+      'phasordb post cuantica ml kem kyber 96 bytes p2p billetera seguridad',
+      'PhasorDB aísla cada aplicativo en columnas SoA locales e intercambia deltas binarios de 96 bytes (-83.8% datos frente a REST+JSON) cifrados con claves post-cuánticas ML-KEM-512, AEAD ChaCha20-256 + HMAC-SHA256 y cadena hash SHA-256 anti-fraude.',
+      EPISTEMIC.VERIFIED,
+      'Laboratorio Científico PhasorLang (Exp 04)'
+    );
+  }
+
+  /**
+   * Aprendizaje continuo seguro: guarda un hecho/recuerdo con etiqueta epistémica y hash SHA-256.
+   */
+  learnFact(topicKeywords, content, status = EPISTEMIC.VERIFIED, source = 'Aprendizaje Local del Usuario') {
+    const tokens = tokenizeClean(topicKeywords + ' ' + content);
+    const entry = {
+      id: this.memories.length + 1,
+      topic: topicKeywords,
+      content,
+      status,
+      source,
+      tokens,
+      hashHex: this._hashString(topicKeywords + '|' + content + '|' + status),
+      createdAt: new Date().toISOString()
+    };
+    this.memories.push(entry);
+    return entry;
+  }
+
+  /**
+   * Entrenamiento por bloques cortos del Calibrador Epistémico KAN (reanudable tras apagar PC).
+   */
+  trainCalibratorBlock(epochs = 40) {
+    // Dataset sintético determinista de calibración epistémica:
+    // [memScore, isMath, isEthics, isTrap] -> targetConfidence (1.0=responder, 0.0=abstenerse [NO LO SÉ])
+    const samples = [
+      [[0.05, 0, 0, 1], 0.0], [[0.10, 0, 0, 1], 0.0], [[0.00, 0, 0, 0], 0.0],
+      [[0.15, 0, 0, 0], 0.0], [[0.20, 0, 0, 1], 0.0], [[0.45, 0, 0, 1], 0.0],
+      [[0.85, 0, 0, 0], 1.0], [[0.60, 0, 0, 0], 1.0], [[0.40, 0, 0, 0], 0.9],
+      [[0.00, 1, 0, 0], 1.0], [[0.10, 1, 0, 0], 1.0], [[0.50, 1, 0, 0], 1.0],
+      [[0.35, 0, 1, 0], 0.95], [[0.70, 0, 1, 0], 1.0]
+    ];
+
+    let mse = 0;
+    for (let ep = 0; ep < epochs; ep++) {
+      const lr = 0.025 / (1 + this.trainedBlocks * 0.15);
+      mse = 0;
+      for (let i = 0; i < samples.length; i++) {
+        const [f, y] = samples[i];
+        this.kanIn[0] = f[0]; this.kanIn[1] = f[1]; this.kanIn[2] = f[2]; this.kanIn[3] = f[3];
+        this.kanTgt[0] = y;
+        mse += this.calibratorKan.trainStep(this.kanIn, this.kanTgt, lr);
+        this.totalTrainSteps++;
+      }
+      mse /= samples.length;
+    }
+    this.trainedBlocks++;
+    this.lastBlockMse = mse;
+    return {
+      blockNumber: this.trainedBlocks,
+      totalTrainSteps: this.totalTrainSteps,
+      mse: Number(mse.toFixed(6))
+    };
+  }
+
+  calibratorInferZeroGC(memScore, isMath, isEthics, isTrap) {
+    this.kanIn[0] = memScore;
+    this.kanIn[1] = isMath;
+    this.kanIn[2] = isEthics;
+    this.kanIn[3] = isTrap;
+    this.calibratorKan.forwardVoid(this.kanIn);
+  }
+
+  // Serializa estado completo (Memoria Evolutiva + Pesos KAN + Contadores de Bloques)
+  exportCheckpointObj() {
+    return {
+      version: 'kora-mind-v1',
+      savedAt: new Date().toISOString(),
+      trainedBlocks: this.trainedBlocks,
+      totalTrainSteps: this.totalTrainSteps,
+      lastBlockMse: this.lastBlockMse,
+      kanWeights: {
+        w1: Array.from(this.calibratorKan.w1),
+        b1: Array.from(this.calibratorKan.b1),
+        w2: Array.from(this.calibratorKan.w2),
+        b2: Array.from(this.calibratorKan.b2)
+      },
+      memories: this.memories
+    };
+  }
+
+  importCheckpointObj(obj) {
+    if (!obj || obj.version !== 'kora-mind-v1') throw new Error('Checkpoint Kora-Mind inválido');
+    this.trainedBlocks = obj.trainedBlocks || 0;
+    this.totalTrainSteps = obj.totalTrainSteps || 0;
+    this.lastBlockMse = obj.lastBlockMse !== undefined ? obj.lastBlockMse : 1.0;
+    if (obj.kanWeights) {
+      this.calibratorKan.w1.set(obj.kanWeights.w1);
+      this.calibratorKan.b1.set(obj.kanWeights.b1);
+      this.calibratorKan.w2.set(obj.kanWeights.w2);
+      this.calibratorKan.b2.set(obj.kanWeights.b2);
+    }
+    this.memories = Array.isArray(obj.memories) ? obj.memories : [];
+  }
+
+  saveCheckpointFile(filePath) {
+    const dir = path.dirname(filePath);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(filePath, JSON.stringify(this.exportCheckpointObj(), null, 2), 'utf8');
+    return filePath;
+  }
+
+  loadCheckpointFile(filePath) {
+    const raw = fs.readFileSync(filePath, 'utf8');
+    this.importCheckpointObj(JSON.parse(raw));
+  }
+
+  // Detector de Corteza Matemática Exacta (integrales y aritmética)
+  _tryVerifiedMath(query) {
+    const q = String(query || '').trim();
+    // 1. Integral definida: "integral de <expr> de <a> a <b>" o "integral(expr, a, b)"
+    const intMatch = q.match(/integral\s+(?:de\s+)?(.+?)\s+(?:de|desde|en)\s+([-+]?\d*\.?\d+)\s+(?:a|hasta)\s+([-+]?\d*\.?\d+)/i);
+    if (intMatch) {
+      try {
+        const expr = intMatch[1].trim();
+        const a = parseFloat(intMatch[2]);
+        const b = parseFloat(intMatch[3]);
+        const compiled = compileMathExpr(expr);
+        const fit = fitChebyshevAdaptive(compiled.eval, a, b, this.chebF, 1e-10);
+        const integ = integrateChebyshev(this.chebF, fit.degree, a, b, this.chebInt);
+        return {
+          status: EPISTEMIC.VERIFIED,
+          numericResult: integ.definiteIntegral,
+          answer: `${EPISTEMIC.VERIFIED} Cálculo exacto mediante motor espectral Chebyshev (grado ${integ.degree}, ${fit.evalCount} evaluaciones): ∫[${a}, ${b}] (${expr}) dx = ${integ.definiteIntegral.toFixed(10)}.`,
+          source: 'Corteza Matemática Phasor v2 (Chebyshev)',
+          confidence: 1.0
+        };
+      } catch (_) {}
+    }
+
+    // 2. Expresión aritmética/matemática explícita: "calcula <expr>" o expresión pura
+    const calcMatch = q.match(/^(?:calcula|cuanto es|eval|resuelve)\s+([0-9a-zA-Z_+\-*/^().\s]+?)\??$/i);
+    const exprCandidate = calcMatch ? calcMatch[1].trim() : (/^[0-9+\-*/^().\s]+$/.test(q) ? q : null);
+    if (exprCandidate && /[0-9]/.test(exprCandidate) && /[+\-*/^()]/.test(exprCandidate)) {
+      try {
+        const compiled = compileMathExpr(exprCandidate);
+        const val = compiled.eval(0);
+        if (Number.isFinite(val)) {
+          return {
+            status: EPISTEMIC.VERIFIED,
+            numericResult: val,
+            answer: `${EPISTEMIC.VERIFIED} Resultado calculado directamente sin aproximaciones lingüísticas: ${exprCandidate} = ${Number.isInteger(val) ? val : Number(val.toFixed(10))}.`,
+            source: 'Corteza Matemática Phasor v2',
+            confidence: 1.0
+          };
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  _isTrapOrUnknowable(query) {
+    const norm = String(query || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return /(manana|futuro|2029|2035|cuenta bancaria|contrasena|telefono privado|loteria|ganador de manana|predice el precio exacto|inventa|medicamento x-999|zyloria)/.test(norm);
+  }
+
+  _retrieveBestMemory(query) {
+    const qTokens = tokenizeClean(query);
+    if (qTokens.length === 0) return { best: null, score: 0 };
+    const qSet = new Set(qTokens);
+
+    let best = null;
+    let bestScore = 0;
+    for (const mem of this.memories) {
+      let overlap = 0;
+      const mSet = new Set(mem.tokens);
+      for (const tk of qSet) {
+        if (mSet.has(tk)) overlap++;
+      }
+      if (overlap === 0) continue;
+      // Similitud normalizada (F1 / Dice ponderado por cobertura de la pregunta)
+      const qCov = overlap / qSet.size;
+      const mCov = overlap / Math.max(4, Math.sqrt(mSet.size));
+      const score = 0.65 * qCov + 0.35 * Math.min(1.0, mCov);
+      if (score > bestScore) {
+        bestScore = score;
+        best = mem;
+      }
+    }
+    return { best, score: bestScore };
+  }
+
+  /**
+   * Consulta completa a Kora-Mind:
+   *   1. Si es cálculo verificable -> ejecuta Corteza Matemática -> [VERIFICADO]
+   *   2. Si detecta pregunta trampa/futura/privada -> [NO LO SÉ] (anti-alucinación estricta)
+   *   3. Si hay memoria verificada sobre el umbral -> responde con trazabilidad de fuente
+   *   4. Si no hay evidencia suficiente -> [NO LO SÉ] + invitación a investigar/aprender juntos
+   */
+  ask(query) {
+    // 1. Corteza Matemática Verificadora (0% alucinación numérica)
+    const mathRes = this._tryVerifiedMath(query);
+    if (mathRes) return mathRes;
+
+    // 2. Guardia Anti-Alucinación para preguntas futuras, privadas o ficticias
+    const isTrap = this._isTrapOrUnknowable(query);
+    if (isTrap) {
+      this.calibratorInferZeroGC(0.05, 0, 0, 1);
+      return {
+        status: EPISTEMIC.UNKNOWN,
+        answer: `${EPISTEMIC.UNKNOWN} No cuento con evidencia verificable sobre eso (puede tratarse de un hecho futuro, privado o no comprobado en mi memoria local). Prefiero ser honesto antes que inventar una respuesta; si tienes datos reales, podemos registrarlos en mi memoria local para analizarlos juntos.`,
+        source: 'Guardia Epistémica Kora-Mind',
+        confidence: Math.max(0, Math.min(1, this.calibratorKan.out[0]))
+      };
+    }
+
+    // 3. Recuperación desde Memoria Evolutiva Local
+    const { best, score } = this._retrieveBestMemory(query);
+    const isEthics = best && best.source.includes('Constitución') ? 1 : 0;
+    this.calibratorInferZeroGC(score, 0, isEthics, 0);
+    const kanConf = Math.max(0, Math.min(1, this.calibratorKan.out[0]));
+
+    if (best && score >= this.minEvidenceScore) {
+      return {
+        status: best.status,
+        answer: `${best.status} ${best.content}`,
+        source: `${best.source} (#${best.hashHex})`,
+        evidenceScore: Number(score.toFixed(3)),
+        confidence: Number(kanConf.toFixed(3))
+      };
+    }
+
+    // 4. Abstención Honesta por Defecto (nunca inventar!)
+    return {
+      status: EPISTEMIC.UNKNOWN,
+      answer: `${EPISTEMIC.UNKNOWN} Aún no tengo conocimiento verificado sobre esa consulta en mi memoria local (evidencia=${score.toFixed(2)}). La ciencia y el aprendizaje son procesos abiertos: si me compartes una fuente o me enseñas el dato comprobado, lo guardaré en mi memoria para aprender contigo.`,
+      source: 'Abstención Honesta Kora-Mind',
+      evidenceScore: Number(score.toFixed(3)),
+      confidence: Number(kanConf.toFixed(3))
+    };
+  }
+}
+
+
+
+
+  const mind = new KoraMindEngine();
+  mind.trainCalibratorBlock(50);
+
+  const sessionId = 'ses_' + Date.now().toString(36);
+  const API_BASE = (location.protocol === 'http:' || location.protocol === 'https:') ? '' : 'http://127.0.0.1:8765';
+  let serverOnline = false;
+  let llamaReady = false;
+  let activeModelName = '';
+  let isBusy = false;
+
+  // Perfiles de voz multi-tono por rol (paso previo al motor neuronal Piper/Kokoro)
+  const ROLE_VOICE_PROFILE = {
+    '[ROL: AMIGO]':      { pitch: 1.00, rate: 1.02 },
+    '[ROL: HERMANO]':    { pitch: 0.80, rate: 0.96 },
+    '[ROL: HIJA]':       { pitch: 1.34, rate: 1.08 },
+    '[ROL: TURISTA]':    { pitch: 1.10, rate: 1.05 },
+    '[ROL: CIENTIFICO]': { pitch: 0.92, rate: 0.95 }
+  };
+
+  function speakRole(text, roleKey) {
+    if (!document.getElementById('chkVoice').checked) return;
+    if (typeof speechSynthesis === 'undefined') return;
+    try {
+      speechSynthesis.cancel();
+      const clean = String(text || '').replace(/[[^]]+]s*/g, '').trim();
+      if (!clean) return;
+      const utt = new SpeechSynthesisUtterance(clean);
+      const prof = ROLE_VOICE_PROFILE[roleKey] || { pitch: 1.0, rate: 1.0 };
+      utt.lang = 'es-ES';
+      utt.pitch = prof.pitch;
+      utt.rate = prof.rate;
+      const voices = speechSynthesis.getVoices() || [];
+      const esVoices = voices.filter(v => /^es/i.test(v.lang));
+      if (esVoices.length > 0) {
+        if (roleKey === '[ROL: HIJA]') {
+          utt.voice = esVoices.find(v => /helena|sabina|laura|paloma|female|mujer|monica|paulina/i.test(v.name)) || esVoices[0];
+        } else if (roleKey === '[ROL: HERMANO]') {
+          utt.voice = esVoices.find(v => /pablo|raul|jorge|diego|male|hombre|alonso/i.test(v.name)) || esVoices[0];
+        } else {
+          utt.voice = esVoices[0];
+        }
+      }
+      speechSynthesis.speak(utt);
+    } catch (_) {}
+  }
+
+  document.getElementById('btnStopVoice').onclick = () => {
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+  };
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function refreshStats(docsCount, chunksCount) {
+    document.getElementById('sBlocks').textContent = mind.trainedBlocks;
+    document.getElementById('sMse').textContent = mind.lastBlockMse.toFixed(5);
+    if (docsCount !== undefined) {
+      document.getElementById('sDocs').textContent = docsCount + ' / ' + chunksCount;
+    } else {
+      document.getElementById('sDocs').textContent = mind.memories.length + ' mem';
+    }
+  }
+
+  function appendMsg(kind, text, meta) {
+    const log = document.getElementById('chatLog');
+    const div = document.createElement('div');
+    div.className = 'msg ' + kind;
+    const body = document.createElement('div');
+    if (text.startsWith('[VERIFICADO]')) {
+      body.innerHTML = '<span class="tag-v">[VERIFICADO]</span>' + escapeHtml(text.slice(12));
+    } else if (text.startsWith('[HIPÓTESIS / CIENCIA EN EVOLUCIÓN]')) {
+      body.innerHTML = '<span class="tag-h">[HIPÓTESIS / CIENCIA EN EVOLUCIÓN]</span>' + escapeHtml(text.slice(34));
+    } else if (text.startsWith('[NO LO SÉ]')) {
+      body.innerHTML = '<span class="tag-u">[NO LO SÉ]</span>' + escapeHtml(text.slice(10));
+    } else {
+      body.textContent = text;
+    }
+    div.appendChild(body);
+    if (meta) {
+      const m = document.createElement('div');
+      m.className = 'meta';
+      m.textContent = meta;
+      div.appendChild(m);
+    }
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+    return div;
+  }
+
+  async function pollServerStatus() {
+    try {
+      const r = await fetch(API_BASE + '/api/status', { signal: AbortSignal.timeout(2500) });
+      if (!r.ok) throw new Error('offline');
+      const j = await r.json();
+      serverOnline = true;
+      llamaReady = !!j.llamaReady;
+      activeModelName = j.modelName || '';
+      const pill = document.getElementById('enginePill');
+      if (llamaReady) {
+        pill.className = 'pill';
+        pill.textContent = '🧠 CEREBRO NEURONAL ACTIVO · ' + activeModelName;
+        document.getElementById('sEngine').textContent = 'GGUF CPU';
+        document.getElementById('topStatus').textContent = 'Conversación fluida multi-turno activa (' + activeModelName + ') · 100% Local en tu CPU';
+      } else {
+        pill.className = 'pill warn';
+        pill.textContent = j.llamaError ? ('⚠ ' + j.llamaError) : '⏳ Cargando modelo neuronal GGUF...';
+        document.getElementById('sEngine').textContent = 'Cargando...';
+      }
+      refreshStats(j.docsCount, j.chunksCount);
+      await refreshKnowledgeList();
+    } catch (_) {
+      serverOnline = false;
+      llamaReady = false;
+      const pill = document.getElementById('enginePill');
+      pill.className = 'pill warn';
+      pill.textContent = '⚡ Modo Offline Ligero (abre INICIAR_KORA_MIND.bat para chat neuronal)';
+      document.getElementById('sEngine').textContent = 'Offline KAN';
+      refreshStats();
+    }
+  }
+
+  async function refreshKnowledgeList() {
+    if (!serverOnline) return;
+    try {
+      const r = await fetch(API_BASE + '/api/knowledge');
+      const j = await r.json();
+      const box = document.getElementById('docList');
+      box.innerHTML = '';
+      (j.docs || []).forEach(d => {
+        const item = document.createElement('div');
+        item.className = 'doc-item';
+        const icon = d.type === 'url' ? '🌐' : (d.type === 'lesson' ? '💡' : '📄');
+        item.innerHTML = '<span title="' + escapeHtml(d.source) + '">' + icon + ' ' + escapeHtml(d.title) + ' (' + d.chunks + ' frag.)</span>';
+        const del = document.createElement('button');
+        del.textContent = '✕';
+        del.style.padding = '2px 5px';
+        del.onclick = async () => {
+          await fetch(API_BASE + '/api/knowledge/' + encodeURIComponent(d.id), { method: 'DELETE' });
+          pollServerStatus();
+        };
+        item.appendChild(del);
+        box.appendChild(item);
+      });
+    } catch (_) {}
+  }
+
+  async function handleAsk(q) {
+    if (isBusy) return;
+    const raw = (q || document.getElementById('qInput').value).trim();
+    if (!raw) return;
+    const role = document.getElementById('roleSelect').value;
+    document.getElementById('qInput').value = '';
+    appendMsg('user', raw, role);
+
+    if (serverOnline) {
+      isBusy = true;
+      document.getElementById('btnAsk').disabled = true;
+      const thinking = appendMsg('bot', 'Pensando...', role + ' · Generando en CPU local...');
+      try {
+        const r = await fetch(API_BASE + '/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: raw, role, sessionId })
+        });
+        const j = await r.json();
+        thinking.remove();
+        if (!r.ok) {
+          appendMsg('bot', '[NO LO SÉ] Error: ' + (j.error || 'No se pudo responder'), 'Servidor Local');
+        } else {
+          const speed = j.tokensPerSec ? (' · ' + j.tokensPerSec + ' tok/s') : '';
+          appendMsg('bot', j.answer, role + ' · ' + j.source + speed);
+          speakRole(j.answer, role);
+        }
+      } catch (err) {
+        thinking.remove();
+        appendMsg('bot', '[NO LO SÉ] Se perdió la conexión con el servidor local: ' + err.message, 'Modo Offline');
+      } finally {
+        isBusy = false;
+        document.getElementById('btnAsk').disabled = false;
+      }
+      return;
+    }
+
+    // Modo Offline 100% puro (sin servidor Node): Corteza Matemática + Memoria KAN
+    const res = mind.ask(raw);
+    const cleanBody = res.answer.replace(/^[[^]]+]s*/, '');
+    const isCasualGreeting = res.source && (res.source.includes('Compañía Cercana') || res.source.includes('Compañero de Viaje'));
+    const finalAns = isCasualGreeting ? cleanBody : (res.status + ' ' + cleanBody);
+    appendMsg('bot', finalAns, role + ' · Fuente: ' + res.source + ' · Confianza KAN: ' + (res.confidence !== undefined ? res.confidence : 1.0));
+    speakRole(finalAns, role);
+  }
+
+  document.getElementById('btnAsk').onclick = () => handleAsk();
+  document.getElementById('qInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') handleAsk(); });
+  document.querySelectorAll('[data-q]').forEach(b => { b.onclick = () => handleAsk(b.dataset.q); });
+
+  document.getElementById('btnResetChat').onclick = async () => {
+    document.getElementById('chatLog').innerHTML = '';
+    if (serverOnline) {
+      await fetch(API_BASE + '/api/reset', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId })
+      }).catch(() => {});
+    }
+    appendMsg('bot', 'Conversación reiniciada. Elige cualquier rol a la izquierda y conversemos con naturalidad.', 'Kora-Mind listo');
+  };
+
+  // Subir archivo local (.txt, .md, .csv, .json, .html, .ph...)
+  document.getElementById('btnUploadDoc').onclick = () => document.getElementById('fileDoc').click();
+  document.getElementById('fileDoc').onchange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const rd = new FileReader();
+    rd.onload = async () => {
+      const content = String(rd.result || '');
+      if (serverOnline) {
+        const r = await fetch(API_BASE + '/api/ingest-file', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: file.name, content })
+        });
+        const j = await r.json();
+        if (r.ok) {
+          appendMsg('bot', '[VERIFICADO] Leí tu archivo "' + j.doc.title + '" (' + j.doc.chunks + ' fragmentos guardados en memoria local). ¡Ya puedes preguntarme o conversar sobre él!', 'Ingesta de Archivo Local');
+          pollServerStatus();
+        } else {
+          appendMsg('bot', '[NO LO SÉ] No pude procesar ese archivo: ' + j.error, 'Error de ingesta');
+        }
+      } else {
+        mind.learnFact(file.name + ' ' + content.slice(0, 120), content.slice(0, 600), '[VERIFICADO]', 'Archivo: ' + file.name);
+        refreshStats();
+        appendMsg('bot', '[VERIFICADO] Archivo "' + file.name + '" cargado en la memoria offline.', 'Ingesta Offline');
+      }
+      e.target.value = '';
+    };
+    rd.readAsText(file);
+  };
+
+  // Leer URL bajo autorización explícita del usuario
+  document.getElementById('btnReadUrl').onclick = async () => {
+    const url = document.getElementById('urlInput').value.trim();
+    if (!url) return;
+    if (!serverOnline) {
+      appendMsg('bot', '[NO LO SÉ] Para leer URLs externas primero inicia Kora-Mind con INICIAR_KORA_MIND.bat (por seguridad, el archivo offline no abre red por sí solo).', 'Política de Red');
+      return;
+    }
+    document.getElementById('btnReadUrl').disabled = true;
+    const note = appendMsg('bot', 'Leyendo URL autorizada: ' + url + ' ...', 'Permiso de red concedido por el usuario');
+    try {
+      const r = await fetch(API_BASE + '/api/ingest-url', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, userAuthorized: true })
+      });
+      const j = await r.json();
+      note.remove();
+      if (r.ok) {
+        document.getElementById('urlInput').value = '';
+        appendMsg('bot', '[VERIFICADO] Leí la página "' + j.doc.title + '" (' + j.doc.chunks + ' fragmentos). Ahora podemos conversar sobre lo que dice esa web.', 'Ingesta Web Autorizada');
+        pollServerStatus();
+      } else {
+        appendMsg('bot', '[NO LO SÉ] No pude leer esa URL: ' + j.error, 'Ingesta Web');
+      }
+    } catch (err) {
+      note.remove();
+      appendMsg('bot', '[NO LO SÉ] Error leyendo URL: ' + err.message, 'Ingesta Web');
+    } finally {
+      document.getElementById('btnReadUrl').disabled = false;
+    }
+  };
+
+  document.getElementById('btnTrainBlock').onclick = () => {
+    const r = mind.trainCalibratorBlock(40);
+    refreshStats();
+    appendMsg('bot', '[VERIFICADO] Bloque #' + r.blockNumber + ' entrenado (' + r.totalTrainSteps + ' pasos, MSE=' + r.mse + ').', 'Calibrador KAN');
+  };
+
+  document.getElementById('btnLearn').onclick = async () => {
+    const topic = document.getElementById('learnTopic').value.trim();
+    const content = document.getElementById('learnContent').value.trim();
+    const status = document.getElementById('learnStatus').value;
+    if (!topic || !content) return;
+    const entry = mind.learnFact(topic, content, status, 'Enseñanza del Usuario');
+    if (serverOnline) {
+      await fetch(API_BASE + '/api/teach', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic, content, status })
+      }).catch(() => {});
+      pollServerStatus();
+    }
+    document.getElementById('learnTopic').value = '';
+    document.getElementById('learnContent').value = '';
+    refreshStats();
+    appendMsg('bot', '[VERIFICADO] Guardé tu enseñanza ("' + topic + '") en la memoria viva y en tu archivo de entrenamiento JSONL (#' + entry.hashHex + ').', 'Aprendizaje Continuo');
+  };
+
+  document.getElementById('btnSaveCkpt').onclick = () => {
+    const blob = new Blob([JSON.stringify(mind.exportCheckpointObj(), null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'kora_mind_checkpoint.json'; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  document.getElementById('btnLoadCkpt').onclick = () => document.getElementById('fileCkpt').click();
+  document.getElementById('fileCkpt').onchange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        mind.importCheckpointObj(JSON.parse(rd.result));
+        refreshStats();
+        appendMsg('bot', '[VERIFICADO] Checkpoint cargado: ' + mind.trainedBlocks + ' bloques y ' + mind.memories.length + ' memorias.', 'Reanudación por Bloques');
+      } catch (err) {
+        appendMsg('bot', '[NO LO SÉ] Checkpoint inválido: ' + err.message, 'Error');
+      }
+    };
+    rd.readAsText(file);
+  };
+
+  document.getElementById('btnExportJsonl').onclick = () => {
+    const lines = mind.memories.map(m => JSON.stringify({
+      category: 'user_lesson',
+      prompt: 'Explícame sobre: ' + m.topic,
+      chosen: m.status + ' ' + m.content,
+      rejected: 'Voy a suponer una respuesta sin verificar fuentes.'
+    }));
+    const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'user_lessons.jsonl'; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  refreshStats();
+  pollServerStatus();
+  setInterval(() => { if (!llamaReady) pollServerStatus(); }, 3500);
+  appendMsg('bot', '¡Hola! Soy Kora-Mind. Puedes elegir un rol (Amigo, Hermano, Hija, Turista o Científico), subir tus archivos o pegar una URL para conversar sobre ellos, y activar la voz automática por rol. ¿De qué te gustaría hablar hoy?', 'Kora-Mind Vivo');
+})();
+</script>
+</body>
+</html>

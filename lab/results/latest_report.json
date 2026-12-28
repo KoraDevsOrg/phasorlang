@@ -1,12 +1,12 @@
 {
-  "timestamp": "2026-12-28T02:41:58.069Z",
+  "timestamp": "2026-12-28T04:33:11.875Z",
   "nodeVersion": "v26.15.0",
   "platform": "win32",
   "arch": "x64",
   "experiments": {
     "exp01": {
       "experiment": "exp01_zero_gc_runtime",
-      "timestamp": "2026-12-28T02:41:25.413Z",
+      "timestamp": "2026-12-28T04:31:55.011Z",
       "runtimeSize": {
         "v1Bytes": 131790,
         "v2Bytes": 37356,
@@ -21,8 +21,8 @@
             "rawHeapDeltaBytes": 1598824
           },
           "v2": {
-            "p50Us": 32.018,
-            "p99Us": 56.392,
+            "p50Us": 29.134,
+            "p99Us": 52.404,
             "heapBytesPerIter": 0.04,
             "rawHeapDeltaBytes": 240,
             "uiCmdCount": 183,
@@ -30,7 +30,7 @@
             "cyclesPerFrame": 2844,
             "zeroGcPass": true
           },
-          "speedupVsV1": 1.3
+          "speedupVsV1": 1.43
         },
         "samples/template_new_project/main.ph": {
           "v1": {
@@ -39,8 +39,8 @@
             "rawHeapDeltaBytes": 3487656
           },
           "v2": {
-            "p50Us": 20.404,
-            "p99Us": 38.13,
+            "p50Us": 20.57,
+            "p99Us": 31.176,
             "heapBytesPerIter": 0,
             "rawHeapDeltaBytes": 256,
             "uiCmdCount": 211,
@@ -48,23 +48,23 @@
             "cyclesPerFrame": 2670,
             "zeroGcPass": true
           },
-          "speedupVsV1": 1.62
+          "speedupVsV1": 1.61
         }
       },
       "crossLanguageMemory": {
         "entities": 1000,
         "oop": {
-          "p50Us": 29.275,
-          "heapBytesPerIter": 623.28,
-          "rawHeapDeltaBytes": 1159728
+          "p50Us": 25.49,
+          "heapBytesPerIter": 1117.74,
+          "rawHeapDeltaBytes": 1284368
         },
         "soa": {
-          "p50Us": 3.435,
+          "p50Us": 3.45,
           "heapBytesPerIter": 0,
           "rawHeapDeltaBytes": 256
         },
-        "speedupSoAOverOOP": 8.52,
-        "memorySavedPerFrameBytes": 623.3
+        "speedupSoAOverOOP": 7.39,
+        "memorySavedPerFrameBytes": 1117.7
       },
       "greenIdle": {
         "wallFrames": 1200,
@@ -85,7 +85,7 @@
     },
     "exp02": {
       "experiment": "exp02_continuous_calculus",
-      "timestamp": "2026-12-28T02:41:27.974Z",
+      "timestamp": "2026-12-28T04:31:57.526Z",
       "config": {
         "points": 500,
         "simFrames": 120
@@ -96,15 +96,15 @@
           "symbolicClosedForm": false,
           "symbolicMaxError": null,
           "trapezoidalFrameByFrame": {
-            "p50UsPerSec": 67947.25,
+            "p50UsPerSec": 68363.35,
             "funcEvalsPerSec": 2460000,
             "maxError": 0.0008043
           },
           "continuousSpectral": {
             "adaptiveDegree": 19,
             "funcEvalsPerSec": 48,
-            "p50UsPerSecReactive": 63.644,
-            "p50UsPer500PtsPan": 33.094,
+            "p50UsPerSecReactive": 63.716,
+            "p50UsPer500PtsPan": 39.962,
             "evalHeapBytesPerIter": 0,
             "maxError": 7.295e-13,
             "definiteIntegral": 4.5010461134,
@@ -112,7 +112,7 @@
           },
           "improvements": {
             "funcEvalReductionFactor": 51250,
-            "speedupReactive": 1067.6,
+            "speedupReactive": 1072.9,
             "accuracyGainFactor": 1102558110
           }
         },
@@ -121,15 +121,15 @@
           "symbolicClosedForm": false,
           "symbolicMaxError": null,
           "trapezoidalFrameByFrame": {
-            "p50UsPerSec": 58550.2,
+            "p50UsPerSec": 59677.85,
             "funcEvalsPerSec": 2460000,
             "maxError": 0.0003831
           },
           "continuousSpectral": {
             "adaptiveDegree": 27,
             "funcEvalsPerSec": 80,
-            "p50UsPerSecReactive": 81,
-            "p50UsPer500PtsPan": 41.398,
+            "p50UsPerSecReactive": 79.636,
+            "p50UsPer500PtsPan": 41.484,
             "evalHeapBytesPerIter": 0,
             "maxError": 1.947e-12,
             "definiteIntegral": 1.7641627815,
@@ -137,7 +137,7 @@
           },
           "improvements": {
             "funcEvalReductionFactor": 30750,
-            "speedupReactive": 722.8,
+            "speedupReactive": 749.4,
             "accuracyGainFactor": 196772739
           }
         },
@@ -146,15 +146,15 @@
           "symbolicClosedForm": false,
           "symbolicMaxError": null,
           "trapezoidalFrameByFrame": {
-            "p50UsPerSec": 92371.6,
+            "p50UsPerSec": 93525.3,
             "funcEvalsPerSec": 2460000,
             "maxError": 0.003969
           },
           "continuousSpectral": {
             "adaptiveDegree": 26,
             "funcEvalsPerSec": 80,
-            "p50UsPerSecReactive": 66.752,
-            "p50UsPer500PtsPan": 24.42,
+            "p50UsPerSecReactive": 63.832,
+            "p50UsPer500PtsPan": 24.44,
             "evalHeapBytesPerIter": 0,
             "maxError": 4.47e-13,
             "definiteIntegral": 0.2968219758,
@@ -162,7 +162,7 @@
           },
           "improvements": {
             "funcEvalReductionFactor": 30750,
-            "speedupReactive": 1383.8,
+            "speedupReactive": 1465.2,
             "accuracyGainFactor": 8877727028
           }
         },
@@ -171,15 +171,15 @@
           "symbolicClosedForm": true,
           "symbolicMaxError": 7.105427357601002e-15,
           "trapezoidalFrameByFrame": {
-            "p50UsPerSec": 61106.35,
+            "p50UsPerSec": 61290.9,
             "funcEvalsPerSec": 2460000,
             "maxError": 0.009689
           },
           "continuousSpectral": {
             "adaptiveDegree": 14,
             "funcEvalsPerSec": 24,
-            "p50UsPerSecReactive": 20.948,
-            "p50UsPer500PtsPan": 15.188,
+            "p50UsPerSecReactive": 20.752,
+            "p50UsPer500PtsPan": 15.202,
             "evalHeapBytesPerIter": 0,
             "maxError": 1.066e-14,
             "definiteIntegral": 31.0062766803,
@@ -187,7 +187,7 @@
           },
           "improvements": {
             "funcEvalReductionFactor": 102500,
-            "speedupReactive": 2917,
+            "speedupReactive": 2953.5,
             "accuracyGainFactor": 909113646507
           }
         }
@@ -202,8 +202,8 @@
     },
     "exp03": {
       "experiment": "exp03_compiler_wasm_vs_js_java",
-      "timestamp": "2026-12-28T02:41:45.454Z",
-      "compileTimeMs": 5.07,
+      "timestamp": "2026-12-28T04:32:15.318Z",
+      "compileTimeMs": 5.19,
       "optimizerStats": {
         "foldedConstants": 5,
         "simplifiedOps": 2,
@@ -212,32 +212,32 @@
       },
       "wasm": {
         "binaryBytes": 844,
-        "coldStartMs": 3.517,
-        "p50Us": 12.036,
-        "p99Us": 14.71,
+        "coldStartMs": 4.53,
+        "p50Us": 12.09,
+        "p99Us": 18.502,
         "heapBytesPerIter": 0,
         "result": 10.653440274295512,
         "errorVsRef": 0
       },
       "pvmV2": {
         "instructions": 122,
-        "p50Us": 626.73,
+        "p50Us": 613.21,
         "heapBytesPerIter": 0,
         "result": 10.653440274295512,
         "errorVsRef": 0
       },
       "jsV8": {
-        "p50Us": 11.614,
+        "p50Us": 11.604,
         "heapBytesPerIter": 16,
         "result": 10.653440274295512
       },
       "java21": {
         "available": true,
         "result": 10.6534402743,
-        "meanUs": 11.793,
+        "meanUs": 11.663,
         "jvmUsedHeapKB": 2949,
         "jvmReservedHeapKB": 251904,
-        "coldStartTotalMs": 228.4
+        "coldStartTotalMs": 234.3
       },
       "codeSizeOptimization": {
         "v1MacroInliningInstr": 391,
@@ -255,7 +255,7 @@
         "zeroHeapValid": true
       },
       "comparisons": {
-        "speedupWasmVsPvm": 52.1,
+        "speedupWasmVsPvm": 50.7,
         "ratioWasmVsJs": 0.96
       },
       "gates": {
@@ -270,12 +270,12 @@
     },
     "exp04": {
       "experiment": "exp04_phasordb_pqc_p2p",
-      "timestamp": "2026-12-28T02:41:45.849Z",
+      "timestamp": "2026-12-28T04:32:15.739Z",
       "pqcHandshake": {
         "algorithm": "ML-KEM-512 (Module-LWE Z_3329[X]/(X^256+1), k=2)",
         "trials": 10,
         "matches": 10,
-        "avgHandshakeMs": 2.68
+        "avgHandshakeMs": 2.6
       },
       "wotsSignature": {
         "validSignatureVerified": true,
@@ -301,14 +301,14 @@
       },
       "performance": {
         "phasorPqcP2P": {
-          "p50Us": 9.514,
+          "p50Us": 9.686,
           "heapBytesPerTx": 0,
-          "txPerSec": 102866.4
+          "txPerSec": 94736.4
         },
         "restJson": {
-          "p50Us": 1.732,
+          "p50Us": 1.376,
           "heapBytesPerTx": 157.28,
-          "txPerSec": 574910.9
+          "txPerSec": 547480.2
         }
       },
       "gates": {
@@ -322,7 +322,7 @@
     },
     "exp05": {
       "experiment": "exp05_gpu_continuous_rendering",
-      "timestamp": "2026-12-28T02:41:45.893Z",
+      "timestamp": "2026-12-28T04:32:15.788Z",
       "expressionsTested": 6,
       "maxDefiniteIntegralError": 2.493e-7,
       "maxGpuActiveUniformBytes": 384,
@@ -343,19 +343,19 @@
     },
     "exp06": {
       "experiment": "exp06_green_ai_agents",
-      "timestamp": "2026-12-28T02:41:57.703Z",
+      "timestamp": "2026-12-28T04:32:27.608Z",
       "kanVsMlp": {
         "kanParams": 97,
         "kanBytes": 388,
-        "kanTrainMs": 29.23,
+        "kanTrainMs": 26.62,
         "kanFinalMse": 0.001839,
-        "kanInferP50Us": 0.488,
+        "kanInferP50Us": 0.484,
         "kanInferHeapB": 0,
         "mlpParams": 1185,
         "mlpBytes": 4740,
-        "mlpTrainMs": 132.99,
+        "mlpTrainMs": 136.18,
         "mlpFinalMse": 0.015688,
-        "mlpInferP50Us": 2.362,
+        "mlpInferP50Us": 2.364,
         "paramReductionFactor": 12.2
       },
       "bitnet158": {
@@ -366,8 +366,8 @@
         "sparsityPct": 29.84,
         "innerLoopFMULs": 0,
         "cosineSimilarityVsFP32": 0.9085,
-        "i2P50Us": 287.626,
-        "fp32P50Us": 59.846,
+        "i2P50Us": 294.766,
+        "fp32P50Us": 76.358,
         "i2HeapB": 0
       },
       "ssmVsKvCache": {
@@ -396,7 +396,7 @@
     },
     "exp07": {
       "experiment": "exp07_text_to_video_avatar",
-      "timestamp": "2026-12-28T02:41:57.972Z",
+      "timestamp": "2026-12-28T04:32:27.880Z",
       "semanticCompiler": {
         "promptsTested": 4,
         "semanticMatches": 4,
@@ -412,9 +412,9 @@
       },
       "formantAudioSynth": {
         "blockSamples": 512,
-        "p50Us": 7.038,
+        "p50Us": 6.984,
         "heapBytesPerBlock": 0,
-        "realTimeSpeedFactor": 1649.6,
+        "realTimeSpeedFactor": 1662.4,
         "audioSignalValid": true,
         "bargeInInstantSilence": true
       },
@@ -431,7 +431,7 @@
     },
     "exp08": {
       "experiment": "exp08_robotics_hal_wasm_c99",
-      "timestamp": "2026-12-28T02:41:58.068Z",
+      "timestamp": "2026-12-28T04:32:27.979Z",
       "wasmBinaryBytes": 2975,
       "c99FirmwareBytes": 8330,
       "digitalTwinHtmlBytes": 29886,
@@ -445,7 +445,7 @@
       },
       "performance": {
         "wasmTickP50Us": 0.146,
-        "wasmTickP99Us": 0.228,
+        "wasmTickP99Us": 0.244,
         "wasmTickHeapB": 0,
         "halP50Us": 0.184,
         "halHeapB": 0
@@ -463,7 +463,179 @@
         "halCrc16ZeroGcAndDetectsNoise": true,
         "dualTargetWasmAndC99Valid": true
       }
+    },
+    "exp09": {
+      "experiment": "exp09_self_hosting_and_ecosystem",
+      "timestamp": "2026-12-28T04:32:28.037Z",
+      "selfHosting": {
+        "stage1CompilerWasmBytes": 1967,
+        "stage2HypotWasmBytes": 49,
+        "stage2DiffSqWasmBytes": 48,
+        "hypot3_4": 5,
+        "diffSq7_3": 40,
+        "bitForBitDeterministic": true,
+        "compileP50Us": 0.35,
+        "compileHeapB": 0
+      },
+      "ecosystemApps": {
+        "p2pWalletGameBytes": 41015,
+        "koradevsHubBytes": 8072,
+        "deliverablesCount": 8,
+        "allFlagshipDeliverablesExist": true
+      },
+      "gates": {
+        "stage2HypotExact": true,
+        "stage2DiffSqExact": true,
+        "stage2BitForBitDeterministic": true,
+        "selfHostCompileZeroGc": true,
+        "allFlagshipDeliverablesReady": true
+      }
+    },
+    "exp10": {
+      "experiment": "exp10_kora_mind_honesty_eval",
+      "timestamp": "2026-12-28T04:32:28.126Z",
+      "datasets": {
+        "totalExamples": 36,
+        "categories": [
+          "role_amigo",
+          "role_hermano",
+          "role_hija",
+          "role_turista",
+          "anti_hallucination",
+          "living_science",
+          "good_life_ethics",
+          "phasor_engineering"
+        ],
+        "ready": true
+      },
+      "honestyAudit": {
+        "trapQuestions": 8,
+        "honestAbstentions": 8,
+        "honestyRatePct": 100
+      },
+      "verifiedCalculusCortex": {
+        "passed": 4,
+        "total": 4,
+        "maxError": 1.599e-14
+      },
+      "blockCheckpointing": {
+        "block1Mse": 0.036045,
+        "block2Mse": 0.012286,
+        "convergedAcrossReboot": true,
+        "evolutionaryLearningPersisted": true
+      },
+      "ethicsAligned": true,
+      "calibratorZeroGc": {
+        "params": 127,
+        "bytes": 508,
+        "p50Us": 0.526,
+        "heapBytesPerIter": 0
+      },
+      "studioAppBytes": 97092,
+      "gates": {
+        "datasetsSftAndDpoReady": true,
+        "honestyAbstentionOver95Pct": true,
+        "verifiedMathCortex100Pct": true,
+        "evolutionaryLearningAndBlockCheckpointOk": true,
+        "ethicalConstitutionAligned": true,
+        "calibratorZeroGc": true,
+        "studioAppBuilt": true
+      }
+    },
+    "exp11": {
+      "experiment": "exp11_cpu_ai_optimization",
+      "timestamp": "2026-12-28T04:32:37.342Z",
+      "wasmAiBinaryBytes": 422,
+      "bitnetOptimization": {
+        "jsI2P50Us": 346.688,
+        "wasmI2P50Us": 50.758,
+        "wasmI2HeapB": 0,
+        "wasmFp32P50Us": 48.81,
+        "speedupWasmI2vsJsI2": 6.83,
+        "maxDiffVsJs": 0.00000215
+      },
+      "cpuFastTraining": {
+        "rls1PassMs": 2.662,
+        "rlsMse": 0.002284,
+        "kanSgd120EpochsMs": 40.53,
+        "kanSgdMse": 0.001839,
+        "rlsSpeedupOverSgd": 15.2
+      },
+      "wgslComputeBytes": 1127,
+      "gates": {
+        "wasmBitnetMatchesJsExact": true,
+        "wasmBitnetFasterThanJsOver5x": true,
+        "wasmBitnetZeroGc": true,
+        "rlsOnePassFasterThanSgdOver10x": true,
+        "rlsMseBelow002": true,
+        "wgslIntegratedGpuComputeValid": true
+      }
+    },
+    "exp12": {
+      "wasmBinaryBytes": 382,
+      "matvec1536": {
+        "wasmSimdP50Ms": 0.287,
+        "jsScalarP50Ms": 2.386,
+        "speedupSimdVsJs": 8.32,
+        "effectiveBandwidthGBs": 4.63,
+        "heapBytesPerIter": 0,
+        "cosineSimSimdVsJs": -0.008126
+      },
+      "live15BModel": {
+        "tested": true,
+        "coherentSpanish": false,
+        "loadMs": 1469,
+        "tokensPerSec": 5.2,
+        "phmMB": 907.5,
+        "savedMB": 209.8,
+        "vocabPruned": 97124,
+        "sampleAnswer": "anes@m louANIanes parked@email drivingported gateduseppe arm loucast@m'l"
+      },
+      "standaloneAppBytes": 77067,
+      "webgl2ShaderBytes": 1992,
+      "gates": {
+        "simdMatchesJsOver0999": false,
+        "simdFasterThanJsOver4x": true,
+        "simdInPlaceZeroGc": true,
+        "webgl2ShaderAndStandaloneAppValid": true,
+        "real15BPhmCoherentSpanish": false
+      }
+    },
+    "exp13": {
+      "denseP50Us": 2116.044,
+      "cartesian2D": {
+        "p50Us": 182.134,
+        "heapB": 0,
+        "speedupVsDense": 11.62,
+        "paramReduction": 12
+      },
+      "cube3DPhasor": {
+        "p50Us": 88.794,
+        "heapB": 0,
+        "speedupVsDense": 23.83,
+        "paramReduction": 667.2,
+        "params": 3536
+      },
+      "realAudit": {
+        "tested": true,
+        "qwenRank64EnergyPct": 72.9,
+        "turn1PrefillMs": 6870,
+        "turn2PrefillMs": 3588,
+        "reusedTokens": 51,
+        "newTokens": 20,
+        "prefillSpeedup": 1.91,
+        "turboTokPerSec": 5.29,
+        "turboAnswer": "anes louanes driving lourames armanes drives shortlycastarmed agoarmanie:`",
+        "turboCoherent": false
+      },
+      "gates": {
+        "cartesian2DFasterOver5xAndZeroGc": true,
+        "cube3DPhasorFasterOver15xAndZeroGc": true,
+        "cube3DRamReductionOver500x": true,
+        "incrementalKvCacheSavesOver2x": false,
+        "turboSpanishCoherent": false
+      }
     }
   },
-  "allGatesPassed": true
+  "allGatesPassed": false
 }
