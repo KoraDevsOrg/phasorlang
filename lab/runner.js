@@ -19,6 +19,10 @@ const { runExperiment10 } = require('./experiments/exp10_kora_mind_honesty_eval'
 const { runExperiment11 } = require('./experiments/exp11_cpu_ai_optimization');
 const { runExperiment12 } = require('./experiments/exp12_phasor_phm_llm');
 const { runExperiment13 } = require('./experiments/exp13_phasor_cube_acceleration');
+const { runExperiment14 } = require('./experiments/exp14_phasor_voice_learning');
+const { runExperiment15 } = require('./experiments/exp15_phasor_ocr');
+const { runExperiment16 } = require('./experiments/exp16_phasor_imagination');
+const { runExperiment17 } = require('./experiments/exp17_kora_omnia_multimodal');
 
 async function main() {
   if (typeof global.gc !== 'function') {
@@ -42,6 +46,10 @@ async function main() {
   const exp11 = await runExperiment11();
   const exp12 = await runExperiment12();
   const exp13 = await runExperiment13();
+  const exp14 = runExperiment14();
+  const exp15 = runExperiment15();
+  const exp16 = runExperiment16();
+  const exp17 = runExperiment17();
 
   const summary = {
     timestamp: new Date().toISOString(),
@@ -61,7 +69,11 @@ async function main() {
       exp10: exp10,
       exp11: exp11,
       exp12: exp12,
-      exp13: exp13
+      exp13: exp13,
+      exp14: exp14,
+      exp15: exp15,
+      exp16: exp16,
+      exp17: exp17
     },
     allGatesPassed: false
   };
@@ -80,6 +92,10 @@ async function main() {
   for (const [k, v] of Object.entries(exp11.gates)) gateChecks.push([`exp11.${k}`, v]);
   for (const [k, v] of Object.entries(exp12.gates)) gateChecks.push([`exp12.${k}`, v]);
   for (const [k, v] of Object.entries(exp13.gates)) gateChecks.push([`exp13.${k}`, v]);
+  for (const [k, v] of Object.entries(exp14.gates)) gateChecks.push([`exp14.${k}`, v]);
+  for (const [k, v] of Object.entries(exp15.gates)) gateChecks.push([`exp15.${k}`, v]);
+  for (const [k, v] of Object.entries(exp16.gates)) gateChecks.push([`exp16.${k}`, v]);
+  for (const [k, v] of Object.entries(exp17.gates)) gateChecks.push([`exp17.${k}`, v]);
 
   const failed = gateChecks.filter(([, pass]) => !pass);
   summary.allGatesPassed = failed.length === 0;
@@ -123,7 +139,19 @@ async function main() {
     exp12_live15B_tokPerSec: exp12.live15BModel.tokensPerSec,
     exp13_cube3DSpeedup: exp13.cube3DPhasor.speedupVsDense,
     exp13_cube3DRamReduction: exp13.cube3DPhasor.paramReduction,
-    exp13_turbo15B_tokPerSec: exp13.realAudit.turboTokPerSec
+    exp13_turbo15B_tokPerSec: exp13.realAudit.turboTokPerSec,
+    exp14_adpcmSnrDb: exp14.adpcm4.snrDb,
+    exp14_phasorSpecHeapB: exp14.phasorSpectrum.heapB,
+    exp15_ocrCleanAcc: exp15.cleanSpanish.accuracy,
+    exp15_ocrNoisyAcc: exp15.noisyShadow.accuracy,
+    exp15_ocrGlyphHeapB: exp15.glyphKernelZeroGc.heapB,
+    exp15_phoBytes: exp15.phoBinary.bytes,
+    exp16_phiBytes: exp16.phiBinary.bytes,
+    exp16_compressionVsMp4: exp16.phiBinary.compressionRatioMp4,
+    exp16_directorHeapB: exp16.directorZeroGc.heapB,
+    exp17_visualWaveP50Us: exp17.visualWaves.p50Us,
+    exp17_visualWaveHeapB: exp17.visualWaves.heapB,
+    exp17_vaultBytes: exp17.vaultBytes
   });
 
   console.log('\n==============================================================================================');

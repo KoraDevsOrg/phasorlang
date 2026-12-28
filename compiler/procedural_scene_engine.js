@@ -462,9 +462,15 @@ vec3 renderMountains(vec3 ro, vec3 rd, vec3 sunDir, float tod) {
 vec3 renderCosmos(vec3 ro, vec3 rd, vec3 sunDir) {
   // Estrellas de fondo 3D
   vec3 col = vec3(0.012, 0.018, 0.038);
-  vec2 starCell = floor(rd.xy / (abs(rd.z) + 0.35) * 110.0);
-  float st = step(0.991, hash21(starCell));
-  col += vec3(0.85, 0.92, 1.0) * st * 0.9;
+  // Estrellas circulares suaves (sin píxeles cuadrados) en espacio profundo
+  vec2 starGrid = rd.xy / (abs(rd.z) + 0.35) * 95.0;
+  vec2 starCell = floor(starGrid);
+  vec2 starFrac = fract(starGrid) - 0.5;
+  float starSeed = hash21(starCell);
+  float starMask = step(0.986, starSeed);
+  vec2 starJitter = (vec2(hash21(starCell + 13.7), hash21(starCell + 71.3)) - 0.5) * 0.5;
+  float starGlow = smoothstep(0.26, 0.03, length(starFrac - starJitter));
+  col += mix(vec3(0.78, 0.88, 1.0), vec3(1.0, 0.94, 0.82), fract(starSeed * 43.1)) * starMask * starGlow * 1.15;
 
   // Intersección analítica exacta con esfera planetaria (radio 1.35)
   float R = 1.35;
@@ -505,13 +511,14 @@ vec3 renderCosmos(vec3 ro, vec3 rd, vec3 sunDir) {
       float rDist = length(rp);
       if (rDist > 1.65 && rDist < 2.85) {
         float bands = 0.55 + 0.45 * sin(rDist * 28.0) * cos(rDist * 11.0);
-        float alpha = smoothstep(1.65, 1.75, rDist) * (1.0 - smoothstep(2.70, 2.85, rDist)) * bands * 0.78;
+        float alpha = clamp(smoothstep(1.65, 1.75, rDist) * (1.0 - smoothstep(2.70, 2.85, rDist)) * (0.35 + bands * 0.65), 0.0, 0.94);
         // Sombra del planeta sobre el anillo
         float sB = dot(rp, sunDir);
         float sC = dot(rp, rp) - R * R;
         float shadow = (sB < 0.0 && (sB * sB - sC) > 0.0) ? 0.15 : 1.0;
         vec3 ringCol = mix(vec3(0.75, 0.68, 0.58), vec3(0.48, 0.74, 0.98), bands * 0.4) * shadow;
-        col = mix(col, ringCol, alpha);
+        // Ocluir estrellas detrás del anillo al mezclar
+        col = mix(col * (1.0 - alpha * 0.85), ringCol, alpha);
       }
     }
   }
@@ -634,7 +641,7 @@ void main() {
   // Cámara orbital interactiva
   float yaw = u_voice.w + ((mode < 2.5) ? u_time * u_sceneB.y * 0.35 : sin(u_time * 0.5) * 0.18);
   float pitch = clamp(u_cam.x, -0.55, 0.55);
-  float dist = (mode > 2.5) ? 2.75 : ((mode > 1.5) ? 4.8 : 4.2);
+  float dist = (mode > 2.5) ? 3.35 : ((mode > 1.5) ? 5.65 : 4.2);
   dist *= clamp(u_cam.y, 0.5, 2.2);
 
   vec3 target = (mode < 0.5) ? vec3(0.0, 0.35, -8.0) : ((mode < 1.5) ? vec3(0.0, 0.8, -8.0) : vec3(0.0, 0.0, 0.0));

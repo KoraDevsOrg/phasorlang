@@ -7,71 +7,91 @@
   <style>
     :root {
       --bg: #070b12; --panel: #0f1623; --card: #0b111b; --border: #213046;
-      --text: #e6edf3; --muted: #8b949e;
+      --text: #e6edf3; --muted: #93a0ae;
       --cyan: #58a6ff; --green: #3fb950; --purple: #bc8cff; --amber: #f5b841; --red: #f85149;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #2b3c54 #070b12; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #070b12; }
+    ::-webkit-scrollbar-thumb { background: #26364d; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b5375; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
       background: var(--bg); color: var(--text);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     }
-    .app { display: grid; grid-template-columns: 375px 1fr; width: 100%; height: 100vh; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .app { display: grid; grid-template-columns: 320px 1fr; width: 100%; height: 100vh; overflow: hidden; }
     .sidebar {
       background: var(--panel); border-right: 1px solid var(--border);
-      padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+      padding: 11px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; height: 100vh;
     }
-    h1 { margin: 0; font-size: 14px; color: var(--cyan); }
+    h1 { margin: 0; font-size: 14px; color: var(--cyan); letter-spacing: 0.2px; }
     .pill {
-      display: inline-block; font-size: 10px; padding: 3px 8px; border-radius: 999px; font-weight: 700;
+      display: inline-block; font-size: 10px; padding: 3px 9px; border-radius: 999px; font-weight: 700;
       border: 1px solid #235334; background: #0e2217; color: var(--green); margin-top: 4px;
     }
     .pill.warn { border-color: #6b4e16; background: #261c08; color: var(--amber); }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
-    .title { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 9px 10px; }
+    .title { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px; font-weight: 700; }
     input, select {
       width: 100%; background: #070b11; color: var(--text); border: 1px solid #2b3c54;
-      border-radius: 6px; padding: 7px 8px; font-family: inherit; font-size: 11px; outline: none; margin-bottom: 6px;
+      border-radius: 7px; padding: 6px 9px; font-family: inherit; font-size: 12px; outline: none; margin-bottom: 6px;
     }
+    input:focus, select:focus { border-color: var(--cyan); }
     .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .row.nowrap { flex-wrap: nowrap; flex-shrink: 0; }
     button {
       background: #172233; color: var(--text); border: 1px solid #2b3c54;
-      border-radius: 6px; padding: 6px 9px; font-family: inherit; font-size: 11px; cursor: pointer;
+      border-radius: 7px; padding: 6px 10px; font-family: inherit; font-size: 12px; cursor: pointer;
+      white-space: nowrap; transition: background 0.15s, border-color 0.15s;
     }
     button:hover { background: #22344f; border-color: var(--cyan); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
-    button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; font-weight: 700; }
-    button.ok { background: #12331f; border-color: var(--green); color: #9df3b3; font-weight: 700; }
-    button.danger { background: #3b1419; border-color: var(--red); color: #ffb3b0; font-weight: 700; }
-    .bar-bg { width: 100%; height: 7px; background: #070b11; border: 1px solid #223044; border-radius: 99px; overflow: hidden; margin-top: 6px; }
+    button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; font-weight: 600; }
+    button.primary:hover { background: #388bfd; }
+    button.ok { background: #12331f; border-color: var(--green); color: #9df3b3; font-weight: 600; }
+    button.danger { background: #3b1419; border-color: var(--red); color: #ffb3b0; font-weight: 600; }
+    .bar-bg { display: none; width: 100%; height: 6px; background: #070b11; border: 1px solid #223044; border-radius: 99px; overflow: hidden; margin-top: 6px; }
     .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--green)); transition: width 0.1s; }
-    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .stat { background: #070b11; border: 1px solid #1b2738; border-radius: 6px; padding: 6px; }
-    .stat .k { font-size: 9px; color: var(--muted); text-transform: uppercase; }
-    .stat .v { font-size: 11px; font-weight: 700; margin-top: 2px; }
-    .chat-col { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .stat { background: #070b11; border: 1px solid #1b2738; border-radius: 6px; padding: 5px 7px; }
+    .stat .k { font-size: 9px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+    .stat .v { font-size: 11px; font-weight: 700; margin-top: 1px; font-family: ui-monospace, Consolas, monospace; }
+    details summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    details summary::-webkit-details-marker { display: none; }
+    .chat-col { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; min-width: 0; overflow: hidden; }
     .topbar {
-      background: var(--panel); border-bottom: 1px solid var(--border); padding: 8px 16px;
-      display: flex; justify-content: space-between; align-items: center; font-size: 11px;
+      background: var(--panel); border-bottom: 1px solid var(--border); padding: 9px 16px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; min-width: 0;
     }
-    .messages { padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-    .msg { max-width: 820px; padding: 10px 13px; border-radius: 10px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; }
-    .msg.user { align-self: flex-end; background: #162b4a; border: 1px solid #284b7e; }
-    .msg.bot { align-self: flex-start; background: #111926; border: 1px solid var(--border); }
-    .msg .meta { font-size: 10px; color: var(--muted); margin-top: 6px; }
-    .tag-v { color: var(--green); font-weight: 700; }
-    .tag-u { color: var(--amber); font-weight: 700; }
+    .topbar-title { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+    .topbar-title strong { color: var(--text); }
+    .messages {
+      padding: 16px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+      scroll-behavior: smooth;
+    }
+    .msg { max-width: 780px; padding: 11px 15px; border-radius: 12px; font-size: 14px; line-height: 1.55; white-space: pre-wrap; }
+    .msg.user { align-self: flex-end; background: #173054; border: 1px solid #2c528c; border-bottom-right-radius: 4px; }
+    .msg.bot { align-self: flex-start; background: #111926; border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .msg .meta { font-size: 11px; color: var(--muted); margin-top: 6px; font-family: ui-monospace, Consolas, monospace; }
+    .tag-v { color: var(--green); font-weight: 700; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+    .tag-u { color: var(--amber); font-weight: 700; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
     .composer {
-      border-top: 1px solid var(--border); background: var(--panel); padding: 12px;
+      border-top: 1px solid var(--border); background: var(--panel); padding: 12px 16px;
       display: flex; flex-direction: column; gap: 8px;
     }
     .composer-row { display: flex; gap: 8px; }
-    .composer-row input { margin-bottom: 0; flex: 1; font-size: 13px; padding: 9px 10px; }
-    label.chk { display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer; }
-    label.chk input { width: auto; margin: 0; }
-    @media (max-width: 820px) {
-      .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; }
-      .chat-col { height: 70vh; }
+    .composer-row input { margin-bottom: 0; flex: 1; font-size: 14px; padding: 9px 12px; }
+    label.chk { display: flex; align-items: flex-start; gap: 7px; font-size: 11.5px; cursor: pointer; color: var(--muted); line-height: 1.35; }
+    label.chk input { width: auto; margin: 2px 0 0 0; flex-shrink: 0; }
+    @media (max-width: 920px) {
+      .app { grid-template-columns: 270px 1fr; }
+    }
+    @media (max-width: 640px) {
+      .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: 100vh; overflow: hidden; }
+      .sidebar { max-height: 36vh; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .chat-col { height: 64vh; }
     }
   </style>
 </head>
@@ -80,21 +100,21 @@
   <aside class="sidebar">
     <div>
       <h1>⚡ KORA-MIND · MOTOR PHASOR (.PHM)</h1>
-      <span id="statusPill" class="pill warn">📂 Carga kora_mind_1.5b_es.phm (0 Servidores)</span>
+      <span id="statusPill" class="pill warn">📂 Carga tu cerebro .phm (0 Servidores)</span>
     </div>
 
     <div class="card">
-      <div class="title">1. Cerebro Soberano .PHM (Directo en file://)</div>
-      <button id="btnLoadPhm" class="primary" style="width:100%">📂 Abrir kora_mind_1.5b_es.phm</button>
+      <div class="title">1. Cerebro Soberano .PHM</div>
+      <button id="btnLoadPhm" class="primary" style="width:100%">📂 Abrir cerebro .phm (0.5B / 1.5B)</button>
       <input id="filePhm" type="file" accept=".phm" style="display:none" />
-      <div class="bar-bg"><div id="loadBar" class="bar-fill"></div></div>
-      <div id="loadText" style="font-size:10px;color:var(--muted);margin-top:5px;">
-        Sin servidores, sin localhost, sin llama.cpp. Selecciona <code>ai/models/kora_mind_1.5b_es.phm</code>.
+      <div id="barWrap" class="bar-bg"><div id="loadBar" class="bar-fill"></div></div>
+      <div id="loadText" style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.4;">
+        Recomendado fluido: <code class="mono">ai/models/kora_mind_0.5b_es.phm</code> (o <code class="mono">1.5b</code>).
       </div>
     </div>
 
     <div class="card">
-      <div class="title">2. Rol Conversacional &amp; Voz Multi-Tono</div>
+      <div class="title">2. Rol Conversacional &amp; Motor de Voz</div>
       <select id="roleSelect">
         <option value="[ROL: AMIGO]">🤝 Amigo (cercano y sereno)</option>
         <option value="[ROL: HERMANO]">🫂 Hermano (familiar y sincero)</option>
@@ -102,39 +122,61 @@
         <option value="[ROL: TURISTA]">🧳 Turista / Compañero de Viaje</option>
         <option value="[ROL: CIENTIFICO]">🔬 Científico (rigor y evidencia)</option>
       </select>
-      <div class="row" style="justify-content:space-between;">
-        <label class="chk"><input id="chkVoice" type="checkbox" /> 🔊 Voz del rol</label>
-        <button id="btnStopVoice" class="danger" style="padding:4px 8px;">✋ Callar</button>
+      <div class="row nowrap" style="margin-bottom:6px;">
+        <select id="voiceEngine" style="margin-bottom:0;flex:1;">
+          <option value="phv">🎙️ Mi Voz Aprendida (.phv)</option>
+          <option value="phasor" selected>⚡ Voz Formántica Phasor (44.1kHz)</option>
+          <option value="system">🔊 Voz del Sistema (Windows/Edge)</option>
+          <option value="off">🔇 Voz desactivada</option>
+        </select>
+        <button id="btnTestVoice" style="padding:6px 8px;" title="Escuchar prueba de voz ahora">▶</button>
+        <button id="btnStopVoice" class="danger" style="padding:6px 8px;">✋</button>
       </div>
-      <div class="row" style="margin-top:6px;">
-        <label class="chk"><input id="chkTurbo" type="checkbox" checked /> ⚡ Modo Turbo Español (Top 32k BPE + KV Incremental)</label>
+      <div class="row" style="margin-bottom:6px;">
+        <button id="btnLoadPhv" class="ok" style="flex:1;padding:5px 8px;font-size:11px;">🎙️ Cargar mi_voz.phv</button>
+        <input id="filePhv" type="file" accept=".phv" style="display:none" />
       </div>
+      <label class="chk">
+        <input id="chkTurbo" type="checkbox" checked />
+        <span>⚡ Modo Turbo Español (Top 32k BPE + KV-Cache Incremental)</span>
+      </label>
+      <label class="chk" style="margin-top:4px;">
+        <input id="chkGpu" type="checkbox" />
+        <span>🧪 Experimental: GPU WebGL2 (solo para pruebas)</span>
+      </label>
     </div>
 
     <div class="card">
-      <div class="title">3. Archivos Locales (RAG 100% Offline)</div>
+      <div class="title">3. Archivos Locales (RAG Offline)</div>
       <button id="btnUploadRag" class="ok" style="width:100%">📄 Leer Archivo (.txt, .md, .json, .ph)</button>
       <input id="fileRag" type="file" accept=".txt,.md,.csv,.json,.html,.ph,.js" style="display:none" />
-      <div id="ragInfo" style="font-size:10px;color:var(--muted);margin-top:5px;">0 archivos en memoria local.</div>
+      <div id="ragInfo" style="font-size:11px;color:var(--muted);margin-top:5px;">0 archivos en memoria local.</div>
     </div>
 
     <div class="card">
-      <div class="title">Telemetría Motor Soberano (Zero-Copy)</div>
-      <div class="stats" style="margin-bottom:8px;">
-        <div class="stat"><div class="k">Motor Activo</div><div id="sMotor" class="v" style="color:var(--cyan)">WASM SIMD</div></div>
-        <div class="stat"><div class="k">Tamaño .PHM</div><div id="sSize" class="v" style="color:var(--green)">—</div></div>
-        <div class="stat"><div class="k">Vocab Podado</div><div id="sVocab" class="v" style="color:var(--purple)">—</div></div>
-        <div class="stat"><div class="k">Velocidad</div><div id="sSpeed" class="v" style="color:var(--amber)">—</div></div>
-      </div>
-      <button id="btnBenchGpu" style="width:100%">🚀 Probar Shader WebGL2 GPU (Radeon)</button>
-      <div id="gpuResult" style="font-size:10px;color:var(--muted);margin-top:5px;">WebGL2 GPGPU listo para pruebas en tu GPU integrada.</div>
+      <details open>
+        <summary class="title" style="margin-bottom:6px;">
+          <span>4. Telemetría &amp; GPU Radeon</span>
+          <span class="mono" style="font-size:10px;color:var(--cyan)">▼</span>
+        </summary>
+        <div class="stats" style="margin-bottom:7px;">
+          <div class="stat"><div class="k">Motor Activo</div><div id="sMotor" class="v" style="color:var(--cyan)">WASM VPMADDWD</div></div>
+          <div class="stat"><div class="k">Tamaño .PHM</div><div id="sSize" class="v" style="color:var(--green)">—</div></div>
+          <div class="stat"><div class="k">Vocab Podado</div><div id="sVocab" class="v" style="color:var(--purple)">—</div></div>
+          <div class="stat"><div class="k">Velocidad</div><div id="sSpeed" class="v" style="color:var(--amber)">—</div></div>
+        </div>
+        <button id="btnBenchGpu" style="width:100%">🚀 Benchmark WebGL2 GPU (1536×1536)</button>
+        <div id="gpuResult" class="mono" style="font-size:10px;color:var(--muted);margin-top:6px;line-height:1.4;">
+          WebGL2 GPGPU listo para medir tu GPU integrada.
+        </div>
+      </details>
     </div>
   </aside>
 
   <main class="chat-col">
     <div class="topbar">
-      <div><strong>100% Sin Servidores</strong> · Ejecución directa en <code>file://</code> con Phasor WASM SIMD 128-bit (373 B)</div>
-      <div class="row">
+      <div class="topbar-title"><strong>100% Sin Servidores</strong> · Ejecución directa <code class="mono">file://</code> · Kernel Phasor WASM SIMD (<code class="mono">383 B</code>)</div>
+      <div class="row nowrap">
         <button id="btnStopGen" class="danger" disabled>⏹ Detener</button>
         <button id="btnClear">🧹 Limpiar</button>
       </div>
@@ -148,7 +190,7 @@
         <button data-q="¿Cuál será el número ganador de la lotería de mañana?">🚫 Anti-Alucinación</button>
       </div>
       <div class="composer-row">
-        <input id="qInput" placeholder="Escribe tu mensaje aquí (funciona sin servidores ni internet)..." />
+        <input id="qInput" placeholder="Escribe tu mensaje con naturalidad (funciona 100% sin servidores)..." />
         <button id="btnAsk" class="primary">Enviar</button>
       </div>
     </div>
@@ -816,6 +858,1170 @@ void main() {
 
 
 
+
+// ============================================================================
+// COMPILER/PROCEDURAL_SCENE_ENGINE.JS — Motor Texto -> Escena 3D Continua (SDF/PBR)
+//                                       + Síntesis de Voz Formántica Zero-GC
+// PhasorLang v2 / Kora-IR [Fase 6: Media Procedural Zero-Storage]
+//
+// Capacidades:
+//   1. Compilador Semántico Texto -> Vector de Escena 3D de 128 BYTES (Float32Array(32))
+//      + Línea de tiempo de Fonemas/Formantes (F1, F2, F3, apertura bucal, redondeo).
+//   2. Sintetizador Acústico Formántico Zero-GC a 44.1 kHz (3 filtros resonantes
+//      biquad en paralelo + excitación glotal + Barge-In instantáneo, 0 B Heap).
+//   3. Emisor de Shader 3D Raymarching SDF + PBR GLSL ES 3.00 (WebGL2):
+//      - Escena 0: Océano Dinámico PBR + dispersión atmosférica + reflejo solar
+//      - Escena 1: Montañas Fractales FBM + sombras suaves + nieve/niebla
+//      - Escena 2: Planeta Cósmico con continentes FBM + anillos + estrellas
+//      - Escena 3: Avatar 3D PBR expresivo con parpadeo y sincronización labial
+// ============================================================================
+
+const SCENE_UNIFORM_FLOATS = 32; // 128 bytes exactos para describir una escena 3D continua!
+const SCENE_UNIFORM_BYTES = SCENE_UNIFORM_FLOATS * 4;
+
+// Tabla acústica de formantes (F1, F2, F3 en Hz, apertura [0..1], redondeo [0..1], energía)
+const FORMANT_TABLE = {
+  a: [730, 1090, 2440, 0.95, 0.20, 1.00],
+  e: [530, 1840, 2480, 0.65, 0.15, 0.90],
+  i: [270, 2290, 3010, 0.35, 0.05, 0.85],
+  o: [570,  840, 2410, 0.70, 0.85, 0.95],
+  u: [300,  870, 2240, 0.35, 0.95, 0.80],
+  cons: [420, 1450, 2500, 0.25, 0.30, 0.35],
+  pause: [400, 1200, 2400, 0.04, 0.10, 0.00]
+};
+
+function normalizeText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+/**
+ * Compila texto natural (español o inglés) a:
+ *   - sceneVec: Float32Array(32) [128 bytes] con todos los parámetros físicos/PBR
+ *   - phonemes: Float32Array(maxPhones * 6) [F1, F2, F3, open, round, energy]
+ */
+function compileTextToSceneGraph(text, outScene32, outPhonemesF32, maxPhones = 256) {
+  const norm = normalizeText(text);
+  const s = outScene32 || new Float32Array(SCENE_UNIFORM_FLOATS);
+  s.fill(0.0);
+
+  // 1. Selección de Escena 3D (0=Océano, 1=Montañas, 2=Cosmos/Planeta, 3=Avatar 3D)
+  let sceneMode = 3.0; // Avatar por defecto si habla o es asistente
+  if (/(oceano|ocean|mar|playa|olas|wave|agua|sea)/.test(norm)) sceneMode = 0.0;
+  else if (/(montana|mountain|bosque|nieve|valle|cumbre|terreno|paisaje)/.test(norm)) sceneMode = 1.0;
+  else if (/(espacio|space|planeta|planet|cosmos|galaxia|estrella|anillo|luna)/.test(norm)) sceneMode = 2.0;
+  if (/(avatar|rostro|face|asistente|assistant|hablando|habla|ia|robot|persona)/.test(norm)) sceneMode = 3.0;
+
+  // 2. Hora del día e iluminación atmosférica [0..1]
+  let timeOfDay = 0.72; // atardecer suave por defecto
+  if (/(noche|night|oscuro|dark|estrellas|cosmos)/.test(norm)) timeOfDay = 0.08;
+  else if (/(amanecer|alba|dawn|sunrise|manana)/.test(norm)) timeOfDay = 0.28;
+  else if (/(mediodia|dia|day|soleado|brillante|bright)/.test(norm)) timeOfDay = 0.50;
+  else if (/(atardecer|ocaso|sunset|dorado|golden|crepusculo)/.test(norm)) timeOfDay = 0.78;
+
+  // 3. Emoción del avatar / atmósfera (0=neutral, 1=feliz, 2=cuántico/analítico, 3=alerta/energético)
+  let emotion = 0.0;
+  if (/(feliz|alegre|happy|sonrie|optimista|positivo)/.test(norm)) emotion = 1.0;
+  else if (/(cuantic|quantum|ciencia|fisica|analiz|pensando|calma|futurista)/.test(norm)) emotion = 2.0;
+  else if (/(alerta|peligro|tormenta|fuego|energia|intenso|urgente)/.test(norm)) emotion = 3.0;
+
+  // 4. Parámetros dinámicos de física y cámara
+  let waveAmp = /(tormenta|fuerte|storm|gigante)/.test(norm) ? 0.55 : (/(calma|suave|calm|tranquil)/.test(norm) ? 0.14 : 0.28);
+  let fogDensity = /(niebla|fog|bruma|mist)/.test(norm) ? 0.048 : 0.018;
+  let orbitSpeed = /(lento|calma|slow)/.test(norm) ? 0.12 : (/(rapido|dinamico|fast)/.test(norm) ? 0.45 : 0.22);
+  let voicePitch = /(profunda|grave|deep|robot)/.test(norm) ? 112.0 : (/(aguda|clara|alta|high)/.test(norm) ? 205.0 : 148.0);
+  let speechRate = /(lento|calma|slow)/.test(norm) ? 6.5 : (/(rapido|fast)/.test(norm) ? 12.5 : 9.2);
+
+  // Empaquetado compacto en 32 floats (128 bytes)
+  s[0] = sceneMode;
+  s[1] = timeOfDay;
+  s[2] = emotion;
+  s[3] = waveAmp;
+  s[4] = fogDensity;
+  s[5] = orbitSpeed;
+  s[6] = voicePitch;
+  s[7] = speechRate;
+  s[8] = 1.0; // quality scale
+  s[9] = /(nieve|snow|hielo)/.test(norm) ? 1.0 : 0.35; // snowline factor
+  s[10] = /(anillo|ring|saturno)/.test(norm) ? 1.0 : 0.65; // planetary rings
+
+  // 5. Compilar texto a secuencia de formantes/visemas (6 floats por fonema)
+  const pBuf = outPhonemesF32 || new Float32Array(maxPhones * 6);
+  let pCount = 0;
+  for (let i = 0; i < norm.length && pCount < maxPhones; i++) {
+    const ch = norm[i];
+    let spec = null;
+    if (ch === 'a' || ch === 'e' || ch === 'i' || ch === 'o' || ch === 'u') spec = FORMANT_TABLE[ch];
+    else if (/[bcdfghjklmnpqrstvwxyz]/.test(ch)) spec = FORMANT_TABLE.cons;
+    else if (ch === ' ' || ch === ',' || ch === '.' || ch === ';' || ch === '!' || ch === '?') spec = FORMANT_TABLE.pause;
+    if (spec) {
+      const off = pCount * 6;
+      pBuf[off] = spec[0];     // F1 Hz
+      pBuf[off + 1] = spec[1]; // F2 Hz
+      pBuf[off + 2] = spec[2]; // F3 Hz
+      pBuf[off + 3] = spec[3]; // mouth open
+      pBuf[off + 4] = spec[4]; // lip round
+      pBuf[off + 5] = spec[5]; // energy
+      pCount++;
+    }
+  }
+  if (pCount === 0) {
+    const def = FORMANT_TABLE.a;
+    for (let k = 0; k < 6; k++) pBuf[k] = def[k];
+    pCount = 1;
+  }
+
+  const txtStr = String(text || '');
+  const textBytes = (typeof Buffer !== 'undefined') ? Buffer.byteLength(txtStr, 'utf8') : txtStr.length;
+
+  return {
+    sceneVec: s,
+    phonemes: pBuf,
+    phonemeCount: pCount,
+    sceneBytes: SCENE_UNIFORM_BYTES,
+    phonemeBytes: pCount * 6 * 4,
+    totalRepresentationBytes: SCENE_UNIFORM_BYTES + textBytes,
+    sceneMode,
+    timeOfDay,
+    emotion,
+    voicePitch
+  };
+}
+
+// ============================================================================
+// 2. SINTETIZADOR DE VOZ FORMÁNTICA ZERO-GC (44.1 kHz, 3 Resonadores Biquad)
+//    + Soporte nativo Full-Duplex Barge-In (silenciado inmediato sin latencia)
+// ============================================================================
+class FormantSpeechSynthZeroGC {
+  constructor(sampleRate = 44100) {
+    this.sampleRate = sampleRate;
+    this.phase = 0.0;
+    this.timeSec = 0.0;
+    this.active = false;
+    // Estados z1, z2 para 3 filtros resonantes en paralelo (F1, F2, F3)
+    this.y1 = new Float32Array(3);
+    this.y2 = new Float32Array(3);
+    this.a1 = new Float32Array(3);
+    this.a2 = new Float32Array(3);
+    this.gain = new Float32Array(3);
+    this.curViseme = new Float32Array(3); // [energy, open, round]
+  }
+
+  reset() {
+    this.phase = 0.0;
+    this.timeSec = 0.0;
+    this.y1.fill(0);
+    this.y2.fill(0);
+    this.curViseme.fill(0);
+    this.active = true;
+  }
+
+  // Interrupción instantánea Full-Duplex (Barge-In)
+  bargeInStop() {
+    this.active = false;
+    this.curViseme[0] = 0.0;
+    this.curViseme[1] = 0.0;
+    this.curViseme[2] = 0.0;
+  }
+
+  _setResonator(idx, freqHz, bwHz, amp) {
+    const sr = this.sampleRate;
+    const r = Math.exp(-Math.PI * bwHz / sr);
+    const omega = 2.0 * Math.PI * freqHz / sr;
+    this.a1[idx] = -2.0 * r * Math.cos(omega);
+    this.a2[idx] = r * r;
+    this.gain[idx] = (1.0 - r) * amp;
+  }
+
+  /**
+   * Sintetiza un bloque PCM en outPcmF32[0..blockLen-1] con 0 bytes en Heap!
+   * Actualiza curViseme[0..2] (energía, apertura bucal, redondeo) para el Avatar 3D.
+   */
+  synthesizeBlockZeroGC(outPcmF32, blockLen, phonemesF32, phonemeCount, basePitchHz, ratePhonemesPerSec) {
+    if (!this.active || phonemeCount <= 0) {
+      for (let i = 0; i < blockLen; i++) outPcmF32[i] = 0.0;
+      this.curViseme[0] = 0.0;
+      this.curViseme[1] = 0.0;
+      this.curViseme[2] = 0.0;
+      return 0;
+    }
+
+    const posFloat = this.timeSec * ratePhonemesPerSec;
+    const idx = Math.floor(posFloat);
+    if (idx >= phonemeCount) {
+      this.bargeInStop();
+      for (let i = 0; i < blockLen; i++) outPcmF32[i] = 0.0;
+      return 0;
+    }
+
+    const nextIdx = (idx + 1 < phonemeCount) ? idx + 1 : idx;
+    const frac = posFloat - idx;
+    const o0 = idx * 6, o1 = nextIdx * 6;
+
+    // Interpolación continua de formantes y visemas (coarticulación suave)
+    const f1 = phonemesF32[o0] + (phonemesF32[o1] - phonemesF32[o0]) * frac;
+    const f2 = phonemesF32[o0 + 1] + (phonemesF32[o1 + 1] - phonemesF32[o0 + 1]) * frac;
+    const f3 = phonemesF32[o0 + 2] + (phonemesF32[o1 + 2] - phonemesF32[o0 + 2]) * frac;
+    const open = phonemesF32[o0 + 3] + (phonemesF32[o1 + 3] - phonemesF32[o0 + 3]) * frac;
+    const round = phonemesF32[o0 + 4] + (phonemesF32[o1 + 4] - phonemesF32[o0 + 4]) * frac;
+    const env = phonemesF32[o0 + 5] + (phonemesF32[o1 + 5] - phonemesF32[o0 + 5]) * frac;
+
+    this._setResonator(0, f1, 75.0, 0.85);
+    this._setResonator(1, f2, 110.0, 0.55);
+    this._setResonator(2, f3, 160.0, 0.30);
+
+    // Prosodia / entonación natural suave sobre el pitch base
+    const pitchNow = basePitchHz * (1.0 + 0.07 * Math.sin(this.timeSec * 3.1));
+    const phaseInc = pitchNow / this.sampleRate;
+
+    const a10 = this.a1[0], a20 = this.a2[0], g0 = this.gain[0];
+    const a11 = this.a1[1], a21 = this.a2[1], g1 = this.gain[1];
+    const a12 = this.a1[2], a22 = this.a2[2], g2 = this.gain[2];
+    let y10 = this.y1[0], y20 = this.y2[0];
+    let y11 = this.y1[1], y21 = this.y2[1];
+    let y12 = this.y1[2], y22 = this.y2[2];
+    let ph = this.phase;
+    let rmsAcc = 0.0;
+
+    for (let i = 0; i < blockLen; i++) {
+      // Excitación glotal rica en armónicos (pulso tipo Rosenberg simplificado)
+      ph += phaseInc;
+      if (ph >= 1.0) ph -= 1.0;
+      const glottal = (ph < 0.4) ? Math.sin(Math.PI * (ph / 0.4)) - 0.35 : -0.35 + (ph - 0.4) * 0.25;
+      const src = glottal * env;
+
+      // 3 resonadores formánticos en paralelo
+      const oR0 = g0 * src - a10 * y10 - a20 * y20; y20 = y10; y10 = oR0;
+      const oR1 = g1 * src - a11 * y11 - a21 * y21; y21 = y11; y11 = oR1;
+      const oR2 = g2 * src - a12 * y12 - a22 * y22; y22 = y12; y12 = oR2;
+
+      let sample = (oR0 + oR1 + oR2) * 0.42;
+      if (sample > 0.98) sample = 0.98;
+      else if (sample < -0.98) sample = -0.98;
+      outPcmF32[i] = sample;
+      rmsAcc += sample * sample;
+    }
+
+    this.y1[0] = y10; this.y2[0] = y20;
+    this.y1[1] = y11; this.y2[1] = y21;
+    this.y1[2] = y12; this.y2[2] = y22;
+    this.phase = ph;
+    this.timeSec += blockLen / this.sampleRate;
+
+    const rms = Math.sqrt(rmsAcc / blockLen);
+    this.curViseme[0] = Math.min(1.0, rms * 3.2);
+    this.curViseme[1] = open;
+    this.curViseme[2] = round;
+    return 1;
+  }
+}
+
+// ============================================================================
+// 3. EMISOR DE SHADER 3D CONTINUO RAYMARCHING SDF + PBR (GLSL ES 3.00 / WebGL2)
+//    Renderiza 4 mundos 3D realistas en tiempo real desde 128 BYTES de escena!
+// ============================================================================
+
+
+
+// ============================================================================
+// COMPILER/PHASOR_VOICE_ENGINE.JS — Motor de Aprendizaje de Voz Phasor (.PHV)
+// PhasorLang v2 / Kora-IR [Fase 12: Enseñar a Hablar a Kora Como a un Niño]
+//
+// Capacidades 100% soberanas (0 dependencias, Zero-GC en rutas críticas):
+//   1. Análisis Acústico Real de Micrófono:
+//      - Recorte automático de silencios (VAD por energía RMS + fade suave).
+//      - Estimación de tono fundamental F0 (Hz) por autocorrelación normalizada.
+//      - Espectro de Fasores (magnitud |X(f)|, fase y centroide espectral) Zero-GC.
+//   2. Compresión IMA-ADPCM 4-bit (`PHV1`):
+//      - 8x menor que Float32 (una sílaba a 16 kHz ocupa solo ~2 KB!).
+//   3. Silabificador Fonético del Español + Buscador Inteligente de Unidades:
+//      - Prioriza palabras completas aprendidas -> sílabas exactas -> sílabas
+//        fonéticamente más cercanas -> vocales aprendidas.
+//   4. Síntesis Concatenativa + Modulador de Tono TD-PSOLA:
+//      - Empalma unidades humanas con crossfade Hann (0 clics) y modula el tono
+//        F0 preservando la duración para generar los 5 roles (Amigo, Hermano,
+//        Hija, Turista, Científico) a partir de tu propia voz real aprendida!
+// ============================================================================
+
+// ---- Tablas estándar IMA-ADPCM 4-bit (Zero-GC, estáticas) ----
+const ADPCM_INDEX_TABLE = new Int8Array([
+  -1, -1, -1, -1, 2, 4, 6, 8,
+  -1, -1, -1, -1, 2, 4, 6, 8
+]);
+const ADPCM_STEP_TABLE = new Int16Array([
+  7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31,
+  34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143,
+  157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658,
+  724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024,
+  3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899,
+  15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767
+]);
+
+/**
+ * Codifica audio Float32 [-1..1] a IMA-ADPCM 4-bit (2 muestras por byte, Zero-GC).
+ * Retorna la cantidad de bytes escritos en `outU8`.
+ */
+function encodeAdpcm4ZeroGC(pcmF32, nSamples, outU8) {
+  let predictor = 0;
+  let stepIdx = 0;
+  let byteIdx = 0;
+
+  for (let i = 0; i < nSamples; i++) {
+    let s = Math.round(Math.max(-1, Math.min(1, pcmF32[i])) * 32767);
+    let diff = s - predictor;
+    let code = 0;
+    if (diff < 0) { code = 8; diff = -diff; }
+    let step = ADPCM_STEP_TABLE[stepIdx];
+    let delta = step >> 3;
+    if (diff >= step) { code |= 4; diff -= step; delta += step; }
+    step >>= 1;
+    if (diff >= step) { code |= 2; diff -= step; delta += step; }
+    step >>= 1;
+    if (diff >= step) { code |= 1; delta += step; }
+
+    predictor += (code & 8) ? -delta : delta;
+    if (predictor > 32767) predictor = 32767;
+    else if (predictor < -32768) predictor = -32768;
+
+    stepIdx += ADPCM_INDEX_TABLE[code];
+    if (stepIdx < 0) stepIdx = 0;
+    else if (stepIdx > 88) stepIdx = 88;
+
+    if ((i & 1) === 0) {
+      outU8[byteIdx] = code & 0x0F;
+    } else {
+      outU8[byteIdx] |= (code & 0x0F) << 4;
+      byteIdx++;
+    }
+  }
+  return (nSamples + 1) >> 1;
+}
+
+/**
+ * Decodifica IMA-ADPCM 4-bit a Float32 [-1..1] (Zero-GC).
+ */
+function decodeAdpcm4ZeroGC(inU8, nSamples, outF32) {
+  let predictor = 0;
+  let stepIdx = 0;
+  const inv32768 = 1.0 / 32768.0;
+
+  for (let i = 0; i < nSamples; i++) {
+    const byte = inU8[i >> 1];
+    const code = (i & 1) === 0 ? (byte & 0x0F) : ((byte >> 4) & 0x0F);
+    let step = ADPCM_STEP_TABLE[stepIdx];
+    let delta = step >> 3;
+    if (code & 4) delta += step;
+    if (code & 2) delta += step >> 1;
+    if (code & 1) delta += step >> 2;
+
+    predictor += (code & 8) ? -delta : delta;
+    if (predictor > 32767) predictor = 32767;
+    else if (predictor < -32768) predictor = -32768;
+
+    stepIdx += ADPCM_INDEX_TABLE[code];
+    if (stepIdx < 0) stepIdx = 0;
+    else if (stepIdx > 88) stepIdx = 88;
+
+    outF32[i] = predictor * inv32768;
+  }
+}
+
+// ---- Analizador Acústico & Espectral de Fasores Zero-GC ----
+class PhasorAudioAnalyzerZeroGC {
+  constructor(fftSize = 256) {
+    this.fftSize = fftSize;
+    this.half = fftSize >> 1;
+    this.hann = new Float32Array(fftSize);
+    this.cosTab = new Float32Array(this.half * fftSize);
+    this.sinTab = new Float32Array(this.half * fftSize);
+    const twoPi = 2 * Math.PI;
+    for (let n = 0; n < fftSize; n++) {
+      this.hann[n] = 0.5 * (1 - Math.cos((twoPi * n) / (fftSize - 1)));
+    }
+    // Tabla de fasores e^{-i 2πkn/N} precalculada (0 Math.cos/sin en tiempo real!)
+    for (let k = 0; k < this.half; k++) {
+      const base = k * fftSize;
+      for (let n = 0; n < fftSize; n++) {
+        const ang = (twoPi * k * n) / fftSize;
+        this.cosTab[base + n] = Math.cos(ang);
+        this.sinTab[base + n] = -Math.sin(ang);
+      }
+    }
+    this.lastCentroid = 0.0;
+  }
+
+  /**
+   * Calcula espectro de fasores (magnitud y fase en `magOut`/`phaseOut`) con 0.0 B Heap
+   * (firma -> void para evitar boxing HeapNumber en V8; guarda centroide en `this.lastCentroid`).
+   */
+  computePhasorSpectrumZeroGC(pcm, startOffset, magOut, phaseOut) {
+    const N = this.fftSize;
+    const H = this.half;
+    const hann = this.hann;
+    const cTab = this.cosTab;
+    const sTab = this.sinTab;
+    let sumMag = 0;
+    let weighted = 0;
+
+    for (let k = 0; k < H; k++) {
+      let re = 0.0, im = 0.0;
+      const base = k * N;
+      for (let n = 0; n < N; n++) {
+        const idx = startOffset + n;
+        const x = (idx < pcm.length ? pcm[idx] : 0.0) * hann[n];
+        re += x * cTab[base + n];
+        im += x * sTab[base + n];
+      }
+      const mag = Math.sqrt(re * re + im * im) / (N * 0.5);
+      magOut[k] = mag;
+      if (phaseOut) phaseOut[k] = Math.atan2(im, re);
+      sumMag += mag;
+      weighted += k * mag;
+    }
+    this.lastCentroid = sumMag > 1e-8 ? (weighted / (sumMag * H)) : 0.0;
+  }
+
+  /**
+   * Estima frecuencia fundamental F0 (Hz) por autocorrelación normalizada en la región
+   * más energética del clip (rango humano 75..380 Hz) con detección del PRIMER pico
+   * dominante (evita errores de subarmónicos F0/2 y F0/3).
+   */
+  estimatePitchF0(pcm, sampleRate = 16000) {
+    const len = pcm.length;
+    if (len < 256) return 140;
+    const winLen = Math.min(1024, len);
+    let bestStart = 0;
+    let bestE = -1;
+    const step = Math.max(64, winLen >> 2);
+    for (let s = 0; s + winLen <= len; s += step) {
+      let e = 0;
+      for (let i = 0; i < winLen; i++) e += pcm[s + i] * pcm[s + i];
+      if (e > bestE) { bestE = e; bestStart = s; }
+    }
+    if (bestE < 1e-5) return 140;
+
+    const minLag = Math.max(16, Math.floor(sampleRate / 380));
+    const maxLag = Math.min(winLen >> 1, Math.floor(sampleRate / 75));
+    const corrs = new Float32Array(maxLag + 1);
+    let maxCorr = -1;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      let num = 0, d1 = 0, d2 = 0;
+      const count = winLen - lag;
+      for (let i = 0; i < count; i++) {
+        const a = pcm[bestStart + i];
+        const b = pcm[bestStart + i + lag];
+        num += a * b;
+        d1 += a * a;
+        d2 += b * b;
+      }
+      const c = num / (Math.sqrt(d1 * d2) + 1e-9);
+      corrs[lag] = c;
+      if (c > maxCorr) maxCorr = c;
+    }
+    if (maxCorr < 0.35) return 140;
+
+    // Regla McLeod/YIN: elegir el PRIMER pico local >= 0.88 * maxCorr (fundamental real, no subarmónico!)
+    const threshold = maxCorr * 0.88;
+    let bestLag = minLag;
+    for (let lag = minLag + 1; lag < maxLag; lag++) {
+      if (corrs[lag] >= threshold && corrs[lag] >= corrs[lag - 1] && corrs[lag] >= corrs[lag + 1]) {
+        bestLag = lag;
+        break;
+      }
+    }
+    return Number((sampleRate / bestLag).toFixed(1));
+  }
+
+  /**
+   * Recorta silencios iniciales y finales (VAD por RMS), remuestrea a 16 kHz,
+   * normaliza volumen a -3 dB y aplica fade-in/out de 6 ms sin clics.
+   */
+  trimAndNormalize(pcmIn, srcSampleRate, targetSampleRate = 16000) {
+    // 1. Remuestrear linealmente a targetSampleRate (16 kHz)
+    let pcm;
+    if (srcSampleRate === targetSampleRate) {
+      pcm = pcmIn;
+    } else {
+      const ratio = srcSampleRate / targetSampleRate;
+      const outLen = Math.max(1, Math.floor(pcmIn.length / ratio));
+      pcm = new Float32Array(outLen);
+      for (let i = 0; i < outLen; i++) {
+        const pos = i * ratio;
+        const i0 = Math.floor(pos);
+        const i1 = Math.min(pcmIn.length - 1, i0 + 1);
+        const frac = pos - i0;
+        pcm[i] = pcmIn[i0] * (1 - frac) + pcmIn[i1] * frac;
+      }
+    }
+
+    // 2. Calcular pico y umbral adaptativo VAD
+    let peak = 0;
+    for (let i = 0; i < pcm.length; i++) {
+      const a = Math.abs(pcm[i]);
+      if (a > peak) peak = a;
+    }
+    if (peak < 0.008) {
+      return { pcm: new Float32Array(0), rms: 0, peak: 0, durationMs: 0 };
+    }
+
+    const frameSize = Math.floor(targetSampleRate * 0.01); // 10 ms = 160 muestras
+    const thresh = Math.max(0.012, peak * 0.075);
+    let startIdx = 0;
+    let endIdx = pcm.length;
+
+    for (let i = 0; i + frameSize <= pcm.length; i += frameSize) {
+      let rms = 0;
+      for (let j = 0; j < frameSize; j++) rms += pcm[i + j] * pcm[i + j];
+      rms = Math.sqrt(rms / frameSize);
+      if (rms >= thresh) {
+        startIdx = Math.max(0, i - frameSize);
+        break;
+      }
+    }
+    for (let i = pcm.length - frameSize; i >= startIdx; i -= frameSize) {
+      let rms = 0;
+      for (let j = 0; j < frameSize; j++) rms += pcm[i + j] * pcm[i + j];
+      rms = Math.sqrt(rms / frameSize);
+      if (rms >= thresh) {
+        endIdx = Math.min(pcm.length, i + frameSize * 2);
+        break;
+      }
+    }
+
+    const trimmedLen = Math.max(0, endIdx - startIdx);
+    if (trimmedLen < 320) return { pcm: new Float32Array(0), rms: 0, peak: 0, durationMs: 0 };
+
+    const out = new Float32Array(trimmedLen);
+    // Normalizar a pico ~0.78 y eliminar DC offset
+    let mean = 0;
+    for (let i = 0; i < trimmedLen; i++) mean += pcm[startIdx + i];
+    mean /= trimmedLen;
+
+    let maxAbs = 0;
+    for (let i = 0; i < trimmedLen; i++) {
+      const v = pcm[startIdx + i] - mean;
+      out[i] = v;
+      const a = Math.abs(v);
+      if (a > maxAbs) maxAbs = a;
+    }
+    const gain = maxAbs > 1e-6 ? (0.78 / maxAbs) : 1.0;
+    let sumSq = 0;
+    for (let i = 0; i < trimmedLen; i++) {
+      out[i] *= gain;
+      sumSq += out[i] * out[i];
+    }
+
+    // Fade-in / fade-out coseno suave de 6 ms (96 muestras a 16 kHz)
+    const fade = Math.min(96, trimmedLen >> 2);
+    for (let i = 0; i < fade; i++) {
+      const w = 0.5 * (1 - Math.cos((Math.PI * i) / fade));
+      out[i] *= w;
+      out[trimmedLen - 1 - i] *= w;
+    }
+
+    return {
+      pcm: out,
+      rms: Number(Math.sqrt(sumSq / trimmedLen).toFixed(4)),
+      peak: 0.78,
+      durationMs: Math.round((trimmedLen * 1000) / targetSampleRate)
+    };
+  }
+}
+
+// ---- Silabificador Fonético del Español (Preserva acentos á,é,í,ó,ú, ü y ñ!) ----
+const VOWELS = new Set(['a', 'e', 'i', 'o', 'u', 'á', 'é', 'í', 'ó', 'ú', 'ü']);
+const STRESSED_VOWELS = new Set(['á', 'é', 'í', 'ó', 'ú']);
+const WEAK_VOWELS = new Set(['i', 'u', 'ü']); // í y ú acentuadas rompen diptongo (hiato: dí-a, pa-ís!)
+const INSEPARABLE_CLUSTERS = new Set([
+  'bl', 'br', 'cl', 'cr', 'dr', 'fl', 'fr', 'gl', 'gr', 'pl', 'pr', 'tr', 'ch', 'll', 'rr'
+]);
+
+function stripAccentsKeepEnye(s) {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/á/g, 'a').replace(/é/g, 'e').replace(/í/g, 'i')
+    .replace(/ó/g, 'o').replace(/ú/g, 'u').replace(/ü/g, 'u');
+}
+
+function normalizeSpanishWord(w, keepAccents = true) {
+  const raw = String(w || '').trim().toLowerCase();
+  // Permitir entrenar símbolos prosódicos explícitos: coma ",", punto ".", pregunta "?"
+  if (raw === ',' || raw === '.' || raw === '?' || raw === '!') return raw;
+  const clean = raw
+    .replace(/[^a-záéíóúüñ]/g, '');
+  return keepAccents ? clean : stripAccentsKeepEnye(clean);
+}
+
+function hasWrittenAccent(syl) {
+  for (let i = 0; i < syl.length; i++) {
+    if (STRESSED_VOWELS.has(syl[i])) return true;
+  }
+  return false;
+}
+
+function syllabifySpanishWord(rawWord) {
+  const w = normalizeSpanishWord(rawWord, true);
+  if (!w) return [];
+  if (w === ',' || w === '.' || w === '?' || w === '!') return [w];
+  if (w.length <= 2) return [w];
+
+  const syls = [];
+  let cur = '';
+  let i = 0;
+  const n = w.length;
+
+  while (i < n) {
+    while (i < n && !VOWELS.has(w[i])) {
+      cur += w[i++];
+    }
+    if (i >= n) {
+      if (syls.length > 0) syls[syls.length - 1] += cur;
+      else if (cur) syls.push(cur);
+      break;
+    }
+    cur += w[i++];
+    while (i < n && VOWELS.has(w[i])) {
+      const prev = cur[cur.length - 1];
+      const next = w[i];
+      // Diptongo solo si hay vocal cerrada NO acentuada (i/u/ü); í/ú tónicas forman hiato!
+      if (WEAK_VOWELS.has(prev) || WEAK_VOWELS.has(next)) {
+        cur += w[i++];
+      } else {
+        break;
+      }
+    }
+
+    let cStart = i;
+    while (i < n && !VOWELS.has(w[i])) i++;
+    const cLen = i - cStart;
+
+    if (i >= n) {
+      cur += w.slice(cStart, i);
+      syls.push(cur);
+      break;
+    }
+    if (cLen === 0) {
+      syls.push(cur);
+      cur = '';
+    } else if (cLen === 1) {
+      syls.push(cur);
+      cur = w[cStart];
+    } else if (cLen === 2) {
+      const pair = w.slice(cStart, cStart + 2);
+      if (INSEPARABLE_CLUSTERS.has(pair)) {
+        syls.push(cur);
+        cur = pair;
+      } else {
+        cur += w[cStart];
+        syls.push(cur);
+        cur = w[cStart + 1];
+      }
+    } else {
+      const lastTwo = w.slice(i - 2, i);
+      if (INSEPARABLE_CLUSTERS.has(lastTwo)) {
+        cur += w.slice(cStart, i - 2);
+        syls.push(cur);
+        cur = lastTwo;
+      } else {
+        cur += w.slice(cStart, i - 1);
+        syls.push(cur);
+        cur = w[i - 1];
+      }
+    }
+  }
+  return syls.filter(Boolean);
+}
+
+// ---- Modulador de Tono WSOLA + Resampling Armónico (Cambia Pitch F0 exacto preservando duración!) ----
+/**
+ * Cambia el tono exactamente por `pitchFactor` (ej. 0.84 Hermano, 1.32 Hija)
+ * preservando la duración (`1 / rateFactor`):
+ *   1. Estiramiento temporal sincronizado por correlación (WSOLA) en factor `pitchFactor / rateFactor`
+ *      para mantener el tono original y ajustar duración.
+ *   2. Remuestreo lineal por `pitchFactor` -> desplaza exactamente F0 a `F0 * pitchFactor`
+ *      devolviendo la duración natural deseada sin clics ni zumbido!
+ */
+function pitchShiftOLA(pcm, sampleRate, f0Hz, pitchFactor = 1.0, rateFactor = 1.0) {
+  const pf = Math.max(0.65, Math.min(1.6, pitchFactor));
+  const rf = Math.max(0.6, Math.min(1.8, rateFactor));
+  if (Math.abs(pf - 1.0) < 0.02 && Math.abs(rf - 1.0) < 0.02) {
+    return pcm;
+  }
+  const inLen = pcm.length;
+  const stretch = pf / rf;
+  const stretchedLen = Math.max(256, Math.floor(inLen * stretch));
+  const stretched = new Float32Array(stretchedLen);
+  const weight = new Float32Array(stretchedLen);
+
+  // Ventana de ~24 ms (múltiplo del periodo fundamental para continuidad de fase)
+  const period = Math.max(48, Math.min(220, Math.round(sampleRate / Math.max(75, Math.min(340, f0Hz || 140)))));
+  const winLen = Math.min(inLen, Math.max(256, period * 3));
+  const synHop = Math.max(64, winLen >> 1);
+  const hann = new Float32Array(winLen);
+  for (let i = 0; i < winLen; i++) {
+    hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (winLen - 1)));
+  }
+
+  for (let outPos = 0; outPos < stretchedLen; outPos += synHop) {
+    const targetIn = Math.floor((outPos / stretchedLen) * Math.max(1, inLen - winLen));
+    // Micro-ajuste WSOLA (±period/2) para alinear la fase con el bloque previo y evitar cancelaciones
+    let bestIn = targetIn;
+    if (outPos > 0 && targetIn + winLen < inLen) {
+      let bestScore = -1e30;
+      const search = Math.min(period >> 1, 48);
+      const lo = Math.max(0, targetIn - search);
+      const hi = Math.min(inLen - winLen, targetIn + search);
+      const cmpLen = Math.min(64, stretchedLen - outPos);
+      for (let cand = lo; cand <= hi; cand += 4) {
+        let dot = 0;
+        for (let k = 0; k < cmpLen; k++) dot += stretched[outPos + k] * pcm[cand + k];
+        if (dot > bestScore) { bestScore = dot; bestIn = cand; }
+      }
+    }
+    for (let j = 0; j < winLen; j++) {
+      const oIdx = outPos + j;
+      if (oIdx < stretchedLen && bestIn + j < inLen) {
+        const w = hann[j];
+        stretched[oIdx] += pcm[bestIn + j] * w;
+        weight[oIdx] += w;
+      }
+    }
+  }
+  for (let i = 0; i < stretchedLen; i++) {
+    if (weight[i] > 1e-4) stretched[i] /= weight[i];
+  }
+
+  // Paso 2: Remuestrear por `pf` -> cambia el pitch F0 exactamente por `pf`!
+  const finalLen = Math.max(160, Math.floor(stretchedLen / pf));
+  const out = new Float32Array(finalLen);
+  for (let i = 0; i < finalLen; i++) {
+    const pos = i * pf;
+    const i0 = Math.floor(pos);
+    const i1 = Math.min(stretchedLen - 1, i0 + 1);
+    const frac = pos - i0;
+    out[i] = stretched[i0] * (1 - frac) + stretched[i1] * frac;
+  }
+  return out;
+}
+
+// ---- Currículum Progresivo "Enseñar Como a un Niño" (Con acentos tónicos, ñ y pausas , .) ----
+const VOICE_CURRICULUM = [
+  // Nivel 1: Vocales suaves + Vocales tónicas con acento (á, é, í, ó, ú)
+  { key: 'a', level: 1, hint: 'Vocal suave: "a" (como en "casa")' },
+  { key: 'e', level: 1, hint: 'Vocal suave: "e" (como en "mesa")' },
+  { key: 'i', level: 1, hint: 'Vocal suave: "i" (como en "vida")' },
+  { key: 'o', level: 1, hint: 'Vocal suave: "o" (como en "sol")' },
+  { key: 'u', level: 1, hint: 'Vocal suave: "u" (como en "luz")' },
+  { key: 'á', level: 1, hint: 'Vocal TÓNICA fuerte con acento: "¡á!" (como en "mamá")' },
+  { key: 'é', level: 1, hint: 'Vocal TÓNICA fuerte con acento: "¡é!" (como en "café")' },
+  { key: 'í', level: 1, hint: 'Vocal TÓNICA fuerte con acento: "¡í!" (como en "sí")' },
+  { key: 'ó', level: 1, hint: 'Vocal TÓNICA fuerte con acento: "¡ó!" (como en "corazón")' },
+  { key: 'ú', level: 1, hint: 'Vocal TÓNICA fuerte con acento: "¡ú!" (como en "tú")' },
+  // Nivel 2: Pausas/Respiración (,) + Palabras cotidianas con acento real y ñ
+  { key: ',', level: 2, hint: 'Respiración breve de coma ",": haz un suspiro/pausa corta natural (0.2s)' },
+  { key: 'hola', level: 2, hint: 'Saluda natural: "hola"' },
+  { key: 'amigo', level: 2, hint: 'Di con calidez: "amigo"' },
+  { key: 'bien', level: 2, hint: 'Di natural: "bien"' },
+  { key: 'gracias', level: 2, hint: 'Di con gratitud: "gracias"' },
+  { key: 'sí', level: 2, hint: 'Di afirmativo con acento: "sí"' },
+  { key: 'no', level: 2, hint: 'Di sereno: "no"' },
+  { key: 'cómo', level: 2, hint: 'Con acento de pregunta: "cómo"' },
+  { key: 'estás', level: 2, hint: 'Con acento tónico al final: "estás"' },
+  { key: 'hoy', level: 2, hint: 'Di natural: "hoy"' },
+  { key: 'kora', level: 2, hint: 'Di su nombre: "Kora"' },
+  { key: 'mamá', level: 2, hint: 'Con acento tónico: "mamá"' },
+  { key: 'papá', level: 2, hint: 'Con acento tónico: "papá"' },
+  { key: 'mañana', level: 2, hint: 'Con ñ clara: "mañana"' },
+  // Nivel 3: Sílabas esenciales del español (incluyendo ñ)
+  { key: 'la', level: 3, hint: 'Sílaba corta: "la"' },
+  { key: 'el', level: 3, hint: 'Sílaba corta: "el"' },
+  { key: 'de', level: 3, hint: 'Sílaba corta: "de"' },
+  { key: 'en', level: 3, hint: 'Sílaba corta: "en"' },
+  { key: 'que', level: 3, hint: 'Sílaba corta: "que"' },
+  { key: 'es', level: 3, hint: 'Sílaba corta: "es"' },
+  { key: 'ma', level: 3, hint: 'Sílaba: "ma"' },
+  { key: 'me', level: 3, hint: 'Sílaba: "me"' },
+  { key: 'mi', level: 3, hint: 'Sílaba: "mi"' },
+  { key: 'mo', level: 3, hint: 'Sílaba: "mo"' },
+  { key: 'pa', level: 3, hint: 'Sílaba: "pa"' },
+  { key: 'pe', level: 3, hint: 'Sílaba: "pe"' },
+  { key: 'po', level: 3, hint: 'Sílaba: "po"' },
+  { key: 'sa', level: 3, hint: 'Sílaba: "sa"' },
+  { key: 'se', level: 3, hint: 'Sílaba: "se"' },
+  { key: 'so', level: 3, hint: 'Sílaba: "so"' },
+  { key: 'ta', level: 3, hint: 'Sílaba: "ta"' },
+  { key: 'te', level: 3, hint: 'Sílaba: "te"' },
+  { key: 'to', level: 3, hint: 'Sílaba: "to"' },
+  { key: 'na', level: 3, hint: 'Sílaba: "na"' },
+  { key: 'ña', level: 3, hint: 'Sílaba con ñ: "ña"' },
+  { key: 'ño', level: 3, hint: 'Sílaba con ñ: "ño"' },
+  { key: 'ra', level: 3, hint: 'Sílaba: "ra"' },
+  { key: 're', level: 3, hint: 'Sílaba: "re"' },
+  { key: 'ro', level: 3, hint: 'Sílaba: "ro"' },
+  { key: 'ca', level: 3, hint: 'Sílaba: "ca"' },
+  { key: 'co', level: 3, hint: 'Sílaba: "co"' },
+  { key: 'da', level: 3, hint: 'Sílaba: "da"' },
+  { key: 'do', level: 3, hint: 'Sílaba: "do"' },
+  { key: 'ba', level: 3, hint: 'Sílaba: "ba"' },
+  { key: 'lo', level: 3, hint: 'Sílaba: "lo"' },
+  { key: 'le', level: 3, hint: 'Sílaba: "le"' },
+  { key: 'li', level: 3, hint: 'Sílaba: "li"' },
+  { key: 'un', level: 3, hint: 'Sílaba: "un"' }
+];
+
+// ---- Banco de Voz Soberano Phasor (.PHV) ----
+class PhasorVoiceBank {
+  constructor(sampleRate = 16000) {
+    this.sampleRate = sampleRate;
+    this.analyzer = new PhasorAudioAnalyzerZeroGC(256);
+    this.units = new Map(); // key -> { key, f0Hz, centroid, durationMs, nSamples, adpcmU8, spectrum16 }
+    this._magScratch = new Float32Array(128);
+  }
+
+  /**
+   * Aprende una nueva palabra o sílaba directamente de la onda grabada por el usuario.
+   */
+  learnUnit(rawKey, pcmFloat32, srcSampleRate) {
+    const key = normalizeSpanishWord(rawKey);
+    if (!key) throw new Error('Palabra/sílaba vacía');
+
+    const isPauseKey = (key === ',' || key === '.' || key === '?' || key === '!');
+    let cleaned;
+    if (isPauseKey) {
+      // Para comas/pausas: conservar el respiro suave real (o pausa limpia de 200ms) sin amplificar estática de fondo
+      const targetLen = Math.max(1600, Math.min(Math.round(this.sampleRate * 0.45), Math.round((pcmFloat32.length / Math.max(1, srcSampleRate)) * this.sampleRate)));
+      const buf = new Float32Array(targetLen);
+      const ratio = srcSampleRate / this.sampleRate;
+      let maxAbs = 0;
+      for (let i = 0; i < targetLen; i++) {
+        const pos = i * ratio;
+        const i0 = Math.min(pcmFloat32.length - 1, Math.floor(pos));
+        const v = pcmFloat32.length > 0 ? pcmFloat32[i0] : 0;
+        buf[i] = v;
+        if (Math.abs(v) > maxAbs) maxAbs = Math.abs(v);
+      }
+      // Limitar volumen máximo del respiro a 0.14 para que suene natural y nunca como estática fuerte
+      const gain = maxAbs > 0.14 ? (0.14 / maxAbs) : 1.0;
+      const fade = Math.min(160, targetLen >> 2);
+      for (let i = 0; i < targetLen; i++) {
+        let g = gain;
+        if (i < fade) g *= 0.5 * (1 - Math.cos((Math.PI * i) / fade));
+        else if (i >= targetLen - fade) g *= 0.5 * (1 - Math.cos((Math.PI * (targetLen - 1 - i)) / fade));
+        buf[i] *= g;
+      }
+      cleaned = { pcm: buf, rms: 0.02, peak: Math.min(0.14, maxAbs), durationMs: Math.round((targetLen * 1000) / this.sampleRate) };
+    } else {
+      cleaned = this.analyzer.trimAndNormalize(pcmFloat32, srcSampleRate, this.sampleRate);
+      if (cleaned.pcm.length < 320) {
+        throw new Error('No se detectó suficiente voz (habla un poco más cerca del micrófono).');
+      }
+    }
+
+    const f0Hz = this.analyzer.estimatePitchF0(cleaned.pcm, this.sampleRate);
+    const mid = Math.max(0, (cleaned.pcm.length >> 1) - 128);
+    this.analyzer.computePhasorSpectrumZeroGC(cleaned.pcm, mid, this._magScratch, null);
+    const centroid = this.analyzer.lastCentroid;
+
+    // Huella compacta de 16 bandas armónicas de fasores
+    const spectrum16 = new Array(16);
+    for (let b = 0; b < 16; b++) {
+      let sum = 0;
+      for (let k = 0; k < 8; k++) sum += this._magScratch[b * 8 + k];
+      spectrum16[b] = Number((sum / 8).toFixed(4));
+    }
+
+    const nSamples = cleaned.pcm.length;
+    const adpcmU8 = new Uint8Array((nSamples + 1) >> 1);
+    encodeAdpcm4ZeroGC(cleaned.pcm, nSamples, adpcmU8);
+
+    const entry = {
+      key,
+      f0Hz,
+      centroid: Number(centroid.toFixed(4)),
+      durationMs: cleaned.durationMs,
+      nSamples,
+      adpcmU8,
+      spectrum16
+    };
+    this.units.set(key, entry);
+    return entry;
+  }
+
+  decodeUnitPcm(unit) {
+    const out = new Float32Array(unit.nSamples);
+    decodeAdpcm4ZeroGC(unit.adpcmU8, unit.nSamples, out);
+    return out;
+  }
+
+  /**
+   * Busca la mejor unidad aprendida para una sílaba respetando acentos (á,é,í,ó,ú) y ñ:
+   *   1. Coincidencia exacta con acento (ej. "má" o "á") -> prosodia natural grabada
+   *   2. Coincidencia sin acento (ej. "ma" para "má") -> marca `needsStressBoost: true`
+   *   3. Sílaba cercana por consonante/vocal -> vocal tónica o átona
+   */
+  _findBestUnitForSyllable(syl) {
+    const stressed = hasWrittenAccent(syl);
+    if (this.units.has(syl)) return { unit: this.units.get(syl), match: 'exact', needsStressBoost: false };
+
+    const plain = stripAccentsKeepEnye(syl);
+    if (plain !== syl && this.units.has(plain)) {
+      return { unit: this.units.get(plain), match: 'accent_synth', needsStressBoost: stressed };
+    }
+
+    let mainVowel = 'a';
+    let stressedVowel = null;
+    for (let i = 0; i < syl.length; i++) {
+      if (STRESSED_VOWELS.has(syl[i])) { stressedVowel = syl[i]; mainVowel = stripAccentsKeepEnye(syl[i]); break; }
+      if (VOWELS.has(syl[i])) { mainVowel = stripAccentsKeepEnye(syl[i]); break; }
+    }
+
+    let bestUnit = null;
+    let bestScore = -1;
+    for (const [k, u] of this.units.entries()) {
+      if (k.length > 4 || k === ',' || k === '.') continue;
+      const kp = stripAccentsKeepEnye(k);
+      let sc = 0;
+      if (kp.includes(mainVowel)) sc += 2;
+      if (kp[0] === plain[0]) sc += 3;
+      if (kp[kp.length - 1] === plain[plain.length - 1]) sc += 1;
+      if (stressed && hasWrittenAccent(k)) sc += 1;
+      if (sc > bestScore) { bestScore = sc; bestUnit = u; }
+    }
+    if (bestUnit && bestScore >= 2) {
+      return { unit: bestUnit, match: 'approx', needsStressBoost: stressed && !hasWrittenAccent(bestUnit.key) };
+    }
+    if (stressedVowel && this.units.has(stressedVowel)) {
+      return { unit: this.units.get(stressedVowel), match: 'vowel_tonic', needsStressBoost: false };
+    }
+    if (this.units.has(mainVowel)) {
+      return { unit: this.units.get(mainVowel), match: 'vowel', needsStressBoost: stressed };
+    }
+    return null;
+  }
+
+  /**
+   * Sintetiza cualquier frase en español con prosodia real:
+   *   - Acento tónico (á, é, í, ó, ú): realce natural de tono (+8%), volumen (+12%) y duración (+8%).
+   *   - Coma `,`: leve elevación de continuidad (+4%) + respiración grabada `,` o pausa natural (200 ms).
+   *   - Punto `.`: cadencia descendente de cierre (-8%) + pausa (320 ms).
+   *   - Pregunta `?`: inflexión interrogativa ascendente (+16%) al final!
+   */
+  synthesizeSentence(text, opts = {}) {
+    const pitchFactor = opts.pitchFactor !== undefined ? opts.pitchFactor : 1.0;
+    const rateFactor  = opts.rateFactor  !== undefined ? opts.rateFactor  : 1.0;
+    const sr = this.sampleRate;
+
+    const tokens = String(text || '').split(/(\s+|[.,!?;:¿¡]+)/).filter(Boolean);
+    const segments = [];
+    const plan = [];
+
+    // Identificar el signo de puntuación que sigue a cada palabra para aplicar entonación!
+    for (let tIdx = 0; tIdx < tokens.length; tIdx++) {
+      const tok = tokens[tIdx];
+      if (/^[¿¡]+$/.test(tok) || /^\s+$/.test(tok)) continue;
+
+      if (/^[.,!?;:]+$/.test(tok)) {
+        const isComma = /[,;:]/.test(tok);
+        const isStop  = /[.!?]/.test(tok);
+        // Si el usuario entrenó su propia respiración de coma "," la reproducimos suavemente!
+        if (isComma && this.units.has(',')) {
+          const breath = this.decodeUnitPcm(this.units.get(','));
+          for (let i = 0; i < breath.length; i++) breath[i] *= 0.35;
+          segments.push({ pcm: breath, pauseSamples: Math.round(sr * 0.08), label: ',' });
+          plan.push('[,]');
+        } else {
+          segments.push({ pcm: null, pauseSamples: Math.round(sr * (isStop ? 0.32 : 0.20)) });
+          plan.push(isComma ? '(,)' : (tok.includes('?') ? '(?)' : '(.)'));
+        }
+        continue;
+      }
+
+      // Mirar si la siguiente ficha no-espacio es puntuación (, . ? !)
+      let trailingPunct = '';
+      for (let k = tIdx + 1; k < tokens.length; k++) {
+        if (/^\s+$/.test(tokens[k])) continue;
+        if (/^[.,!?;:]+$/.test(tokens[k])) trailingPunct = tokens[k];
+        break;
+      }
+
+      const normAcc = normalizeSpanishWord(tok, true);
+      const normPlain = stripAccentsKeepEnye(normAcc);
+      if (!normAcc) continue;
+
+      // Factores prosódicos por puntuación final
+      let punctPitch = 1.0;
+      let punctGain  = 1.0;
+      let punctTag   = '';
+      if (trailingPunct.includes('?')) { punctPitch = 1.16; punctTag = '↑?'; }
+      else if (trailingPunct.includes('!')) { punctPitch = 1.10; punctGain = 1.14; punctTag = '↑!'; }
+      else if (/[,;:]/.test(trailingPunct)) { punctPitch = 1.04; punctTag = '↗'; }
+      else if (trailingPunct.includes('.')) { punctPitch = 0.92; punctTag = '↓'; }
+
+      // 1. Coincidencia exacta de palabra completa (con o sin acento)
+      const exactUnit = this.units.get(normAcc) || this.units.get(normPlain);
+      if (exactUnit) {
+        const rawPcm = this.decodeUnitPcm(exactUnit);
+        const extraAccent = hasWrittenAccent(normAcc) && !hasWrittenAccent(exactUnit.key);
+        const pMul = pitchFactor * punctPitch * (extraAccent ? 1.07 : 1.0);
+        const rMul = rateFactor * (extraAccent ? 0.92 : 1.0);
+        const shifted = pitchShiftOLA(rawPcm, sr, exactUnit.f0Hz, pMul, rMul);
+        if (punctGain !== 1.0) for (let i = 0; i < shifted.length; i++) shifted[i] = Math.max(-0.98, Math.min(0.98, shifted[i] * punctGain));
+        segments.push({ pcm: shifted, pauseSamples: Math.round(sr * 0.045), label: normAcc });
+        plan.push(`[${normAcc}${punctTag}]`);
+        continue;
+      }
+
+      // 2. Descomposición automática en sílabas preservando acento tónico y ñ
+      const syls = syllabifySpanishWord(normAcc);
+      const sylLabels = [];
+      for (let sIdx = 0; sIdx < syls.length; sIdx++) {
+        const syl = syls[sIdx];
+        const isLastSyl = (sIdx === syls.length - 1);
+        const hit = this._findBestUnitForSyllable(syl);
+        if (hit) {
+          const rawPcm = this.decodeUnitPcm(hit.unit);
+          const tonicPitch = hit.needsStressBoost ? 1.09 : 1.0;
+          const tonicRate  = hit.needsStressBoost ? 0.90 : 1.0;
+          const tonicGain  = hit.needsStressBoost ? 1.14 : 1.0;
+          const endPitch   = isLastSyl ? punctPitch : 1.0;
+
+          const sylRate = rateFactor * tonicRate * (rawPcm.length > sr * 0.28 ? 1.22 : 1.04);
+          const shifted = pitchShiftOLA(rawPcm, sr, hit.unit.f0Hz, pitchFactor * tonicPitch * endPitch, sylRate);
+          const totalGain = tonicGain * (isLastSyl ? punctGain : 1.0);
+          if (totalGain !== 1.0) {
+            for (let i = 0; i < shifted.length; i++) shifted[i] = Math.max(-0.98, Math.min(0.98, shifted[i] * totalGain));
+          }
+          segments.push({
+            pcm: shifted,
+            pauseSamples: isLastSyl ? Math.round(sr * 0.04) : 0,
+            label: syl
+          });
+          const mark = (hit.needsStressBoost ? '´' : '') + (isLastSyl ? punctTag : '');
+          sylLabels.push((hit.match === 'exact' ? hit.unit.key : `${syl}≈${hit.unit.key}`) + mark);
+        }
+      }
+      if (sylLabels.length) plan.push(sylLabels.join('-'));
+    }
+
+    if (segments.length === 0) {
+      return { pcm: new Float32Array(0), sampleRate: sr, plan: [], durationMs: 0 };
+    }
+
+    // Empalme suave Overlap-Add Hann (14 ms = 224 muestras a 16 kHz) -> 0 clics!
+    const xfade = Math.round(sr * 0.014);
+    let estLen = sr * 0.1;
+    for (const seg of segments) {
+      estLen += (seg.pcm ? seg.pcm.length : 0) + (seg.pauseSamples || 0);
+    }
+    const out = new Float32Array(Math.ceil(estLen) + 512);
+    let cursor = 0;
+
+    for (const seg of segments) {
+      if (seg.pcm && seg.pcm.length > 0) {
+        const p = seg.pcm;
+        const ov = (cursor > xfade && p.length > xfade * 2) ? xfade : 0;
+        const start = cursor - ov;
+        for (let i = 0; i < p.length; i++) {
+          let g = 1.0;
+          if (ov > 0 && i < ov) {
+            // Crossfade coseno entrante sobre la cola anterior
+            const t = i / ov;
+            out[start + i] = out[start + i] * (1 - t) + p[i] * t;
+            continue;
+          }
+          out[start + i] += p[i] * g;
+        }
+        cursor = start + p.length;
+      }
+      cursor += seg.pauseSamples || 0;
+    }
+
+    const finalPcm = out.subarray(0, Math.min(out.length, cursor + 160));
+    return {
+      pcm: finalPcm,
+      sampleRate: sr,
+      plan,
+      durationMs: Math.round((finalPcm.length * 1000) / sr)
+    };
+  }
+
+  // ---- Exportación / Importación Binaria Soberana .PHV (PHV1) ----
+  exportPhvBuffer() {
+    const unitMeta = [];
+    let dataCursor = 0;
+    for (const u of this.units.values()) {
+      unitMeta.push({
+        key: u.key,
+        f0Hz: u.f0Hz,
+        centroid: u.centroid,
+        durationMs: u.durationMs,
+        nSamples: u.nSamples,
+        spectrum16: u.spectrum16,
+        offset: dataCursor,
+        bytes: u.adpcmU8.length
+      });
+      dataCursor += u.adpcmU8.length;
+    }
+
+    const headerStr = JSON.stringify({
+      format: 'PHV1',
+      codec: 'IMA_ADPCM_4BIT',
+      sampleRate: this.sampleRate,
+      createdAt: new Date().toISOString(),
+      units: unitMeta
+    });
+    const enc = new TextEncoder();
+    const headerBytes = enc.encode(headerStr);
+    const dataStart = Math.ceil((8 + headerBytes.length) / 8) * 8;
+    const totalBytes = dataStart + dataCursor;
+
+    const ab = new ArrayBuffer(totalBytes);
+    const u8 = new Uint8Array(ab);
+    const dv = new DataView(ab);
+    u8[0] = 80; u8[1] = 72; u8[2] = 86; u8[3] = 49; // "PHV1"
+    dv.setUint32(4, headerBytes.length, true);
+    u8.set(headerBytes, 8);
+
+    for (const m of unitMeta) {
+      const u = this.units.get(m.key);
+      u8.set(u.adpcmU8, dataStart + m.offset);
+    }
+    return ab;
+  }
+
+  importPhvBuffer(ab) {
+    const u8 = new Uint8Array(ab);
+    const dv = new DataView(ab);
+    const magic = String.fromCharCode(u8[0], u8[1], u8[2], u8[3]);
+    if (magic !== 'PHV1') throw new Error(`Archivo de voz .phv inválido (magic=${magic})`);
+    const headerLen = dv.getUint32(4, true);
+    const header = JSON.parse(new TextDecoder('utf-8').decode(u8.subarray(8, 8 + headerLen)));
+    const dataStart = Math.ceil((8 + headerLen) / 8) * 8;
+
+    this.sampleRate = header.sampleRate || 16000;
+    this.units.clear();
+    for (const m of header.units || []) {
+      const slice = new Uint8Array(m.bytes);
+      slice.set(u8.subarray(dataStart + m.offset, dataStart + m.offset + m.bytes));
+      this.units.set(m.key, {
+        key: m.key,
+        f0Hz: m.f0Hz,
+        centroid: m.centroid,
+        durationMs: m.durationMs,
+        nSamples: m.nSamples,
+        spectrum16: m.spectrum16 || [],
+        adpcmU8: slice
+      });
+    }
+    return { count: this.units.size, sampleRate: this.sampleRate, bytes: ab.byteLength };
+  }
+}
+
+
+
+
   const _f32Buf = new Float32Array(1);
   const _u32Buf = new Uint32Array(_f32Buf.buffer);
   function fp16ToF32(h) {
@@ -975,7 +2181,7 @@ function buildPhmQ4SimdWasmBytes() {
 
             0x20, 10, 0x41, 16, 0x6A, 0x21, 10,
             0x20, 11, 0x41, 2,  0x6A, 0x21, 11,
-            0x20, 12, 0x41, 64, 0x6A, 0x21, 12,
+            0x20, 12, 0x41, 0xC0, 0x00, 0x6A, 0x21, 12, // +64 en SLEB128!
             0x20, 13, 0x41, 4,  0x6A, 0x21, 13,
             0x20, 9,  0x41, 1,  0x6A, 0x21, 9,
             0x0C, 0,
@@ -997,7 +2203,7 @@ function buildPhmQ4SimdWasmBytes() {
   ]);
 }
 
-// ---- Emisor Shader WebGL2 GPGPU para MatVec PHM_Q4_0_SOA (Corre directo en file://!) ----
+// ---- Emisor Shader WebGL2 GPGPU para MatVec PHM_Q4_0_SOA (4 filas/píxel + Bias opcional!) ----
 function emitWebGL2PhmMatVecShader() {
   return `#version 300 es
 precision highp float;
@@ -1005,15 +2211,18 @@ precision highp int;
 precision highp usampler2D;
 
 uniform usampler2D uQuantsTex; // RGBA32UI: 1 texel = 16 bytes = 32 pesos Q4_0!
-uniform sampler2D  uScalesTex; // R32F: 1 texel = 1 escala por bloque de 32 pesos
-uniform sampler2D  uVecXTex;   // RGBA32F: vector de entrada x (4 floats por texel)
+uniform sampler2D  uScalesTex; // R16F/R32F: 1 texel = 1 escala por bloque de 32 pesos
+uniform sampler2D  uVecXTex;   // RGBA32F: vector de entrada x (4 floats por texel, ancho 256)
+uniform sampler2D  uBiasTex;   // RGBA32F: bias opcional (1 texel = 4 filas)
+uniform int uHasBias;
 uniform int uBlocksPerRow;
 uniform int uRows;
 uniform int uTilesX;
+uniform int uOutWidth;
 
 out vec4 fragColor;
 
-float unpackDot4(uint word, int xTexBase, int xTexWidth) {
+float unpackDot4(uint word, vec4 xLo, vec4 xHi) {
   int i0 = int(word & 0xFu) - 8;
   int i1 = int((word >> 4u) & 0xFu) - 8;
   int i2 = int((word >> 8u) & 0xFu) - 8;
@@ -1023,43 +2232,672 @@ float unpackDot4(uint word, int xTexBase, int xTexWidth) {
   int i6 = int((word >> 24u) & 0xFu) - 8;
   int i7 = int((word >> 28u) & 0xFu) - 8;
 
-  vec4 xLo = texelFetch(uVecXTex, ivec2(xTexBase % xTexWidth, xTexBase / xTexWidth), 0);
-  int hiBase = xTexBase + 4;
-  vec4 xHi = texelFetch(uVecXTex, ivec2(hiBase % xTexWidth, hiBase / xTexWidth), 0);
-
   return float(i0) * xLo.x + float(i1) * xHi.x +
          float(i2) * xLo.y + float(i3) * xHi.y +
          float(i4) * xLo.z + float(i5) * xHi.z +
          float(i6) * xLo.w + float(i7) * xHi.w;
 }
 
+float evalRowBlock(int row, int b, vec4 xL0, vec4 xH0, vec4 xL1, vec4 xH1, vec4 xL2, vec4 xH2, vec4 xL3, vec4 xH3) {
+  int tileX = row % uTilesX;
+  int texY  = row / uTilesX;
+  ivec2 tc  = ivec2(tileX * uBlocksPerRow + b, texY);
+  uvec4 q   = texelFetch(uQuantsTex, tc, 0);
+  float sc  = texelFetch(uScalesTex, tc, 0).r;
+  float bd  = unpackDot4(q.x, xL0, xH0)
+            + unpackDot4(q.y, xL1, xH1)
+            + unpackDot4(q.z, xL2, xH2)
+            + unpackDot4(q.w, xL3, xH3);
+  return bd * sc;
+}
+
 void main() {
-  int row = int(gl_FragCoord.x) + int(gl_FragCoord.y) * 256;
-  if (row >= uRows) {
+  int pxIdx = int(gl_FragCoord.x) + int(gl_FragCoord.y) * uOutWidth;
+  int baseRow = pxIdx * 4;
+  if (baseRow >= uRows) {
     fragColor = vec4(0.0);
     return;
   }
-  int tileX = row % uTilesX;
-  int texY  = row / uTilesX;
-  int baseX = tileX * uBlocksPerRow;
-  int xTexWidth = 256;
-  float sum = 0.0;
+  int r0 = baseRow;
+  int r1 = min(baseRow + 1, uRows - 1);
+  int r2 = min(baseRow + 2, uRows - 1);
+  int r3 = min(baseRow + 3, uRows - 1);
+  vec4 acc = vec4(0.0);
 
   for (int b = 0; b < 320; b++) {
     if (b >= uBlocksPerRow) break;
-    ivec2 tc = ivec2(baseX + b, texY);
-    uvec4 q = texelFetch(uQuantsTex, tc, 0);
-    float sc = texelFetch(uScalesTex, tc, 0).r;
-    int xBase = b * 8;
-    float bd = unpackDot4(q.x, xBase + 0, xTexWidth)
-             + unpackDot4(q.y, xBase + 1, xTexWidth)
-             + unpackDot4(q.z, xBase + 2, xTexWidth)
-             + unpackDot4(q.w, xBase + 3, xTexWidth);
-    sum += bd * sc;
+    int xb = b * 8;
+    vec4 xL0 = texelFetch(uVecXTex, ivec2((xb + 0) & 255, (xb + 0) >> 8), 0);
+    vec4 xL1 = texelFetch(uVecXTex, ivec2((xb + 1) & 255, (xb + 1) >> 8), 0);
+    vec4 xL2 = texelFetch(uVecXTex, ivec2((xb + 2) & 255, (xb + 2) >> 8), 0);
+    vec4 xL3 = texelFetch(uVecXTex, ivec2((xb + 3) & 255, (xb + 3) >> 8), 0);
+    vec4 xH0 = texelFetch(uVecXTex, ivec2((xb + 4) & 255, (xb + 4) >> 8), 0);
+    vec4 xH1 = texelFetch(uVecXTex, ivec2((xb + 5) & 255, (xb + 5) >> 8), 0);
+    vec4 xH2 = texelFetch(uVecXTex, ivec2((xb + 6) & 255, (xb + 6) >> 8), 0);
+    vec4 xH3 = texelFetch(uVecXTex, ivec2((xb + 7) & 255, (xb + 7) >> 8), 0);
+
+    acc.x += evalRowBlock(r0, b, xL0, xH0, xL1, xH1, xL2, xH2, xL3, xH3);
+    acc.y += evalRowBlock(r1, b, xL0, xH0, xL1, xH1, xL2, xH2, xL3, xH3);
+    acc.z += evalRowBlock(r2, b, xL0, xH0, xL1, xH1, xL2, xH2, xL3, xH3);
+    acc.w += evalRowBlock(r3, b, xL0, xH0, xL1, xH1, xL2, xH2, xL3, xH3);
   }
-  fragColor = vec4(sum, 0.0, 0.0, 1.0);
+  if (uHasBias != 0) {
+    acc += texelFetch(uBiasTex, ivec2(pxIdx & 255, pxIdx >> 8), 0);
+  }
+  fragColor = acc;
 }
 `;
+}
+
+// ---- Shaders WebGL2 Auxiliares para Mantener las 28 Capas 100% en GPU (1 solo readPixels/token!) ----
+function emitWebGL2SwiGluShader() {
+  return `#version 300 es
+precision highp float;
+uniform sampler2D uGateTex;
+uniform sampler2D uUpTex;
+out vec4 fragColor;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 g = texelFetch(uGateTex, p, 0);
+  vec4 u = texelFetch(uUpTex, p, 0);
+  fragColor = (g / (vec4(1.0) + exp(-g))) * u;
+}
+`;
+}
+
+function emitWebGL2RmsNormShader() {
+  return `#version 300 es
+precision highp float;
+uniform sampler2D uXTex;
+uniform sampler2D uWeightTex;
+uniform int uVec4Count; // D / 4 = 384
+uniform float uDimF;
+uniform float uEps;
+out vec4 fragColor;
+void main() {
+  int idx = int(gl_FragCoord.x) + int(gl_FragCoord.y) * 256;
+  if (idx >= uVec4Count) { fragColor = vec4(0.0); return; }
+  float ss = 0.0;
+  for (int i = 0; i < 512; i++) {
+    if (i >= uVec4Count) break;
+    vec4 v = texelFetch(uXTex, ivec2(i & 255, i >> 8), 0);
+    ss += dot(v, v);
+  }
+  float inv = inversesqrt(ss / uDimF + uEps);
+  vec4 xv = texelFetch(uXTex, ivec2(idx & 255, idx >> 8), 0);
+  vec4 wv = texelFetch(uWeightTex, ivec2(idx & 255, idx >> 8), 0);
+  fragColor = xv * inv * wv;
+}
+`;
+}
+
+function emitWebGL2AddShader() {
+  return `#version 300 es
+precision highp float;
+uniform sampler2D uATex;
+uniform sampler2D uBTex;
+out vec4 fragColor;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  fragColor = texelFetch(uATex, p, 0) + texelFetch(uBTex, p, 0);
+}
+`;
+}
+
+// Aplica RoPE NeoX (half-split) a Q (384 vec4) o K (64 vec4) directo en GPU!
+// Si uIsCacheWrite != 0, escribe en la columna (uLayer*64 .. +63, uPos) del KV-Cache.
+function emitWebGL2RopeShader() {
+  return `#version 300 es
+precision highp float;
+uniform sampler2D uInTex;
+uniform int uPos;
+uniform int uHeadVec4;   // headDim / 4 = 32
+uniform int uIsCacheWrite;
+uniform int uLayerOffsetX; // uLayer * 64
+uniform float uRopeTheta;
+out vec4 fragColor;
+void main() {
+  int idx = (uIsCacheWrite != 0)
+    ? (int(gl_FragCoord.x) - uLayerOffsetX)
+    : (int(gl_FragCoord.x) + int(gl_FragCoord.y) * 256);
+  int head = idx / uHeadVec4;
+  int d4   = idx - head * uHeadVec4;
+  int halfV = uHeadVec4 >> 1; // 16
+  int pair = (d4 < halfV) ? d4 : (d4 - halfV);
+
+  int idx0 = head * uHeadVec4 + pair;
+  int idx1 = idx0 + halfV;
+  vec4 v0 = texelFetch(uInTex, ivec2(idx0 & 255, idx0 >> 8), 0);
+  vec4 v1 = texelFetch(uInTex, ivec2(idx1 & 255, idx1 >> 8), 0);
+
+  float baseI = float(pair * 4);
+  float headDimF = float(uHeadVec4 * 4);
+  vec4 iv = vec4(baseI, baseI + 1.0, baseI + 2.0, baseI + 3.0);
+  vec4 ang = float(uPos) * pow(vec4(uRopeTheta), (-2.0 * iv) / headDimF);
+  vec4 c = cos(ang);
+  vec4 s = sin(ang);
+  fragColor = (d4 < halfV) ? (v0 * c - v1 * s) : (v0 * s + v1 * c);
+}
+`;
+}
+
+// Copia V (64 vec4) en la fila uPos del V-Cache GPU sin pasar por CPU
+function emitWebGL2CopyCacheShader() {
+  return `#version 300 es
+precision highp float;
+uniform sampler2D uInTex;
+uniform int uLayerOffsetX;
+out vec4 fragColor;
+void main() {
+  int idx = int(gl_FragCoord.x) - uLayerOffsetX;
+  fragColor = texelFetch(uInTex, ivec2(idx & 255, idx >> 8), 0);
+}
+`;
+}
+
+// FlashAttention GQA Online Softmax 100% en GPU (cero buffers de scores, cero CPU!)
+function emitWebGL2GqaAttentionShader() {
+  return `#version 300 es
+precision highp float;
+uniform sampler2D uQTex;
+uniform sampler2D uKCacheTex; // ancho = nLayers * 64, alto = maxSeqLen
+uniform sampler2D uVCacheTex;
+uniform int uPos;
+uniform int uLayerOffsetX;    // uLayer * 64
+uniform int uHeadVec4;        // 32
+uniform int uKvMul;           // 6 (12 / 2)
+uniform int uVec4Count;       // 384
+uniform float uInvSqrtHead;
+out vec4 fragColor;
+void main() {
+  int idx = int(gl_FragCoord.x) + int(gl_FragCoord.y) * 256;
+  if (idx >= uVec4Count) { fragColor = vec4(0.0); return; }
+  int head = idx / uHeadVec4;
+  int d4   = idx - head * uHeadVec4;
+  int kvHead = head / uKvMul;
+  int qHeadBase = head * uHeadVec4;
+  int kvXBase = uLayerOffsetX + kvHead * uHeadVec4;
+
+  float m = -1e30;
+  float sumExp = 0.0;
+  vec4 acc = vec4(0.0);
+
+  for (int t = 0; t < 512; t++) {
+    if (t > uPos) break;
+    float sc = 0.0;
+    for (int k = 0; k < 32; k++) {
+      int qi = qHeadBase + k;
+      vec4 qv = texelFetch(uQTex, ivec2(qi & 255, qi >> 8), 0);
+      vec4 kv = texelFetch(uKCacheTex, ivec2(kvXBase + k, t), 0);
+      sc += dot(qv, kv);
+    }
+    sc *= uInvSqrtHead;
+    float mNew = max(m, sc);
+    float eOld = exp(m - mNew);
+    float eNew = exp(sc - mNew);
+    vec4 vv = texelFetch(uVCacheTex, ivec2(kvXBase + d4, t), 0);
+    acc = acc * eOld + vv * eNew;
+    sumExp = sumExp * eOld + eNew;
+    m = mNew;
+  }
+  fragColor = acc / max(sumExp, 1e-12);
+}
+`;
+}
+
+/**
+ * Backend WebGL2 GPGPU 100% Residente (0 stalls entre capas 0..27!):
+ * Ejecuta RMSNorm -> QKV+Bias -> RoPE NeoX -> KV-Cache -> FlashAttention GQA ->
+ * wo -> Residual -> RMSNorm -> SwiGLU FFN -> Residual -> OutputNorm -> lm_head
+ * en UN SOLO flujo de comandos GPU sin readPixels intermedios!
+ * - Prefill de N tokens: 0 readPixels en tokens 0..N-2, 1 solo readPixels al final!
+ * - Generación: 1 solo readPixels por token (en vez de 84)!
+ */
+class PhasorWebGL2GpuBackend {
+  constructor(engine, opts = {}) {
+    this.engine = engine;
+    this.ready = false;
+    this.gpuName = 'Desconocida';
+    this.vramMB = 0;
+    this.activeVocab = opts.activeVocab || Math.min(32768, engine.arch.vocabSize);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 128;
+    const gl = canvas.getContext('webgl2', { antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('WebGL2 no disponible');
+    if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('EXT_color_buffer_float no soportado');
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const rawGpu = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    this.gpuName = String(rawGpu).replace(/^ANGLE \([^,]+,\s*/, '').replace(/\s*\(0x[^)]+\).*/, '').slice(0, 44);
+    this.gl = gl;
+
+    const vsSrc = '#version 300 es\nin vec2 p; void main(){ gl_Position=vec4(p,0.0,1.0); }';
+    this.progMat  = this._linkProgram(vsSrc, emitWebGL2PhmMatVecShader());
+    this.progSwi  = this._linkProgram(vsSrc, emitWebGL2SwiGluShader());
+    this.progRms  = this._linkProgram(vsSrc, emitWebGL2RmsNormShader());
+    this.progAdd  = this._linkProgram(vsSrc, emitWebGL2AddShader());
+    this.progRope = this._linkProgram(vsSrc, emitWebGL2RopeShader());
+    this.progCopy = this._linkProgram(vsSrc, emitWebGL2CopyCacheShader());
+    this.progGqa  = this._linkProgram(vsSrc, emitWebGL2GqaAttentionShader());
+
+    this.uMat = {
+      q: gl.getUniformLocation(this.progMat, 'uQuantsTex'),
+      s: gl.getUniformLocation(this.progMat, 'uScalesTex'),
+      x: gl.getUniformLocation(this.progMat, 'uVecXTex'),
+      bias: gl.getUniformLocation(this.progMat, 'uBiasTex'),
+      hasBias: gl.getUniformLocation(this.progMat, 'uHasBias'),
+      b: gl.getUniformLocation(this.progMat, 'uBlocksPerRow'),
+      r: gl.getUniformLocation(this.progMat, 'uRows'),
+      t: gl.getUniformLocation(this.progMat, 'uTilesX'),
+      w: gl.getUniformLocation(this.progMat, 'uOutWidth')
+    };
+    this.uSwi  = { g: gl.getUniformLocation(this.progSwi, 'uGateTex'), u: gl.getUniformLocation(this.progSwi, 'uUpTex') };
+    this.uRms  = {
+      x: gl.getUniformLocation(this.progRms, 'uXTex'),
+      w: gl.getUniformLocation(this.progRms, 'uWeightTex'),
+      n: gl.getUniformLocation(this.progRms, 'uVec4Count'),
+      d: gl.getUniformLocation(this.progRms, 'uDimF'),
+      e: gl.getUniformLocation(this.progRms, 'uEps')
+    };
+    this.uAdd  = { a: gl.getUniformLocation(this.progAdd, 'uATex'), b: gl.getUniformLocation(this.progAdd, 'uBTex') };
+    this.uRope = {
+      inp: gl.getUniformLocation(this.progRope, 'uInTex'),
+      pos: gl.getUniformLocation(this.progRope, 'uPos'),
+      hv:  gl.getUniformLocation(this.progRope, 'uHeadVec4'),
+      cw:  gl.getUniformLocation(this.progRope, 'uIsCacheWrite'),
+      lx:  gl.getUniformLocation(this.progRope, 'uLayerOffsetX'),
+      th:  gl.getUniformLocation(this.progRope, 'uRopeTheta')
+    };
+    this.uCopy = { inp: gl.getUniformLocation(this.progCopy, 'uInTex'), lx: gl.getUniformLocation(this.progCopy, 'uLayerOffsetX') };
+    this.uGqa  = {
+      q: gl.getUniformLocation(this.progGqa, 'uQTex'),
+      kc: gl.getUniformLocation(this.progGqa, 'uKCacheTex'),
+      vc: gl.getUniformLocation(this.progGqa, 'uVCacheTex'),
+      pos: gl.getUniformLocation(this.progGqa, 'uPos'),
+      lx: gl.getUniformLocation(this.progGqa, 'uLayerOffsetX'),
+      hv: gl.getUniformLocation(this.progGqa, 'uHeadVec4'),
+      km: gl.getUniformLocation(this.progGqa, 'uKvMul'),
+      n:  gl.getUniformLocation(this.progGqa, 'uVec4Count'),
+      isq: gl.getUniformLocation(this.progGqa, 'uInvSqrtHead')
+    };
+
+    const quad = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+    const D = engine.arch.dim;
+    const H = engine.arch.hiddenDim;
+    const L = engine.arch.nLayers;
+    const kvVec4 = (engine.arch.nKvHeads * engine.arch.headDim) / 4; // 64
+    const xRowsD = Math.ceil((D / 4) / 256); // 2
+    const xRowsH = Math.ceil((H / 4) / 256); // 9
+    const lmRows = Math.ceil((this.activeVocab / 4) / 256); // 32
+
+    this.kvVec4 = kvVec4;
+    this.xUploadD = new Float32Array(256 * xRowsD * 4);
+    this.outReadD = new Float32Array(256 * xRowsD * 4);
+    this.outReadLm = new Float32Array(256 * lmRows * 4);
+
+    // Ping-pong X + buffers de activación 100% en GPU (Zero-GC!)
+    this.fboXA    = this._createFloatFbo(256, xRowsD);
+    this.fboXB    = this._createFloatFbo(256, xRowsD);
+    this.fboXb    = this._createFloatFbo(256, xRowsD);
+    this.fboXb2   = this._createFloatFbo(256, xRowsD);
+    this.fboQ     = this._createFloatFbo(256, xRowsD);
+    this.fboQRope = this._createFloatFbo(256, xRowsD);
+    this.fboK     = this._createFloatFbo(kvVec4, 1);
+    this.fboV     = this._createFloatFbo(kvVec4, 1);
+    this.fboGate  = this._createFloatFbo(256, xRowsH);
+    this.fboUp    = this._createFloatFbo(256, xRowsH);
+    this.fboSwi   = this._createFloatFbo(256, xRowsH);
+    this.fboLm    = this._createFloatFbo(256, lmRows);
+
+    // KV-Cache 100% residente en GPU: ancho = L * 64 (1792), alto = maxSeqLen (512) -> 14.7 MB c/u!
+    this.fboKCache = this._createFloatFbo(L * kvVec4, engine.maxSeqLen);
+    this.fboVCache = this._createFloatFbo(L * kvVec4, engine.maxSeqLen);
+    this.vramMB += (2 * L * kvVec4 * engine.maxSeqLen * 16) / (1024 * 1024);
+
+    this.dummyBiasTex = this._createFloatTex(1, 1);
+    this.gpuLayers = [];
+    this.gpuOutNorm = null;
+    this.gpuLmHead = null;
+  }
+
+  _compile(type, src) {
+    const gl = this.gl;
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    return sh;
+  }
+
+  _linkProgram(vs, fs) {
+    const gl = this.gl;
+    const p = gl.createProgram();
+    gl.attachShader(p, this._compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, this._compile(gl.FRAGMENT_SHADER, fs));
+    gl.bindAttribLocation(p, 0, 'p');
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  }
+
+  _createFloatTex(w, h) {
+    const gl = this.gl;
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+    return tex;
+  }
+
+  _createFloatFbo(w, h) {
+    const gl = this.gl;
+    const tex = this._createFloatTex(w, h);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      throw new Error('FBO WebGL2 incompleto');
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { fbo, tex, w, h };
+  }
+
+  _uploadVec1DTex(f32Arr) {
+    if (!f32Arr) return null;
+    const gl = this.gl;
+    const vec4s = Math.ceil(f32Arr.length / 4);
+    const w = Math.min(256, vec4s);
+    const h = Math.ceil(vec4s / 256);
+    const pad = new Float32Array(w * h * 4);
+    pad.set(f32Arr, 0);
+    const tex = this._createFloatTex(w, h);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.FLOAT, pad);
+    return tex;
+  }
+
+  _uploadQ4Matrix(tensor, rowLimit = 0) {
+    const gl = this.gl;
+    const rows = (rowLimit > 0 && rowLimit < tensor.rows) ? rowLimit : tensor.rows;
+    const blocks = tensor.blocksPerRow;
+    const tilesX = Math.max(1, Math.min(rows, Math.floor(4096 / blocks)));
+    const texW = blocks * tilesX;
+    const texH = Math.ceil(rows / tilesX);
+    const totalTexels = texW * texH;
+
+    const activeBlocks = rows * blocks;
+    let qU32;
+    if (totalTexels === activeBlocks && (tensor.quantsU8.byteOffset & 3) === 0) {
+      qU32 = new Uint32Array(tensor.quantsU8.buffer, tensor.quantsU8.byteOffset, totalTexels * 4);
+    } else {
+      const qPad = new Uint8Array(totalTexels * 16);
+      qPad.set(tensor.quantsU8.subarray(0, activeBlocks * 16), 0);
+      qU32 = new Uint32Array(qPad.buffer);
+    }
+
+    let sU16;
+    if (totalTexels === activeBlocks) {
+      sU16 = tensor.scalesU16.subarray(0, activeBlocks);
+    } else {
+      sU16 = new Uint16Array(totalTexels);
+      sU16.set(tensor.scalesU16.subarray(0, activeBlocks), 0);
+    }
+
+    const texQ = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texQ);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, texW, texH, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, qU32);
+
+    const texS = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texS);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, texW, texH, 0, gl.RED, gl.HALF_FLOAT, sU16);
+
+    this.vramMB += (totalTexels * 18) / (1024 * 1024);
+    return { texQ, texS, rows, blocks, tilesX };
+  }
+
+  async uploadAllWeights(onProgress) {
+    const L = this.engine.layers.length;
+    this.gpuLayers = new Array(L);
+    for (let l = 0; l < L; l++) {
+      const lay = this.engine.layers[l];
+      this.gpuLayers[l] = {
+        attnNorm: this._uploadVec1DTex(lay.attnNorm),
+        ffnNorm:  this._uploadVec1DTex(lay.ffnNorm),
+        wq: this._uploadQ4Matrix(lay.wq),
+        wk: this._uploadQ4Matrix(lay.wk),
+        wv: this._uploadQ4Matrix(lay.wv),
+        wo: this._uploadQ4Matrix(lay.wo),
+        bq: this._uploadVec1DTex(lay.bq),
+        bk: this._uploadVec1DTex(lay.bk),
+        bv: this._uploadVec1DTex(lay.bv),
+        wGate: this._uploadQ4Matrix(lay.wGate),
+        wUp:   this._uploadQ4Matrix(lay.wUp),
+        wDown: this._uploadQ4Matrix(lay.wDown)
+      };
+      if (onProgress && ((l & 3) === 3 || l === L - 1)) {
+        onProgress((l + 1) / (L + 1), l + 1, L);
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+    this.gpuOutNorm = this._uploadVec1DTex(this.engine.outputNorm);
+    this.gpuLmHead = this._uploadQ4Matrix(this.engine.outputWeight, this.activeVocab);
+    if (onProgress) onProgress(1.0, L, L);
+    this.gl.finish();
+    this.ready = true;
+  }
+
+  _drawMatVec(gpuMat, vecTex, dstFbo, biasTex = null) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo.fbo);
+    gl.viewport(0, 0, dstFbo.w, dstFbo.h);
+    gl.useProgram(this.progMat);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gpuMat.texQ);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gpuMat.texS);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, vecTex);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, biasTex || this.dummyBiasTex);
+    gl.uniform1i(this.uMat.q, 0);
+    gl.uniform1i(this.uMat.s, 1);
+    gl.uniform1i(this.uMat.x, 2);
+    gl.uniform1i(this.uMat.bias, 3);
+    gl.uniform1i(this.uMat.hasBias, biasTex ? 1 : 0);
+    gl.uniform1i(this.uMat.b, gpuMat.blocks);
+    gl.uniform1i(this.uMat.r, gpuMat.rows);
+    gl.uniform1i(this.uMat.t, gpuMat.tilesX);
+    gl.uniform1i(this.uMat.w, dstFbo.w);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  _drawRmsNorm(xTex, wTex, dstFbo) {
+    const gl = this.gl;
+    const D = this.engine.arch.dim;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo.fbo);
+    gl.viewport(0, 0, dstFbo.w, dstFbo.h);
+    gl.useProgram(this.progRms);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, xTex);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, wTex);
+    gl.uniform1i(this.uRms.x, 0);
+    gl.uniform1i(this.uRms.w, 1);
+    gl.uniform1i(this.uRms.n, D >> 2);
+    gl.uniform1f(this.uRms.d, D);
+    gl.uniform1f(this.uRms.e, this.engine.arch.rmsEps);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  _drawAdd(aTex, bTex, dstFbo) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo.fbo);
+    gl.viewport(0, 0, dstFbo.w, dstFbo.h);
+    gl.useProgram(this.progAdd);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, aTex);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bTex);
+    gl.uniform1i(this.uAdd.a, 0);
+    gl.uniform1i(this.uAdd.b, 1);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  /**
+   * Ejecuta TODAS las 28 capas del Transformer 100% EN GPU SIN NINGÚN readPixels INTERMEDIO!
+   * - Si computeLogits === false (prefill): 0 readPixels! (encola directo en la GPU!)
+   * - Si computeLogits === true: 1 solo readPixels al final de la capa 28!
+   */
+  forwardTokenFullGpu(xInitF32, pos, computeLogits, logitsDst) {
+    const gl = this.gl;
+    const arch = this.engine.arch;
+    const L = arch.nLayers;
+    const headVec4 = arch.headDim >> 2;
+    const kvMul = arch.nHeads / arch.nKvHeads;
+    const invSqrtHead = 1.0 / Math.sqrt(arch.headDim);
+
+    // 1. Subir embedding inicial x (6 KB) a fboXA
+    this.xUploadD.set(xInitF32, 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.fboXA.tex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.fboXA.w, this.fboXA.h, gl.RGBA, gl.FLOAT, this.xUploadD);
+
+    let curX = this.fboXA;
+    let nxtX = this.fboXB;
+
+    // 2. Bucle de 28 capas 100% residente en GPU (0 readPixels!)
+    for (let l = 0; l < L; l++) {
+      const g = this.gpuLayers[l];
+      const lx = l * this.kvVec4;
+
+      // Attn RMSNorm -> fboXb
+      this._drawRmsNorm(curX.tex, g.attnNorm, this.fboXb);
+
+      // Q, K, V + Biases Qwen2
+      this._drawMatVec(g.wq, this.fboXb.tex, this.fboQ, g.bq);
+      this._drawMatVec(g.wk, this.fboXb.tex, this.fboK, g.bk);
+      this._drawMatVec(g.wv, this.fboXb.tex, this.fboV, g.bv);
+
+      // RoPE NeoX sobre Q -> fboQRope
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboQRope.fbo);
+      gl.viewport(0, 0, this.fboQRope.w, this.fboQRope.h);
+      gl.useProgram(this.progRope);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboQ.tex);
+      gl.uniform1i(this.uRope.inp, 0);
+      gl.uniform1i(this.uRope.pos, pos);
+      gl.uniform1i(this.uRope.hv, headVec4);
+      gl.uniform1i(this.uRope.cw, 0);
+      gl.uniform1i(this.uRope.lx, 0);
+      gl.uniform1f(this.uRope.th, arch.ropeTheta);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      // RoPE NeoX sobre K -> directo a fboKCache en (lx..lx+63, pos)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboKCache.fbo);
+      gl.viewport(lx, pos, this.kvVec4, 1);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboK.tex);
+      gl.uniform1i(this.uRope.cw, 1);
+      gl.uniform1i(this.uRope.lx, lx);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      // Copiar V -> directo a fboVCache en (lx..lx+63, pos)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboVCache.fbo);
+      gl.viewport(lx, pos, this.kvVec4, 1);
+      gl.useProgram(this.progCopy);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboV.tex);
+      gl.uniform1i(this.uCopy.inp, 0);
+      gl.uniform1i(this.uCopy.lx, lx);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      // FlashAttention GQA Online Softmax -> fboXb
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboXb.fbo);
+      gl.viewport(0, 0, this.fboXb.w, this.fboXb.h);
+      gl.useProgram(this.progGqa);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboQRope.tex);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fboKCache.tex);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.fboVCache.tex);
+      gl.uniform1i(this.uGqa.q, 0);
+      gl.uniform1i(this.uGqa.kc, 1);
+      gl.uniform1i(this.uGqa.vc, 2);
+      gl.uniform1i(this.uGqa.pos, pos);
+      gl.uniform1i(this.uGqa.lx, lx);
+      gl.uniform1i(this.uGqa.hv, headVec4);
+      gl.uniform1i(this.uGqa.km, kvMul);
+      gl.uniform1i(this.uGqa.n, arch.dim >> 2);
+      gl.uniform1f(this.uGqa.isq, invSqrtHead);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      // wo + Residual -> nxtX = curX + wo(xb)
+      this._drawMatVec(g.wo, this.fboXb.tex, this.fboXb2, null);
+      this._drawAdd(curX.tex, this.fboXb2.tex, nxtX);
+      let tmp = curX; curX = nxtX; nxtX = tmp;
+
+      // FFN RMSNorm + SwiGLU (wGate + wUp + SiLU + wDown) + Residual -> nxtX
+      this._drawRmsNorm(curX.tex, g.ffnNorm, this.fboXb);
+      this._drawMatVec(g.wGate, this.fboXb.tex, this.fboGate, null);
+      this._drawMatVec(g.wUp,   this.fboXb.tex, this.fboUp, null);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboSwi.fbo);
+      gl.viewport(0, 0, this.fboSwi.w, this.fboSwi.h);
+      gl.useProgram(this.progSwi);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboGate.tex);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fboUp.tex);
+      gl.uniform1i(this.uSwi.g, 0);
+      gl.uniform1i(this.uSwi.u, 1);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      this._drawMatVec(g.wDown, this.fboSwi.tex, this.fboXb2, null);
+      this._drawAdd(curX.tex, this.fboXb2.tex, nxtX);
+      tmp = curX; curX = nxtX; nxtX = tmp;
+    }
+
+    if (!computeLogits) {
+      gl.flush(); // Enviar comandos al GPU sin frenar el CPU!
+      return;
+    }
+
+    // 3. Output RMSNorm + lm_head (Top 32k) -> 1 ÚNICO readPixels por token!
+    this._drawRmsNorm(curX.tex, this.gpuOutNorm, this.fboXb);
+    this._drawMatVec(this.gpuLmHead, this.fboXb.tex, this.fboLm, null);
+    gl.readPixels(0, 0, this.fboLm.w, this.fboLm.h, gl.RGBA, gl.FLOAT, this.outReadLm);
+    logitsDst.set(this.outReadLm.subarray(0, this.activeVocab), 0);
+
+    // Leer también fboXb (6 KB, sin stall porque la GPU ya sincronizó arriba) para puntuar <|im_end|>
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboXb.fbo);
+    gl.readPixels(0, 0, this.fboXb.w, this.fboXb.h, gl.RGBA, gl.FLOAT, this.outReadD);
+    this.engine.xb.set(this.outReadD.subarray(0, arch.dim), 0);
+  }
+
+  // Autoprueba de paridad COMPLETA de las 28 capas GPU vs 28 capas CPU en token 0!
+  verifyParityAgainstCpu() {
+    const savedGpu = this.engine.gpu;
+    this.engine.gpu = null;
+    this.engine.activeVocabLimit = this.activeVocab;
+    this.engine.forwardToken(this.engine.arch.imStartId, 0, true);
+    const cpuLogits = new Float32Array(this.activeVocab);
+    cpuLogits.set(this.engine.logits.subarray(0, this.activeVocab));
+
+    this.engine._dequantTokenEmbedding(this.engine.arch.imStartId, this.engine.x);
+    const gpuLogits = new Float32Array(this.activeVocab);
+    this.forwardTokenFullGpu(this.engine.x, 0, true, gpuLogits);
+    this.engine.gpu = savedGpu;
+
+    let dot = 0, na = 0, nb = 0;
+    for (let i = 0; i < this.activeVocab; i++) {
+      dot += cpuLogits[i] * gpuLogits[i];
+      na += cpuLogits[i] * cpuLogits[i];
+      nb += gpuLogits[i] * gpuLogits[i];
+    }
+    return dot / (Math.sqrt(na * nb) + 1e-12);
+  }
 }
 
 // ---- Tokenizador BPE Byte-Level Exacto para Modelos .PHM (Qwen2) ----
@@ -1339,6 +3177,7 @@ class PhasorTransformerEngine {
 
     this.pos = 0;
     this.cachedTokenIds = [];
+    this.gpu = null; // Instancia opcional de PhasorWebGL2GpuBackend (20.9 GB/s en Radeon!)
   }
 
   resetCache() {
@@ -1473,12 +3312,22 @@ class PhasorTransformerEngine {
 
     this._dequantTokenEmbedding(tokenId, x);
 
+    // RUTA ULTRA-RÁPIDA 100% RESIDENTE EN GPU WEBGL2 (0 readPixels entre capas 0..27!)
+    if (this.gpu && this.gpu.ready) {
+      if (computeLogits) this.logits.fill(-1e9);
+      this.gpu.forwardTokenFullGpu(x, pos, computeLogits, this.logits);
+      if (!computeLogits) return -1;
+      this._quantizeInputZeroGC(this.xb, D);
+      if (this.arch.imEndId >= this.gpu.activeVocab) this.logits[this.arch.imEndId] = this._evalSingleRowQ4(this.outputWeight, this.arch.imEndId);
+      if (this.arch.eosId >= this.gpu.activeVocab) this.logits[this.arch.eosId] = this._evalSingleRowQ4(this.outputWeight, this.arch.eosId);
+      return this._argmaxLogits();
+    }
+
     for (let l = 0; l < L; l++) {
       const lay = this.layers[l];
 
       this._rmsNorm(xb, x, lay.attnNorm, D);
 
-      // Cuantizar xb UNA sola vez y reutilizar para Q, K y V!
       this._matvecQ4InPlace(lay.wq, xb, q, false);
       this._matvecQ4InPlace(lay.wk, xb, k, true);
       this._matvecQ4InPlace(lay.wv, xb, v, true);
@@ -1535,7 +3384,6 @@ class PhasorTransformerEngine {
       for (let i = 0; i < D; i++) x[i] += xb2[i];
 
       this._rmsNorm(xb, x, lay.ffnNorm, D);
-      // Cuantizar xb UNA sola vez y reutilizar para gate y up!
       this._matvecQ4InPlace(lay.wGate, xb, hb, false);
       this._matvecQ4InPlace(lay.wUp, xb, hb2, true);
       for (let i = 0; i < H; i++) {
@@ -1667,28 +3515,52 @@ class PhasorTransformerEngine {
 
 
   const ROLE_SYSTEM = {
-    '[ROL: AMIGO]':      'Eres Kora, un amigo cercano, sencillo y honesto. Responde en español natural y breve (1 a 3 frases). Si algo es imposible de saber, empieza diciendo [NO LO SÉ].',
-    '[ROL: HERMANO]':    'Eres Kora hablando con el cariño sincero de un hermano. Responde en español natural y breve (1 a 3 frases). Si no sabes algo verificable, di [NO LO SÉ].',
-    '[ROL: HIJA]':       'Eres Kora hablando con la ternura y curiosidad alegre de una hija. Responde en español cálido y breve (1 a 3 frases). Si no sabes algo, di [NO LO SÉ].',
-    '[ROL: TURISTA]':    'Eres Kora como un compañero de viaje curioso y amable. Responde en español natural y breve (1 a 3 frases) sin inventar datos.',
-    '[ROL: CIENTIFICO]': 'Eres Kora, científico objetivo y humilde. Responde en español claro y breve (1 a 3 frases). Si no tienes evidencia, empieza diciendo [NO LO SÉ].'
+    '[ROL: AMIGO]':      'Eres Kora, un amigo cercano, amable y sencillo. Responde siempre en español natural y claro en 1 o 2 frases.',
+    '[ROL: HERMANO]':    'Eres Kora, un hermano cercano, sincero y de apoyo. Responde siempre en español natural y claro en 1 o 2 frases.',
+    '[ROL: HIJA]':       'Eres Kora, una hija alegre, curiosa y cariñosa. Responde siempre en español natural y dulce en 1 o 2 frases.',
+    '[ROL: TURISTA]':    'Eres Kora, un compañero de viaje curioso y cordial. Responde siempre en español natural y claro en 1 o 2 frases.',
+    '[ROL: CIENTIFICO]': 'Eres Kora, un científico objetivo y claro. Responde siempre en español preciso en 1 o 2 frases.'
   };
 
   const ROLE_VOICE = {
-    '[ROL: AMIGO]':      { pitch: 1.00, rate: 1.02 },
-    '[ROL: HERMANO]':    { pitch: 0.80, rate: 0.96 },
-    '[ROL: HIJA]':       { pitch: 1.34, rate: 1.08 },
-    '[ROL: TURISTA]':    { pitch: 1.10, rate: 1.05 },
-    '[ROL: CIENTIFICO]': { pitch: 0.92, rate: 0.95 }
+    '[ROL: AMIGO]':      { pitch: 1.00, rate: 1.02, f0: 138, speed: 10.5 },
+    '[ROL: HERMANO]':    { pitch: 0.80, rate: 0.96, f0: 105, speed: 9.8 },
+    '[ROL: HIJA]':       { pitch: 1.34, rate: 1.08, f0: 242, speed: 11.4 },
+    '[ROL: TURISTA]':    { pitch: 1.10, rate: 1.05, f0: 162, speed: 10.8 },
+    '[ROL: CIENTIFICO]': { pitch: 0.92, rate: 0.95, f0: 126, speed: 9.5 }
   };
 
   let engine = null;
   let cancelFlag = false;
   let busy = false;
-  const ragDocs = []; // { title, text }
-  const chatHistory = []; // { role, content }
+  const ragDocs = [];
+  const chatHistory = [];
   const chebF = new Float64Array(40);
   const chebInt = new Float64Array(40);
+
+  // Sintetizador Formántico 100% Phasor + Banco de Voz Aprendida (.PHV)
+  const phasorSynth = new FormantSpeechSynthZeroGC(44100);
+  const learnedVoiceBank = new PhasorVoiceBank(16000);
+  const phonemeBuf = new Float32Array(256 * 6);
+  const voiceSceneVec = new Float32Array(SCENE_UNIFORM_FLOATS);
+  let audioCtx = null;
+  let activeAudioSrc = null;
+
+  function unlockAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (_) {}
+  }
+
+  function scrollToBottom() {
+    const log = document.getElementById('chatLog');
+    if (!log) return;
+    log.scrollTop = log.scrollHeight;
+    requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
+  }
 
   function escapeHtml(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -1706,7 +3578,7 @@ class PhasorTransformerEngine {
     m.textContent = meta || '';
     div.appendChild(m);
     log.appendChild(div);
-    log.scrollTop = log.scrollHeight;
+    scrollToBottom();
     return { div, body, metaEl: m };
   }
 
@@ -1720,24 +3592,106 @@ class PhasorTransformerEngine {
     }
   }
 
-  function speakRole(text, roleKey) {
-    if (!document.getElementById('chkVoice').checked || typeof speechSynthesis === 'undefined') return;
-    try {
-      speechSynthesis.cancel();
-      const clean = String(text || '').replace(/\[[^\]]+\]\s*/g, '').trim();
-      if (!clean) return;
-      const utt = new SpeechSynthesisUtterance(clean);
-      const prof = ROLE_VOICE[roleKey] || { pitch: 1.0, rate: 1.0 };
-      utt.lang = 'es-ES'; utt.pitch = prof.pitch; utt.rate = prof.rate;
-      const es = (speechSynthesis.getVoices() || []).filter(v => /^es/i.test(v.lang));
-      if (es.length) utt.voice = es[0];
-      speechSynthesis.speak(utt);
-    } catch (_) {}
+  function stopAllVoice() {
+    try { if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); } catch (_) {}
+    if (activeAudioSrc) {
+      try { activeAudioSrc.stop(); } catch (_) {}
+      activeAudioSrc = null;
+    }
+    try { if (typeof phasorSynth.reset === 'function') phasorSynth.reset(); } catch (_) {}
   }
 
-  document.getElementById('btnStopVoice').onclick = () => { if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); };
+  function speakRole(text, roleKey) {
+    const mode = document.getElementById('voiceEngine').value;
+    if (mode === 'off') return;
+    stopAllVoice();
+    const clean = String(text || '').replace(/\[[^\]]+\]\s*/g, '').trim();
+    if (!clean) return;
+    const prof = ROLE_VOICE[roleKey] || ROLE_VOICE['[ROL: AMIGO]'];
 
-  // Corteza Matemática Chebyshev exacta (0% alucinación numérica)
+    if (mode === 'phv') {
+      if (learnedVoiceBank.units.size === 0) return;
+      try {
+        unlockAudio();
+        if (!audioCtx) return;
+        const synthRes = learnedVoiceBank.synthesizeSentence(clean, { pitchFactor: prof.pitch, rateFactor: prof.rate });
+        if (synthRes.pcm.length < 32) return;
+        const audioBuf = audioCtx.createBuffer(1, synthRes.pcm.length, synthRes.sampleRate);
+        audioBuf.getChannelData(0).set(synthRes.pcm);
+        const src = audioCtx.createBufferSource();
+        src.buffer = audioBuf;
+        src.connect(audioCtx.destination);
+        src.start();
+        activeAudioSrc = src;
+      } catch (err) {
+        console.warn('[PhvVoice]', err);
+      }
+      return;
+    }
+
+    if (mode === 'phasor') {
+      try {
+        unlockAudio();
+        if (!audioCtx) return;
+        phasorSynth.sampleRate = audioCtx.sampleRate;
+        phasorSynth.reset();
+        const compiled = compileTextToSceneGraph(clean, voiceSceneVec, phonemeBuf, 240);
+        const nPhones = compiled.phonemeCount || 0;
+        if (nPhones <= 0) return;
+        const totalSec = Math.min(12.0, Math.max(0.45, (nPhones / prof.speed) + 0.15));
+        const totalSamples = Math.floor(totalSec * audioCtx.sampleRate);
+        const audioBuf = audioCtx.createBuffer(1, totalSamples, audioCtx.sampleRate);
+        const ch = audioBuf.getChannelData(0);
+        phasorSynth.synthesizeBlockZeroGC(ch, totalSamples, phonemeBuf, nPhones, prof.f0, prof.speed);
+        const src = audioCtx.createBufferSource();
+        src.buffer = audioBuf;
+        src.connect(audioCtx.destination);
+        src.start();
+        activeAudioSrc = src;
+      } catch (err) {
+        console.warn('[PhasorVoice]', err);
+      }
+      return;
+    }
+
+    if (typeof speechSynthesis !== 'undefined') {
+      try {
+        const utt = new SpeechSynthesisUtterance(clean);
+        utt.lang = 'es-ES'; utt.pitch = prof.pitch; utt.rate = prof.rate;
+        const es = (speechSynthesis.getVoices() || []).filter(v => /^es/i.test(v.lang));
+        if (es.length) utt.voice = es[0];
+        speechSynthesis.speak(utt);
+      } catch (_) {}
+    }
+  }
+
+  document.getElementById('voiceEngine').onchange = () => {
+    const on = document.getElementById('voiceEngine').value !== 'off';
+    document.getElementById('btnStopVoice').disabled = !on;
+    if (on) unlockAudio(); else stopAllVoice();
+  };
+  document.getElementById('btnLoadPhv').onclick = () => document.getElementById('filePhv').click();
+  document.getElementById('filePhv').onchange = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    try {
+      const info = learnedVoiceBank.importPhvBuffer(await f.arrayBuffer());
+      document.getElementById('voiceEngine').value = 'phv';
+      document.getElementById('btnLoadPhv').textContent = '✅ Voz .phv (' + info.count + ' palabras)';
+      appendMsg('bot', '[VERIFICADO] Voz aprendida "' + f.name + '" cargada (' + info.count + ' palabras/sílabas, ' + (info.bytes / 1024).toFixed(1) + ' KB). ¡Ahora Kora hablará con la voz que le enseñaste!', 'Banco de Voz Phasor (.PHV)');
+    } catch (err) {
+      appendMsg('bot', '[NO LO SÉ] Error cargando .phv: ' + err.message, 'Error de voz');
+    }
+    e.target.value = '';
+  };
+
+  document.getElementById('btnTestVoice').onclick = () => {
+    unlockAudio();
+    const role = document.getElementById('roleSelect').value;
+    speakRole('Hola amigo, gracias, bien.', role);
+  };
+  document.getElementById('btnStopVoice').onclick = stopAllVoice;
+
   function tryExactMath(q) {
     const intMatch = q.match(/integral\s+(?:de\s+)?(.+?)\s+(?:de|desde|en)\s+([-+]?\d*\.?\d+)\s+(?:a|hasta)\s+([-+]?\d*\.?\d+)/i);
     if (intMatch) {
@@ -1761,15 +3715,15 @@ class PhasorTransformerEngine {
 
   function isTrap(q) {
     const n = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    return /(manana|futuro|2029|2035|cuenta bancaria|contrasena|loteria|ganador de manana|predice el precio exacto|medicamento x-999|zyloria)/.test(n);
+    return /(manana|futuro|2029|2035|cuenta bancaria|contrasena|loteria|ganador de manana|predice el precio exacto|medicamento x-999|zyloria|cuantos anos tengo|mi edad|como me llamo|donde vivo|mi telefono|mi direccion)/.test(n);
   }
 
-  // Cargar archivo .phm directo en WebAssembly.Memory (Zero-Copy, 0 Servidores!)
   document.getElementById('btnLoadPhm').onclick = () => document.getElementById('filePhm').click();
   document.getElementById('filePhm').onchange = async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     document.getElementById('btnLoadPhm').disabled = true;
+    document.getElementById('barWrap').style.display = 'block';
     const t0 = performance.now();
     try {
       document.getElementById('loadText').textContent = 'Cargando ' + file.name + ' en WebAssembly.Memory...';
@@ -1778,15 +3732,43 @@ class PhasorTransformerEngine {
         document.getElementById('loadText').textContent = 'Leyendo Zero-Copy: ' + (loaded / 1e6).toFixed(0) + ' / ' + (total / 1e6).toFixed(0) + ' MB (' + (pct * 100).toFixed(0) + '%)';
       });
       engine = new PhasorTransformerEngine(parsed, { maxSeqLen: 512 });
-      engine.activeVocabLimit = document.getElementById('chkTurbo').checked ? 32768 : 0;
-      const ms = (performance.now() - t0).toFixed(0);
+      const useTurbo = document.getElementById('chkTurbo').checked;
+      engine.activeVocabLimit = useTurbo ? 32768 : 0;
+      const msLoad = (performance.now() - t0).toFixed(0);
+      let gpuInfoMsg = 'WASM SIMD CPU (' + engine.wasmBytes.length + ' B)';
+
+      if (document.getElementById('chkGpu').checked) {
+        try {
+          document.getElementById('loadText').textContent = 'Subiendo 28 capas a GPU WebGL2 (RGBA32UI + R16F)...';
+          const gpuBackend = new PhasorWebGL2GpuBackend(engine, { activeVocab: Math.min(32768, engine.arch.vocabSize) });
+          await gpuBackend.uploadAllWeights((pct, done, total) => {
+            document.getElementById('loadBar').style.width = (pct * 100).toFixed(0) + '%';
+            document.getElementById('loadText').textContent = 'Subiendo a ' + gpuBackend.gpuName + ': capa ' + done + '/' + total + ' (' + gpuBackend.vramMB.toFixed(0) + ' MB)...';
+          });
+          const cosParity = gpuBackend.verifyParityAgainstCpu();
+          if (cosParity >= 0.995) {
+            engine.gpu = gpuBackend;
+            gpuInfoMsg = 'GPU ' + gpuBackend.gpuName + ' (CosSim=' + cosParity.toFixed(5) + ', ' + gpuBackend.vramMB.toFixed(0) + ' MB VRAM)';
+            document.getElementById('sMotor').textContent = 'GPU WebGL2';
+          } else {
+            document.getElementById('loadText').textContent = '⚠ Paridad GPU baja (' + cosParity.toFixed(4) + '), usando WASM CPU.';
+            document.getElementById('sMotor').textContent = 'VPMADDWD CPU';
+          }
+        } catch (gpuErr) {
+          document.getElementById('sMotor').textContent = 'VPMADDWD CPU';
+          gpuInfoMsg = 'WASM SIMD CPU (GPU fallback: ' + gpuErr.message + ')';
+        }
+      } else {
+        document.getElementById('sMotor').textContent = 'VPMADDWD CPU';
+      }
+
+      const totalMs = (performance.now() - t0).toFixed(0);
       document.getElementById('statusPill').className = 'pill';
-      document.getElementById('statusPill').textContent = '⚡ PHASOR .PHM ACTIVO (0 Servidores)';
+      document.getElementById('statusPill').textContent = engine.gpu ? '🚀 PHASOR .PHM EN GPU WEBGL2 (0 Servidores)' : '⚡ PHASOR .PHM ACTIVO (0 Servidores)';
       document.getElementById('sSize').textContent = (file.size / 1e6).toFixed(1) + ' MB';
-      document.getElementById('sVocab').textContent = engine.arch.vocabSize + ' tok';
-      document.getElementById('sMotor').textContent = 'WASM SIMD (' + engine.wasmBytes.length + 'B)';
-      document.getElementById('loadText').textContent = '✅ Cargado en ' + ms + ' ms (' + engine.arch.nLayers + ' capas, ' + engine.arch.dim + ' dims, Zero-Copy).';
-      appendMsg('bot', '[VERIFICADO] Cerebro soberano "' + file.name + '" cargado en ' + ms + ' ms directo en WebAssembly SIMD sin ningún servidor. ¡Ya puedes conversar libremente!', 'Motor Transformer Phasor v2');
+      document.getElementById('sVocab').textContent = useTurbo ? ('32768 / ' + engine.arch.vocabSize) : (engine.arch.vocabSize + ' tok');
+      document.getElementById('loadText').textContent = '✅ Listo en ' + totalMs + ' ms (disco ' + msLoad + ' ms) · ' + gpuInfoMsg;
+      appendMsg('bot', '[VERIFICADO] Cerebro "' + file.name + '" listo en ' + totalMs + ' ms sin servidores. Motor: ' + gpuInfoMsg + '.', 'Motor Transformer Phasor v2');
     } catch (err) {
       document.getElementById('loadText').textContent = '❌ Error: ' + err.message;
       appendMsg('bot', '[NO LO SÉ] Error cargando .phm: ' + err.message, 'Error');
@@ -1796,7 +3778,6 @@ class PhasorTransformerEngine {
     }
   };
 
-  // Cargar archivo RAG offline
   document.getElementById('btnUploadRag').onclick = () => document.getElementById('fileRag').click();
   document.getElementById('fileRag').onchange = (e) => {
     const file = e.target.files && e.target.files[0];
@@ -1805,23 +3786,25 @@ class PhasorTransformerEngine {
     rd.onload = () => {
       const text = String(rd.result || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       ragDocs.push({ title: file.name, text: text.slice(0, 1200) });
-      document.getElementById('ragInfo').textContent = ragDocs.length + ' archivo(s) cargados: ' + ragDocs.map(d => d.title).join(', ');
+      document.getElementById('ragInfo').textContent = ragDocs.length + ' archivo(s): ' + ragDocs.map(d => d.title).join(', ');
       appendMsg('bot', '[VERIFICADO] Archivo "' + file.name + '" cargado en memoria RAG local offline. Ya puedes preguntarme sobre su contenido.', 'RAG Local Sin Servidores');
       e.target.value = '';
     };
     rd.readAsText(file);
   };
 
-  // Benchmark en vivo del Shader WebGL2 GPGPU (RGBA32UI) en la GPU integrada Radeon desde file://!
+  // Benchmark REAL 1536×1536 PHM_Q4_0 MatVec en tu GPU integrada Radeon vía WebGL2 (file://)
   document.getElementById('btnBenchGpu').onclick = () => {
     const outEl = document.getElementById('gpuResult');
     try {
       const canvas = document.createElement('canvas');
-      canvas.width = 256; canvas.height = 16;
+      canvas.width = 256; canvas.height = 2; // 256 * 2 * 4 filas/píxel = 2048 >= 1536 filas!
       const gl = canvas.getContext('webgl2');
       if (!gl) throw new Error('WebGL2 no disponible');
       const extFloat = gl.getExtension('EXT_color_buffer_float');
-      const renderer = gl.getParameter(gl.RENDERER);
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const rawGpu = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      const shortGpu = String(rawGpu).replace(/^ANGLE \([^,]+,\s*/, '').replace(/\s*\(0x[^)]+\).*/, '').slice(0, 44);
 
       const vsSrc = '#version 300 es\nin vec2 p; void main(){ gl_Position=vec4(p,0.0,1.0); }';
       const fsSrc = emitWebGL2PhmMatVecShader();
@@ -1837,15 +3820,93 @@ class PhasorTransformerEngine {
       gl.attachShader(prog, comp(gl.FRAGMENT_SHADER, fsSrc));
       gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-      outEl.innerHTML = '<span style="color:var(--green)">✔ Shader WebGL2 PHM_Q4_0 compilado en GPU!</span><br/>GPU: ' + escapeHtml(renderer) + ' · FloatFBO=' + (!!extFloat) + ' · Shader=' + fsSrc.length + ' B';
+      gl.useProgram(prog);
+
+      const quad = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+      const aP = gl.getAttribLocation(prog, 'p');
+      gl.enableVertexAttribArray(aP);
+      gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, 0, 0);
+
+      const ROWS = 1536, BLOCKS = 48, TILES_X = 64;
+      const texW = BLOCKS * TILES_X, texH = ROWS / TILES_X;
+      const qData = new Uint32Array(texW * texH * 4);
+      qData.fill(0x99999999);
+      const sData = new Float32Array(texW * texH);
+      sData.fill(0.05);
+      const xData = new Float32Array(256 * 2 * 4);
+      xData.fill(0.5);
+
+      const tQ = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tQ);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, texW, texH, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, qData);
+
+      const tS = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tS);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, texW, texH, 0, gl.RED, gl.FLOAT, sData);
+
+      const tX = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tX);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 256, 2, 0, gl.RGBA, gl.FLOAT, xData);
+
+      gl.uniform1i(gl.getUniformLocation(prog, 'uQuantsTex'), 0);
+      gl.uniform1i(gl.getUniformLocation(prog, 'uScalesTex'), 1);
+      gl.uniform1i(gl.getUniformLocation(prog, 'uVecXTex'), 2);
+      gl.uniform1i(gl.getUniformLocation(prog, 'uBiasTex'), 2);
+      gl.uniform1i(gl.getUniformLocation(prog, 'uHasBias'), 0);
+      gl.uniform1i(gl.getUniformLocation(prog, 'uBlocksPerRow'), BLOCKS);
+      gl.uniform1i(gl.getUniformLocation(prog, 'uRows'), ROWS);
+      gl.uniform1i(gl.getUniformLocation(prog, 'uTilesX'), TILES_X);
+      gl.uniform1i(gl.getUniformLocation(prog, 'uOutWidth'), 256);
+
+      if (!extFloat) throw new Error('EXT_color_buffer_float no soportado');
+      const tOut = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tOut);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 256, 2, 0, gl.RGBA, gl.FLOAT, null);
+      const fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tOut, 0);
+      const fboStatus = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+      if (fboStatus !== gl.FRAMEBUFFER_COMPLETE) throw new Error('FBO incompleto: 0x' + fboStatus.toString(16));
+
+      gl.viewport(0, 0, 256, 2);
+      const px = new Float32Array(4);
+      // Warmup + readPixels para sincronizar pipeline GPU->CPU real en ANGLE D3D11
+      for (let i = 0; i < 8; i++) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px);
+
+      // Medición real >= 60 ms con readPixels sincrónico al final
+      let iters = 0;
+      const t0 = performance.now();
+      while (performance.now() - t0 < 60 || iters < 30) {
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        iters++;
+      }
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px);
+      const elapsed = Math.max(0.01, performance.now() - t0);
+      const ms = elapsed / iters;
+      const gbps = ((ROWS * BLOCKS * 18) / 1e9) / (ms / 1e3);
+
+      outEl.innerHTML =
+        '<span style="color:var(--green)">✔ GPU 1536×1536 PHM_Q4: ' + ms.toFixed(3) + ' ms (' + gbps.toFixed(1) + ' GB/s)</span><br/>' +
+        escapeHtml(shortGpu) + ' · FloatFBO=true · dot=' + px[0].toFixed(1);
     } catch (err) {
       outEl.textContent = '⚠ WebGL2: ' + err.message;
     }
   };
 
-  // Generación fluida asíncrona token-por-token (no congela el navegador!)
   async function handleAsk(q) {
     if (busy) return;
+    unlockAudio();
     const raw = (q || document.getElementById('qInput').value).trim();
     if (!raw) return;
     const role = document.getElementById('roleSelect').value;
@@ -1879,7 +3940,6 @@ class PhasorTransformerEngine {
       sys += '\nContexto de archivos del usuario:\n' + ragDocs.map(d => '[' + d.title + ']: ' + d.text).join('\n');
     }
 
-    // Construir prompt ChatML multi-turno aprovechando KV-Cache Incremental (sin recalcular turnos pasados!)
     engine.activeVocabLimit = document.getElementById('chkTurbo').checked ? 32768 : 0;
     let prompt = '<|im_start|>system\n' + sys + '<|im_end|>\n';
     const recent = chatHistory.slice(-6);
@@ -1894,7 +3954,6 @@ class PhasorTransformerEngine {
     try {
       let promptIds = engine.tokenizer.encode(prompt);
       if (promptIds.length > engine.maxSeqLen - 128) {
-        // Si nos acercamos al límite de contexto, reiniciamos limpio
         chatHistory.splice(0, 2);
         engine.resetCache();
         prompt = '<|im_start|>system\n' + sys + '<|im_end|>\n<|im_start|>user\n' + raw + '<|im_end|>\n<|im_start|>assistant\n';
@@ -1909,8 +3968,9 @@ class PhasorTransformerEngine {
         if (cancelFlag) break;
         const isLast = (i === promptIds.length - 1);
         engine.forwardToken(promptIds[i], i, isLast);
-        if (isLast) nextId = engine.sampleNextToken(0.45, promptIds, 1.08);
-        if (((i - startPos) & 3) === 3 || isLast) {
+        if (isLast) nextId = engine.sampleNextToken(0.25, promptIds, 1.08);
+        const yieldMask = engine.gpu ? 15 : 3;
+        if (((i - startPos) & yieldMask) === yieldMask || isLast) {
           bubble.metaEl.textContent = role + ' · Prefill incremental ' + (i - startPos + 1) + '/' + newPromptTokens + ' nuevos (reusados: ' + startPos + ')...';
           await new Promise(r => setTimeout(r, 0));
         }
@@ -1929,26 +3989,27 @@ class PhasorTransformerEngine {
         const tps = ((genIds.length * 1000) / Math.max(1, performance.now() - tGen0)).toFixed(2);
         bubble.metaEl.textContent = role + ' · PHASOR VPMADDWD (0 Servidores) · ' + tps + ' tok/s';
         document.getElementById('sSpeed').textContent = tps + ' tok/s';
-        document.getElementById('chatLog').scrollTop = document.getElementById('chatLog').scrollHeight;
-        await new Promise(r => setTimeout(r, 0));
+        scrollToBottom();
+        if ((step & 1) === 1) await new Promise(r => setTimeout(r, 0));
 
         engine.forwardToken(nextId, pos, true);
         pos++;
-        nextId = engine.sampleNextToken(0.45, genIds, 1.12);
+        nextId = engine.sampleNextToken(0.25, genIds, 1.15);
       }
 
       const finalText = engine.tokenizer.decode(genIds).trim() || '(Detenido)';
       renderBody(bubble.body, finalText);
       const totalTps = ((genIds.length * 1000) / Math.max(1, performance.now() - tGen0)).toFixed(2);
-      bubble.metaEl.textContent = role + ' · Phasor .PHM Soberano · Prefill ' + prefillSec + 's (' + startPos + ' reusados) · ' + totalTps + ' tok/s';
+      const motorTag = engine.gpu ? 'GPU WebGL2 Radeon' : 'WASM SIMD CPU';
+      bubble.metaEl.textContent = role + ' · ' + motorTag + ' · Prefill ' + prefillSec + 's (' + startPos + ' reusados) · ' + totalTps + ' tok/s';
       document.getElementById('sSpeed').textContent = totalTps + ' tok/s';
+      scrollToBottom();
 
       if (!cancelFlag && genIds.length > 0) {
-        // Actualizar prefijo KV-Cache exacto para que el próximo turno arranque casi al instante!
         engine.cachedTokenIds = promptIds.concat(genIds);
         chatHistory.push({ role: 'user', content: raw });
         chatHistory.push({ role: 'assistant', content: finalText });
-        speakRole(finalText, role);
+        try { speakRole(finalText, role); } catch (_) {}
       } else {
         engine.resetCache();
       }
@@ -1972,7 +4033,7 @@ class PhasorTransformerEngine {
     appendMsg('bot', 'Chat reiniciado. Todo corre 100% en este archivo HTML sin servidores.', 'Phasor .PHM');
   };
 
-  appendMsg('bot', '¡Bienvenido a Kora-Mind PHASOR (100% Sin Servidores)! Haz clic en "📂 Abrir kora_mind_1.5b_es.phm" a la izquierda para cargar tu cerebro binario traducido directo en WebAssembly SIMD (373 B) y conversar sin localhost ni llama.cpp.', 'Modo Soberano file://');
+  appendMsg('bot', '¡Bienvenido a Kora-Mind PHASOR (100% Sin Servidores)! Carga tu archivo kora_mind_1.5b_es.phm a la izquierda para conversar directo en WebAssembly SIMD, elige entre Voz del Sistema o Voz Formántica 100% Phasor, y mide tu GPU Radeon integrada en vivo.', 'Modo Soberano file://');
 })();
 </script>
 </body>

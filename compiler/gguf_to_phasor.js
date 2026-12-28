@@ -130,6 +130,37 @@ function isLatinSpanishOrUsefulToken(tokenStr) {
   return true;
 }
 
+// ---- Descuantización exacta GGML Q5_0 (32 pesos = 22 bytes) y Q8_0 (32 pesos = 34 bytes) ----
+function dequantQ5_0Block(src, off, dst, dstOff) {
+  const d = fp16ToF32(src[off] | (src[off + 1] << 8));
+  const qh = (src[off + 2] | (src[off + 3] << 8) | (src[off + 4] << 16) | (src[off + 5] << 24)) >>> 0;
+  const qBase = off + 6;
+  for (let j = 0; j < 16; j++) {
+    const byte = src[qBase + j];
+    const xh0 = ((qh >>> j) & 1) << 4;
+    const xh1 = ((qh >>> (j + 16)) & 1) << 4;
+    dst[dstOff + j]      = (((byte & 0x0F) | xh0) - 16) * d;
+    dst[dstOff + j + 16] = (((byte >> 4)   | xh1) - 16) * d;
+  }
+}
+
+function dequantQ8_0Block(src, off, dst, dstOff) {
+  const d = fp16ToF32(src[off] | (src[off + 1] << 8));
+  const qBase = off + 2;
+  for (let j = 0; j < 32; j++) {
+    const q = (src[qBase + j] << 24) >> 24;
+    dst[dstOff + j] = q * d;
+  }
+}
+
+function getGgmlQuantSpec(ggmlType) {
+  if (ggmlType === 6)  return { blockWeights: 32,  blockBytes: 22,  fn: dequantQ5_0Block };
+  if (ggmlType === 8)  return { blockWeights: 32,  blockBytes: 34,  fn: dequantQ8_0Block };
+  if (ggmlType === 12) return { blockWeights: 256, blockBytes: 144, fn: dequantQ4KBlock };
+  if (ggmlType === 14) return { blockWeights: 256, blockBytes: 210, fn: dequantQ6KBlock };
+  return null;
+}
+
 // ---- Descuantización exacta de bloques GGML Q4_K (256 pesos = 144 bytes) ----
 function dequantQ4KBlock(src, off, dst, dstOff) {
   const d = fp16ToF32(src[off] | (src[off + 1] << 8));
@@ -473,8 +504,8 @@ function translateGgufToPhm(ggufPath, phmPath, opts = {}) {
         dataOffset: offset,
         dataBytes: bytes
       });
-    } else if (t.ggmlType === 12 || t.ggmlType === 14) {
-      // Matriz cuantizada Q4_K (12) o Q6_K (14) -> PHM_Q4_0_SOA (32 pesos/bloque)
+    } else if (getGgmlQuantSpec(t.ggmlType)) {
+      // Matriz cuantizada Q5_0 (6), Q8_0 (8), Q4_K (12) o Q6_K (14) -> PHM_Q4_0_SOA (32 pesos/bloque)
       const blocksPerRow = cols >> 5;
       const totalBlocks = rows * blocksPerRow;
       const scalesBytes = totalBlocks * 2;  // Uint16 FP16
@@ -550,7 +581,7 @@ function translateGgufToPhm(ggufPath, phmPath, opts = {}) {
   // Buffers scratch reutilizables (Zero-GC en el bucle de traducción!)
   const maxCols = Math.max(headerObj.arch.dim, headerObj.arch.hiddenDim);
   const rowF32 = new Float32Array(maxCols);
-  const maxSrcRowBytes = (maxCols / 256) * 210; // Q6_K es el más grande
+  const maxSrcRowBytes = Math.max((maxCols / 256) * 210, (maxCols / 32) * 34);
   const srcRowBuf = Buffer.alloc(maxSrcRowBytes);
 
   let processed = 0;
@@ -560,9 +591,9 @@ function translateGgufToPhm(ggufPath, phmPath, opts = {}) {
       fs.readSync(inFd, buf, 0, p.dataBytes, gguf.dataStart + p.srcOffset);
       fs.writeSync(outFd, buf, 0, p.dataBytes, dataSectionStart + p.dataOffset);
     } else {
-      const srcBlockBytes = p.srcGgmlType === 12 ? 144 : 210;
-      const superBlocksPerRow = p.cols / 256;
-      const srcRowBytes = superBlocksPerRow * srcBlockBytes;
+      const qSpec = getGgmlQuantSpec(p.srcGgmlType);
+      const blocksInSrcRow = p.cols / qSpec.blockWeights;
+      const srcRowBytes = blocksInSrcRow * qSpec.blockBytes;
 
       const scalesBuf = Buffer.alloc(p.scalesBytes);
       const scalesU16 = new Uint16Array(scalesBuf.buffer, scalesBuf.byteOffset, p.rows * p.blocksPerRow);
@@ -574,12 +605,8 @@ function translateGgufToPhm(ggufPath, phmPath, opts = {}) {
         for (let r = 0; r < p.rows; r++) {
           const origRow = vocabInfo.finalOrigIds[r];
           fs.readSync(inFd, srcRowBuf, 0, srcRowBytes, gguf.dataStart + p.srcOffset + origRow * srcRowBytes);
-          for (let sb = 0; sb < superBlocksPerRow; sb++) {
-            if (p.srcGgmlType === 12) {
-              dequantQ4KBlock(srcRowBuf, sb * 144, rowF32, sb * 256);
-            } else {
-              dequantQ6KBlock(srcRowBuf, sb * 210, rowF32, sb * 256);
-            }
+          for (let sb = 0; sb < blocksInSrcRow; sb++) {
+            qSpec.fn(srcRowBuf, sb * qSpec.blockBytes, rowF32, sb * qSpec.blockWeights);
           }
           quantizeRowPhmQ4SoA(rowF32, p.cols, scalesU16, r * p.blocksPerRow, quantsU8, r * p.blocksPerRow * 16);
         }
@@ -591,12 +618,8 @@ function translateGgufToPhm(ggufPath, phmPath, opts = {}) {
 
         for (let r = 0; r < p.rows; r++) {
           const rowOff = r * srcRowBytes;
-          for (let sb = 0; sb < superBlocksPerRow; sb++) {
-            if (p.srcGgmlType === 12) {
-              dequantQ4KBlock(fullSrc, rowOff + sb * 144, rowF32, sb * 256);
-            } else {
-              dequantQ6KBlock(fullSrc, rowOff + sb * 210, rowF32, sb * 256);
-            }
+          for (let sb = 0; sb < blocksInSrcRow; sb++) {
+            qSpec.fn(fullSrc, rowOff + sb * qSpec.blockBytes, rowF32, sb * qSpec.blockWeights);
           }
           quantizeRowPhmQ4SoA(rowF32, p.cols, scalesU16, r * p.blocksPerRow, quantsU8, r * p.blocksPerRow * 16);
         }

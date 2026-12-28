@@ -1,0 +1,1270 @@
+'use strict';
+
+// ============================================================================
+// TOOLS/BUILD_KORA_OMNIA_APP.JS — Compilador de Kora-Omnia (Fase 15)
+// Genera dist/kora_omnia_agent.html (1 solo archivo autónomo, 0 servidores):
+//   - Avatar 3D Vivo + Motor de Imaginación WebGL2 SDF+PBR a 60 FPS
+//   - Traductor Cámara / Imágenes -> Ondas Fasoriales + Memoria de Escenas
+//   - Ojo OCR Soberano (.PHO) integrado para leer texto de imágenes/capturas
+//   - Maestro / Co-Programador Evolutivo (aprende código y ayuda a programar)
+//   - Voz .PHV entrenable directo en el chat + 5 Roles + Barge-In
+//   - Cerebro Neuronal .PHM (WASM SIMD 383B) opcional 100% offline
+//   - Bóveda Cifrada Post-Cuántica `.KORA` (ChaCha20-256 + MAC) + IndexedDB
+// ============================================================================
+
+const fs = require('fs');
+const path = require('path');
+
+function stripModuleBoilerplate(src) {
+  return src
+    .replace(/^'use strict';\s*/m, '')
+    .replace(/const\s+fs\s*=\s*require\([^)]+\);?/g, '')
+    .replace(/const\s+path\s*=\s*require\([^)]+\);?/g, '')
+    .replace(/const\s*\{[^}]*\}\s*=\s*require\('\.\/gguf_to_phasor'\);?/g, '')
+    .replace(/if\s*\(typeof module\s*!==\s*'undefined'[\s\S]*$/m, '')
+    .replace(/module\.exports\s*=[\s\S]*$/m, '');
+}
+
+function buildKoraOmniaApp() {
+  const rootDir = path.resolve(__dirname, '..');
+  const distDir = path.join(rootDir, 'dist');
+  if (!fs.existsSync(distDir)) fs.mkdirSync(distDir, { recursive: true });
+
+  const omniaCoreSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'kora_omnia_core.js'), 'utf8'));
+  const imagSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'phasor_imagination_engine.js'), 'utf8'));
+  const voiceSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'phasor_voice_engine.js'), 'utf8'));
+  const ocrSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'phasor_ocr_engine.js'), 'utf8'));
+  const transformerSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'phasor_transformer.js'), 'utf8'));
+
+  const ggufHelperSrc = `
+  const _f32Buf = new Float32Array(1);
+  const _u32Buf = new Uint32Array(_f32Buf.buffer);
+  function fp16ToF32(h) {
+    const s = (h & 0x8000) << 16;
+    const e = (h >> 10) & 0x1F;
+    const m = h & 0x03FF;
+    if (e === 0) {
+      if (m === 0) { _u32Buf[0] = s; return _f32Buf[0]; }
+      const f = m * 5.960464477539063e-8;
+      return s ? -f : f;
+    }
+    if (e === 31) { _u32Buf[0] = s | 0x7F800000 | (m << 13); return _f32Buf[0]; }
+    _u32Buf[0] = s | ((e + 112) << 23) | (m << 13);
+    return _f32Buf[0];
+  }
+  function buildGpt2ByteMaps() {
+    const bs = [];
+    for (let i = 33; i <= 126; i++) bs.push(i);
+    for (let i = 161; i <= 172; i++) bs.push(i);
+    for (let i = 174; i <= 255; i++) bs.push(i);
+    const cs = bs.slice();
+    let n = 0;
+    for (let b = 0; b < 256; b++) { if (!bs.includes(b)) { bs.push(b); cs.push(256 + n); n++; } }
+    const byteToChar = new Array(256);
+    const charToByte = new Map();
+    for (let i = 0; i < 256; i++) {
+      const ch = String.fromCharCode(cs[i]);
+      byteToChar[bs[i]] = ch;
+      charToByte.set(ch, bs[i]);
+    }
+    return { byteToChar, charToByte };
+  }
+  const { byteToChar: GPT2_B2C, charToByte: GPT2_C2B } = buildGpt2ByteMaps();
+  `;
+
+  // Envolver módulos que definen `const exported` dentro de una función o renombrar `const exported` para evitar colisión
+  const safeImagSrc = imagSrc.replace(/const exported\s*=/g, 'const _exportedImag =');
+  const safeOcrSrc = ocrSrc.replace(/const exported\s*=/g, 'const _exportedOcr =');
+  const safeTransSrc = ggufHelperSrc + '\n' + transformerSrc
+    .replace(/const exported\s*=/g, 'const _exportedTrans =');
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kora-Omnia — Agente Multimodal Soberano (PhasorLang v2 · 0 Servidores)</title>
+<style>
+  :root {
+    --bg: #070b12;
+    --panel: #0f1623;
+    --card: #151f31;
+    --border: #24334d;
+    --text: #e7eef8;
+    --muted: #93a4be;
+    --accent: #38bdf8;
+    --accent2: #a78bfa;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --danger: #f87171;
+  }
+  * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #334155 #070b12; }
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: #070b12; }
+  ::-webkit-scrollbar-thumb { background: #334155; border-radius: 6px; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  }
+  .app { display: grid; grid-template-columns: 380px 1fr; height: 100vh; overflow: hidden; }
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; height: auto; overflow: auto; }
+    .left { border-right: none; border-bottom: 1px solid var(--border); height: auto; }
+  }
+  .left {
+    background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; height: 100vh; min-width: 0; overflow: hidden;
+  }
+  .stage-mini {
+    position: relative; height: 225px; flex: 0 0 225px; background: #03060c;
+    border-bottom: 1px solid var(--border); overflow: hidden;
+  }
+  canvas#avatarGl { width: 100%; height: 100%; display: block; cursor: grab; }
+  canvas#avatarGl:active { cursor: grabbing; }
+  .stage-hud {
+    position: absolute; top: 8px; left: 8px; right: 8px; display: flex;
+    justify-content: space-between; align-items: center; pointer-events: none; gap: 6px;
+  }
+  .pill {
+    font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+    background: rgba(7,11,18,0.78); border: 1px solid rgba(56,189,248,0.35); color: var(--accent);
+    backdrop-filter: blur(5px);
+  }
+  .pill.ok { color: var(--ok); border-color: rgba(52,211,153,0.4); }
+  .stage-actions {
+    position: absolute; bottom: 8px; left: 8px; right: 8px; display: flex;
+    justify-content: space-between; align-items: center; gap: 6px;
+  }
+  .tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    padding: 8px 10px 6px 10px; background: #0c121e; border-bottom: 1px solid var(--border);
+  }
+  .tab-btn {
+    background: #131c2d; color: var(--muted); border: 1px solid #22314a; border-radius: 7px;
+    padding: 6px 4px; font-size: 11px; font-weight: 700; cursor: pointer; text-align: center;
+  }
+  .tab-btn.active { background: #142a46; color: var(--accent); border-color: var(--accent); }
+  .tab-body {
+    flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 9px;
+  }
+  .tab-pane { display: none; flex-direction: column; gap: 9px; }
+  .tab-pane.active { display: flex; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 9px;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .card h4 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .btn {
+    background: #1e293b; color: var(--text); border: 1px solid #334155; border-radius: 7px;
+    padding: 7px 9px; font-size: 12px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: background 0.14s, border-color 0.14s;
+  }
+  .btn:hover { background: #29364d; border-color: #475569; }
+  .btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  .btn.ok { background: #059669; border-color: #34d399; color: #fff; }
+  .btn.purple { background: #6d28d9; border-color: #a78bfa; color: #fff; }
+  .btn.danger { background: #991b1b; border-color: #f87171; color: #fff; }
+  .btn.sm { padding: 5px 8px; font-size: 11px; }
+  input[type="text"], input[type="password"], select, textarea {
+    width: 100%; background: #0a101b; color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 7px 8px; font-size: 12.5px; font-family: inherit;
+  }
+  textarea.code-in {
+    min-height: 92px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px;
+  }
+  .hint { font-size: 11px; color: var(--muted); line-height: 1.38; }
+
+  .preview-split { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  canvas.mini-vis {
+    width: 100%; height: 84px; background: #060a12; border: 1px solid var(--border); border-radius: 7px; display: block;
+  }
+  video#camVideo { display: none; }
+
+  .list-box { display: flex; flex-direction: column; gap: 5px; max-height: 170px; overflow-y: auto; }
+  .list-item {
+    background: #0d1422; border: 1px solid #22304a; border-radius: 7px; padding: 6px 8px;
+    display: flex; justify-content: space-between; align-items: center; gap: 6px; cursor: pointer;
+    font-size: 11.5px;
+  }
+  .list-item:hover { border-color: var(--accent); background: #122036; }
+  .list-item .sub { font-size: 10px; color: var(--muted); }
+
+  /* ---- Columna Derecha: Chat Multimodal ---- */
+  .right {
+    display: grid; grid-template-rows: auto 1fr auto; height: 100vh; min-width: 0; overflow: hidden;
+  }
+  @media (max-width: 860px) { .right { height: 72vh; } }
+  .chat-top {
+    background: #0c1320; border-bottom: 1px solid var(--border); padding: 9px 14px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .chat-title { font-weight: 800; font-size: 14px; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+  .chat-log {
+    overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 11px;
+  }
+  .msg {
+    max-width: 86%; padding: 10px 13px; border-radius: 12px; font-size: 13.8px; line-height: 1.5;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .msg.user {
+    align-self: flex-end; background: #143252; border: 1px solid #24578a; color: #f0f7ff;
+  }
+  .msg.kora {
+    align-self: flex-start; background: #121b2b; border: 1px solid var(--border); color: var(--text);
+  }
+  .msg .meta { font-size: 10.5px; color: var(--muted); margin-top: 6px; font-family: ui-monospace, Consolas, monospace; }
+  .msg pre {
+    position: relative; background: #080d16; border: 1px solid #253652; border-radius: 8px;
+    padding: 30px 10px 10px 10px; overflow-x: auto; font-family: ui-monospace, Consolas, monospace;
+    font-size: 12px; margin: 7px 0; color: #cde6ff; white-space: pre;
+  }
+  .copy-code-btn {
+    position: absolute; top: 5px; right: 6px; font-size: 10.5px; padding: 2px 8px; border-radius: 5px;
+    background: #1e3a5f; color: #e0f2fe; border: 1px solid #38bdf8; cursor: pointer;
+  }
+  .chat-bottom {
+    background: var(--panel); border-top: 1px solid var(--border); padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .quick-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+  .input-row { display: flex; gap: 8px; align-items: center; }
+  .input-row input { flex: 1; padding: 10px 12px; font-size: 13.5px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- PANEL IZQUIERDO: AVATAR 3D / IMAGINACIÓN + 4 PESTAÑAS DE ENTRENAMIENTO -->
+  <aside class="left">
+    <div class="stage-mini">
+      <canvas id="avatarGl"></canvas>
+      <div class="stage-hud">
+        <span class="pill ok" id="stageModePill">🧑 Kora Avatar · 60 FPS</span>
+        <span class="pill" id="secPill">🔒 RED BLOQUEADA</span>
+      </div>
+      <div class="stage-actions">
+        <button class="btn sm" id="btnBackAvatar" style="background:rgba(15,23,42,0.82)">🧑 Avatar</button>
+        <button class="btn sm ok" id="btnSnapStage" style="background:rgba(5,150,105,0.85)">📸 Foto HD</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tabScenes">👁️ Escenas</button>
+      <button class="tab-btn" data-tab="tabCode">💻 Código</button>
+      <button class="tab-btn" data-tab="tabVoice">🎙️ Voz</button>
+      <button class="tab-btn" data-tab="tabBrain">🧠 .KORA</button>
+    </div>
+
+    <div class="tab-body">
+      <!-- PESTAÑA 1: CÁMARA / IMÁGENES -> ONDAS FASORIALES + MEMORIA DE ESCENAS + OCR -->
+      <div class="tab-pane active" id="tabScenes">
+        <div class="card">
+          <h4>Traducir Cámara / Imagen → Ondas Fasoriales</h4>
+          <video id="camVideo" autoplay playsinline muted></video>
+          <div class="preview-split">
+            <canvas class="mini-vis" id="camPreview" width="160" height="84" title="Imagen / Cámara actual"></canvas>
+            <canvas class="mini-vis" id="wavePreview" width="160" height="84" title="Ondas Fasoriales 2D->1D"></canvas>
+          </div>
+          <div class="grid2">
+            <button class="btn primary sm" id="btnToggleCam">📷 Encender Cámara</button>
+            <button class="btn sm" id="btnUploadImg">🖼️ Subir Imagen</button>
+            <button class="btn sm" id="btnDemoScene">🎨 Escena Demo</button>
+            <button class="btn sm" id="btnOcrImg">📝 Leer Texto OCR</button>
+          </div>
+          <input type="file" id="fileImg" accept="image/*" style="display:none" />
+          <div class="row">
+            <input type="text" id="sceneNameIn" placeholder="Nombre (ej. escritorio, playa)" style="flex:1" />
+            <button class="btn ok sm" id="btnMemorizeScene">🧠 Memorizar</button>
+          </div>
+          <div class="row">
+            <button class="btn purple sm" id="btnRecognizeScene" style="flex:1">🔍 Reconocer Qué Veo</button>
+            <button class="btn sm" id="btnProject3D" style="flex:1">✨ Proyectar en 3D</button>
+          </div>
+          <div class="hint" id="visionStatus">Sube una foto, pega con Ctrl+V o enciende tu cámara: Kora la traduce a 64 ondas fasoriales (256 B) y la memoriza.</div>
+        </div>
+
+        <div class="card">
+          <h4>Escenas Memorizadas en Ondas (<span id="sceneCount">0</span>)</h4>
+          <div class="list-box" id="scenesList">
+            <div class="hint">Aún no memorizaste escenas. Prueba "🎨 Escena Demo" o sube una foto y pulsa Memorizar.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 2: ENSEÑAR A PROGRAMAR Y AYUDA DE CÓDIGO -->
+      <div class="tab-pane" id="tabCode">
+        <div class="card">
+          <h4>Enséñame a Programar (Phasor / JS / Py / C)</h4>
+          <div class="grid2">
+            <input type="text" id="codeTitle" placeholder="Título (ej. Sensor PID)" />
+            <select id="codeLang">
+              <option value="phasor">PhasorLang (.ph)</option>
+              <option value="javascript">JavaScript</option>
+              <option value="python">Python</option>
+              <option value="c99">C99 / Embebido</option>
+            </select>
+          </div>
+          <input type="text" id="codeTags" placeholder="Palabras clave (ej. pid, robot, motor, cero gc)" />
+          <textarea class="code-in" id="codeBody" placeholder="// Escribe o pega el código que quieres que Kora aprenda..."></textarea>
+          <div class="row">
+            <button class="btn ok sm" id="btnTeachCode" style="flex:1">🎓 Enseñar Código</button>
+            <button class="btn sm" id="btnLoadCodeFile">📂 Archivo</button>
+            <input type="file" id="fileCode" accept=".ph,.js,.py,.c,.h,.txt,.md" style="display:none" />
+          </div>
+          <div class="hint" id="codeStatus">Kora ya conoce 4 patrones base Zero-GC. Todo lo que le enseñes aquí lo usará al instante para ayudarte en el chat.</div>
+        </div>
+
+        <div class="card">
+          <h4>Lecciones de Código Aprendidas (<span id="codeCount">4</span>)</h4>
+          <div class="list-box" id="codeList"></div>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 3: APRENDIZAJE DE VOZ .PHV DIRECTO EN EL CHAT -->
+      <div class="tab-pane" id="tabVoice">
+        <div class="card">
+          <h4>Voz del Agente y Roles (5 Tonos)</h4>
+          <div class="grid2">
+            <select id="voiceEngineSel">
+              <option value="tts">🗣️ Voz Española (Sistema)</option>
+              <option value="phv">🎙️ Mi Voz Aprendida (.PHV)</option>
+              <option value="silent">🔇 Silencio</option>
+            </select>
+            <select id="roleSel">
+              <option value="amigo">🤝 Amigo</option>
+              <option value="hermano">🧑 Hermano</option>
+              <option value="hija">👧 Hija</option>
+              <option value="turista">🧭 Turista</option>
+              <option value="cientifico">🔬 Científico</option>
+            </select>
+          </div>
+          <div class="hint" id="voiceInfo">Banco .PHV local: 0 palabras. Puedes enseñar palabras aquí mismo durante el chat.</div>
+        </div>
+
+        <div class="card">
+          <h4>Enseñar Palabra de Voz Aquí (Sin Servidores)</h4>
+          <input type="text" id="quickVoiceWord" placeholder="Palabra o sílaba (ej. hola, mamá, ,)" />
+          <div class="row">
+            <button class="btn danger sm" id="btnRecWord" style="flex:1">🔴 Grabar Mic</button>
+            <button class="btn sm" id="btnTestPhv">▶ Probar</button>
+          </div>
+          <div class="grid2">
+            <button class="btn sm" id="btnLoadPhv">📂 Cargar .PHV</button>
+            <button class="btn sm" id="btnSavePhv">💾 Guardar .PHV</button>
+          </div>
+          <input type="file" id="filePhv" accept=".phv" style="display:none" />
+          <div class="hint">Tip: en <code>file://</code> Chrome limita el micrófono por seguridad; si quieres grabar en vivo abre <code>INICIAR_KORA_OMNIA.bat</code> o carga tu <code>.phv</code>.</div>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 4: CEREBRO .PHM + BÓVEDA CIFRADA POST-CUÁNTICA .KORA -->
+      <div class="tab-pane" id="tabBrain">
+        <div class="card">
+          <h4>Cerebro Neuronal Local (.PHM · WASM SIMD)</h4>
+          <button class="btn primary sm" id="btnLoadPhm">🧠 Cargar kora_mind_0.5b/1.5b_es.phm</button>
+          <input type="file" id="filePhm" accept=".phm" style="display:none" />
+          <div class="hint" id="phmStatus">Modo Rápido Activo (Memoria Código + Ondas + Matemáticas). Carga un .PHM para conversación libre con LLM local.</div>
+        </div>
+
+        <div class="card">
+          <h4>Bóveda Cifrada Post-Cuántica (.KORA)</h4>
+          <input type="password" id="vaultPass" value="kora-omnia-local" placeholder="Clave secreta local (ChaCha20-256)" />
+          <div class="grid2">
+            <button class="btn ok sm" id="btnExportKora">🔐 Exportar .KORA</button>
+            <button class="btn sm" id="btnImportKora">🔓 Importar .KORA</button>
+          </div>
+          <input type="file" id="fileKora" accept=".kora" style="display:none" />
+          <div class="hint" id="vaultStatus">Guarda escenas (ondas), código aprendido y recuerdos en 1 archivo cifrado portable PC ↔ Celular.</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- PANEL DERECHO: CHAT MULTIMODAL UNIFICADO -->
+  <main class="right">
+    <div class="chat-top">
+      <div class="chat-title">🌌 KORA-OMNIA · Agente Multimodal Soberano</div>
+      <div class="row">
+        <span class="pill" id="memSummaryPill">0 escenas · 4 códigos · 0 voz</span>
+        <button class="btn danger sm" id="btnBargeIn">✋ Callar</button>
+        <button class="btn sm" id="btnClearChat">🧹 Limpiar</button>
+      </div>
+    </div>
+
+    <div class="chat-log" id="chatLog"></div>
+
+    <div class="chat-bottom">
+      <div class="quick-bar">
+        <button class="btn sm" id="qCode">💻 Ayúdame Zero-GC</button>
+        <button class="btn sm" id="qImagine">✨ Imagina Planeta</button>
+        <button class="btn sm" id="qMath">📐 Integral Exacta</button>
+        <button class="btn sm" id="qMemory">👁️ ¿Qué escenas sabes?</button>
+      </div>
+      <div class="input-row">
+        <input type="text" id="chatInput" placeholder="Habla, pide ayuda programando, di 'imagina ...' o pega una imagen (Ctrl+V)..." />
+        <button class="btn primary" id="btnSend">Enviar</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+${omniaCoreSrc}
+${safeImagSrc}
+${voiceSrc}
+${safeOcrSrc}
+${safeTransSrc}
+
+(function() {
+  // ---- 1. Instancias del Ecosistema Unificado ----
+  const sceneBank = new PhasorSceneMemoryBank();
+  const codeBank = new PhasorCodeTeacherBank(true);
+  const voiceBank = new PhasorVoiceBank(16000);
+  const ocrEngine = new PhasorOcrEngine();
+  const director = new ImaginationDirectorZeroGC();
+  let ocrTrained = false;
+
+  let phmEngine = null;
+  let phmReady = false;
+  let personalNotes = [];
+  let userActivated = false;
+  window.addEventListener('pointerdown', () => { userActivated = true; }, { once: true });
+  window.addEventListener('keydown', () => { userActivated = true; }, { once: true });
+
+  // ---- 2. Motor GPU 3D Vivo (Avatar + Imaginación Continua a 60 FPS) ----
+  const glCanvas = document.getElementById('avatarGl');
+  const gl = glCanvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
+  let glProg = null, uRes, uTime, uOrbit, uZoom, uVoiceAmp, uMouthOpen, uStateLoc;
+  let orbitX = 0.0, orbitY = 0.04, zoom = 1.0, dragging = false, lastMX = 0, lastMY = 0;
+  let currentT = 0.0, lastPerf = performance.now();
+  let voiceAmp = 0.0, mouthOpen = 0.0, isSpeaking = false;
+  let customSceneOverride = null; // Float32Array(32) cuando proyecta una escena memorizada en ondas!
+  let fpsFrames = 0, fpsLast = performance.now();
+  let currentStageLabel = '🧑 Kora Avatar';
+
+  if (gl) {
+    const vs = '#version 300 es\\nconst vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));void main(){gl_Position=vec4(P[gl_VertexID],0,1);}';
+    const fs = emitImaginationGlsl300();
+    const compile = (type, src) => {
+      const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      return sh;
+    };
+    glProg = gl.createProgram();
+    gl.attachShader(glProg, compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(glProg, compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(glProg);
+    gl.useProgram(glProg);
+    uRes = gl.getUniformLocation(glProg, 'uRes');
+    uTime = gl.getUniformLocation(glProg, 'uTime');
+    uOrbit = gl.getUniformLocation(glProg, 'uOrbit');
+    uZoom = gl.getUniformLocation(glProg, 'uZoom');
+    uVoiceAmp = gl.getUniformLocation(glProg, 'uVoiceAmp');
+    uMouthOpen = gl.getUniformLocation(glProg, 'uMouthOpen');
+    uStateLoc = gl.getUniformLocation(glProg, 'uState[0]');
+    gl.bindVertexArray(gl.createVertexArray());
+  }
+
+  function showAvatarMode() {
+    customSceneOverride = null;
+    const tl = compileStoryToTimeline('Hola amigo, soy tu avatar Kora feliz y atento en el cosmos estelar.');
+    director.loadTimeline(tl);
+    currentT = 0.0;
+    orbitX = 0; orbitY = 0.04; zoom = 1.0;
+    currentStageLabel = '🧑 Kora Avatar';
+  }
+
+  function showImaginedPrompt(promptText, label) {
+    customSceneOverride = null;
+    const tl = compileStoryToTimeline(promptText);
+    director.loadTimeline(tl);
+    currentT = 0.0;
+    orbitX = 0; orbitY = 0.06; zoom = 1.0;
+    currentStageLabel = label || ('✨ ' + tl.scenes[0].tags.subject);
+  }
+
+  function showMemorizedWaveScene(sceneObj) {
+    customSceneOverride = new Float32Array(sceneObj.scene32);
+    orbitX = 0; orbitY = 0.08; zoom = 1.0;
+    currentStageLabel = '👁️ ' + sceneObj.name;
+  }
+
+  function resizeGl() {
+    if (!gl) return;
+    const r = glCanvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const w = Math.max(200, Math.floor(r.width * dpr));
+    const h = Math.max(150, Math.floor(r.height * dpr));
+    if (glCanvas.width !== w || glCanvas.height !== h) { glCanvas.width = w; glCanvas.height = h; }
+  }
+  window.addEventListener('resize', resizeGl);
+
+  function renderGlLoop(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - lastPerf) / 1000));
+    lastPerf = now;
+    currentT += dt;
+
+    if (isSpeaking) {
+      const target = 0.32 + 0.58 * Math.abs(Math.sin(now * 0.016) * Math.cos(now * 0.009));
+      voiceAmp = voiceAmp * 0.72 + target * 0.28;
+      mouthOpen = mouthOpen * 0.62 + target * 0.38;
+    } else {
+      voiceAmp *= 0.82;
+      mouthOpen *= 0.80;
+    }
+
+    if (gl && glProg) {
+      let stateVec;
+      if (customSceneOverride) {
+        stateVec = customSceneOverride;
+      } else {
+        director.evaluateAtMsZeroGC(Math.floor((currentT % Math.max(1, director.totalDuration)) * 1000));
+        stateVec = director.currentState;
+      }
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      gl.uniform2f(uRes, glCanvas.width, glCanvas.height);
+      gl.uniform1f(uTime, currentT);
+      gl.uniform2f(uOrbit, orbitX, orbitY);
+      gl.uniform1f(uZoom, zoom);
+      gl.uniform1f(uVoiceAmp, voiceAmp);
+      gl.uniform1f(uMouthOpen, mouthOpen);
+      gl.uniform1fv(uStateLoc, stateVec);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    fpsFrames++;
+    if (now - fpsLast >= 700) {
+      const fps = Math.round((fpsFrames * 1000) / (now - fpsLast));
+      document.getElementById('stageModePill').textContent = currentStageLabel + ' · ' + fps + ' FPS';
+      fpsFrames = 0; fpsLast = now;
+    }
+    requestAnimationFrame(renderGlLoop);
+  }
+
+  glCanvas.addEventListener('pointerdown', (e) => { dragging = true; lastMX = e.clientX; lastMY = e.clientY; });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    orbitX += (e.clientX - lastMX) * 0.008;
+    orbitY = Math.max(-0.55, Math.min(0.65, orbitY + (e.clientY - lastMY) * 0.006));
+    lastMX = e.clientX; lastMY = e.clientY;
+  });
+  window.addEventListener('pointerup', () => { dragging = false; });
+  glCanvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    zoom = Math.max(0.55, Math.min(1.85, zoom + e.deltaY * 0.0008));
+  }, { passive: false });
+
+  // ---- 3. Persistencia Local IndexedDB (0 Servidores) ----
+  const IDB_NAME = 'KoraOmniaSovereignDB';
+  function saveStateToIdb() {
+    try {
+      const vaultBytes = exportKoraVaultBinary(sceneBank, codeBank, personalNotes, 'kora-omnia-auto');
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('kv');
+      req.onsuccess = () => {
+        const tx = req.result.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put(vaultBytes, 'vault_v1');
+      };
+    } catch (_) {}
+    refreshSummaryPills();
+  }
+
+  function loadStateFromIdb() {
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('kv');
+      req.onsuccess = () => {
+        const tx = req.result.transaction('kv', 'readonly');
+        const g = tx.objectStore('kv').get('vault_v1');
+        g.onsuccess = () => {
+          if (g.result && g.result.length > 38) {
+            try {
+              const data = importKoraVaultBinary(new Uint8Array(g.result), 'kora-omnia-auto');
+              sceneBank.scenes = data.scenes;
+              if (data.codeLessons && data.codeLessons.length > 0) codeBank.lessons = data.codeLessons;
+              personalNotes = data.notes || [];
+              renderScenesList();
+              renderCodeList();
+              refreshSummaryPills();
+            } catch (_) {}
+          }
+        };
+      };
+    } catch (_) {}
+  }
+
+  function refreshSummaryPills() {
+    document.getElementById('sceneCount').textContent = sceneBank.scenes.length;
+    document.getElementById('codeCount').textContent = codeBank.lessons.length;
+    document.getElementById('memSummaryPill').textContent =
+      sceneBank.scenes.length + ' escenas · ' + codeBank.lessons.length + ' códigos · ' + voiceBank.units.size + ' voz';
+    document.getElementById('voiceInfo').textContent =
+      'Banco .PHV local: ' + voiceBank.units.size + ' palabras/sílabas listas.';
+  }
+
+  // ---- 4. Visión: Cámara / Imagen -> Ondas Fasoriales + Osciloscopio + OCR ----
+  const camVideo = document.getElementById('camVideo');
+  const camCanvas = document.getElementById('camPreview');
+  const camCtx = camCanvas.getContext('2d', { willReadFrequently: true });
+  const waveCanvas = document.getElementById('wavePreview');
+  const waveCtx = waveCanvas.getContext('2d');
+  const hiResCanvas = document.createElement('canvas');
+  const hiResCtx = hiResCanvas.getContext('2d', { willReadFrequently: true });
+  let camStream = null;
+  let camTimer = 0;
+  let hasVisualFrame = false;
+  const liveWaveScratch = new Float32Array(VISUAL_WAVE_DIM);
+
+  function drawVisualWaveOscilloscope(waveform64, palette) {
+    const w = waveCanvas.width, h = waveCanvas.height;
+    waveCtx.fillStyle = '#060a12';
+    waveCtx.fillRect(0, 0, w, h);
+    // Franjas de paleta detectada (cielo / horizonte / suelo) al fondo
+    const c1 = 'rgb(' + Math.round(palette[0]*255) + ',' + Math.round(palette[1]*255) + ',' + Math.round(palette[2]*255) + ')';
+    const c2 = 'rgb(' + Math.round(palette[3]*255) + ',' + Math.round(palette[4]*255) + ',' + Math.round(palette[5]*255) + ')';
+    const c3 = 'rgb(' + Math.round(palette[6]*255) + ',' + Math.round(palette[7]*255) + ',' + Math.round(palette[8]*255) + ')';
+    waveCtx.globalAlpha = 0.25;
+    waveCtx.fillStyle = c1; waveCtx.fillRect(0, 0, w, h / 3);
+    waveCtx.fillStyle = c2; waveCtx.fillRect(0, h / 3, w, h / 3);
+    waveCtx.fillStyle = c3; waveCtx.fillRect(0, (2 * h) / 3, w, h / 3);
+    waveCtx.globalAlpha = 1.0;
+
+    // Eje central
+    waveCtx.strokeStyle = 'rgba(148,163,184,0.22)';
+    waveCtx.beginPath(); waveCtx.moveTo(0, h * 0.5); waveCtx.lineTo(w, h * 0.5); waveCtx.stroke();
+
+    // Onda fasorial 1D viva
+    waveCtx.strokeStyle = '#38bdf8';
+    waveCtx.lineWidth = 2.0;
+    waveCtx.beginPath();
+    for (let i = 0; i < 64; i++) {
+      const x = (i / 63) * w;
+      const y = h * 0.5 - waveform64[i] * (h * 0.40);
+      if (i === 0) waveCtx.moveTo(x, y); else waveCtx.lineTo(x, y);
+    }
+    waveCtx.stroke();
+  }
+
+  function analyzeCurrentPreviewFrame() {
+    const img = camCtx.getImageData(0, 0, camCanvas.width, camCanvas.height);
+    sceneBank.encoder.encodeRgbaZeroGC(img.data, camCanvas.width, camCanvas.height, liveWaveScratch);
+    drawVisualWaveOscilloscope(sceneBank.encoder.waveform64, sceneBank.encoder.palette);
+    hasVisualFrame = true;
+    return img;
+  }
+
+  function loadVisualImageElement(imgEl, autoCheckMemory = true) {
+    hiResCanvas.width = Math.min(1024, imgEl.width || 320);
+    hiResCanvas.height = Math.min(768, Math.round(hiResCanvas.width * ((imgEl.height || 240) / (imgEl.width || 320))));
+    hiResCtx.drawImage(imgEl, 0, 0, hiResCanvas.width, hiResCanvas.height);
+    camCtx.drawImage(imgEl, 0, 0, camCanvas.width, camCanvas.height);
+    const frame = analyzeCurrentPreviewFrame();
+    if (autoCheckMemory && sceneBank.scenes.length > 0) {
+      const idx = sceneBank.recognizeRgbaZeroGC(frame.data, camCanvas.width, camCanvas.height);
+      const sim = sceneBank._lastBestSim;
+      if (idx >= 0 && sim >= 0.84) {
+        const sc = sceneBank.scenes[idx];
+        document.getElementById('visionStatus').textContent =
+          '🎯 ¡Reconozco esta escena!: "' + sc.name + '" (similitud ' + (sim * 100).toFixed(1) + '%).';
+        addChatMessage('kora', '👁️ Traduje tu imagen a 64 ondas fasoriales y la reconocí: se parece un **' + (sim * 100).toFixed(1) + '%** a tu escena memorizada "' + sc.name + '".', 'Memoria Visual de Ondas');
+        showMemorizedWaveScene(sc);
+        return;
+      }
+    }
+    document.getElementById('visionStatus').textContent = '🌊 Imagen traducida a 64 ondas fasoriales (256 B). Ponle nombre y pulsa Memorizar.';
+  }
+
+  function loadDemoVisualScene(variant) {
+    const w = camCanvas.width, h = camCanvas.height;
+    const g = camCtx.createLinearGradient(0, 0, 0, h);
+    if (variant === 0) {
+      g.addColorStop(0, '#1e3a8a'); g.addColorStop(0.5, '#f59e0b'); g.addColorStop(1, '#0c4a6e');
+      camCtx.fillStyle = g; camCtx.fillRect(0, 0, w, h);
+      camCtx.fillStyle = '#fef08a'; camCtx.beginPath(); camCtx.arc(w * 0.5, h * 0.45, 16, 0, Math.PI * 2); camCtx.fill();
+      document.getElementById('sceneNameIn').value = 'Atardecer en el mar';
+    } else {
+      g.addColorStop(0, '#020617'); g.addColorStop(0.55, '#1e1b4b'); g.addColorStop(1, '#0f172a');
+      camCtx.fillStyle = g; camCtx.fillRect(0, 0, w, h);
+      camCtx.fillStyle = '#38bdf8'; camCtx.beginPath(); camCtx.arc(w * 0.5, h * 0.48, 22, 0, Math.PI * 2); camCtx.fill();
+      camCtx.strokeStyle = '#a78bfa'; camCtx.lineWidth = 3;
+      camCtx.beginPath(); camCtx.ellipse(w * 0.5, h * 0.48, 42, 12, 0.3, 0, Math.PI * 2); camCtx.stroke();
+      document.getElementById('sceneNameIn').value = 'Planeta nocturno';
+    }
+    hiResCanvas.width = w; hiResCanvas.height = h;
+    hiResCtx.drawImage(camCanvas, 0, 0);
+    analyzeCurrentPreviewFrame();
+    document.getElementById('visionStatus').textContent = '🌊 Escena demo traducida a ondas fasoriales. Pulsa 🧠 Memorizar o ✨ Proyectar en 3D.';
+  }
+  let demoToggle = 0;
+
+  function renderScenesList() {
+    const box = document.getElementById('scenesList');
+    if (sceneBank.scenes.length === 0) {
+      box.innerHTML = '<div class="hint">Aún no memorizaste escenas. Sube una imagen, prende tu cámara o usa "Escena Demo".</div>';
+      return;
+    }
+    box.innerHTML = '';
+    sceneBank.scenes.forEach((sc) => {
+      const el = document.createElement('div');
+      el.className = 'list-item';
+      el.innerHTML = '<div><strong>👁️ ' + escapeHtml(sc.name) + '</strong><div class="sub">64 ondas · 256 B · clic para re-imaginar 3D</div></div><span style="color:var(--accent)">▶ 3D</span>';
+      el.onclick = () => {
+        showMemorizedWaveScene(sc);
+        drawVisualWaveOscilloscope(sc.wavePreview64, [sc.scene32[10],sc.scene32[11],sc.scene32[12], sc.scene32[13],sc.scene32[14],sc.scene32[15], sc.scene32[19],sc.scene32[20],sc.scene32[21]]);
+        document.getElementById('visionStatus').textContent = '✨ Re-imaginando escena memorizada "' + sc.name + '" en el visor 3D GPU.';
+      };
+      box.appendChild(el);
+    });
+  }
+
+  // ---- 5. Enseñar Código y Ayuda de Programación ----
+  function renderCodeList() {
+    const box = document.getElementById('codeList');
+    box.innerHTML = '';
+    codeBank.lessons.forEach((l) => {
+      const el = document.createElement('div');
+      el.className = 'list-item';
+      el.innerHTML = '<div><strong>💻 ' + escapeHtml(l.title) + '</strong><div class="sub">' + escapeHtml(l.lang) + ' · ' + escapeHtml(l.tags.slice(0, 42)) + '</div></div><span style="color:var(--ok)">Usar</span>';
+      el.onclick = () => {
+        document.getElementById('chatInput').value = 'Ayúdame a programar usando: ' + l.title;
+        handleUserSend();
+      };
+      box.appendChild(el);
+    });
+  }
+
+  // ---- 6. Voz .PHV / Sistema + Barge-In ----
+  let audioCtx = null, activeAudio = null, mediaRec = null, recStream = null, recAudioChunks = [];
+  function stopSpeaking() {
+    isSpeaking = false;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (activeAudio) { try { activeAudio.stop(); } catch (_) {} activeAudio = null; }
+  }
+
+  function speakText(text) {
+    stopSpeaking();
+    const mode = document.getElementById('voiceEngineSel').value;
+    if (mode === 'silent' || !text || !userActivated) return;
+    const clean = text.replace(/\`\`\`[\\s\\S]*?\`\`\`/g, ' Te dejé el código listo en pantalla. ').replace(/[*#\`]/g, '').slice(0, 320);
+
+    if (mode === 'phv' && voiceBank.units.size > 0) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const role = document.getElementById('roleSel').value || 'amigo';
+        const synth = voiceBank.synthesizeSentence(clean, role);
+        const buf = audioCtx.createBuffer(1, synth.pcm.length, voiceBank.sampleRate);
+        buf.getChannelData(0).set(synth.pcm);
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf; src.connect(audioCtx.destination);
+        activeAudio = src; isSpeaking = true;
+        src.onended = () => { isSpeaking = false; activeAudio = null; };
+        src.start();
+        return;
+      } catch (_) {}
+    }
+
+    if ('speechSynthesis' in window) {
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = 'es-ES';
+      const role = document.getElementById('roleSel').value;
+      u.pitch = role === 'hija' ? 1.32 : (role === 'hermano' ? 0.85 : 1.0);
+      u.rate = 1.02;
+      u.onstart = () => { isSpeaking = true; };
+      u.onend = () => { isSpeaking = false; };
+      u.onerror = () => { isSpeaking = false; };
+      isSpeaking = true;
+      window.speechSynthesis.speak(u);
+    }
+  }
+
+  // ---- 7. Corteza Matemática Exacta (Simpsons adaptativo / expresiones seguras) ----
+  function tryExactMathCortex(q) {
+    const low = q.toLowerCase();
+    const mInt = low.match(/integral\\s+(?:de\\s+)?([a-z0-9_+\\-*/^().\\s]+?)\\s+(?:de|desde|entre)\\s+([-0-9.]+)\\s+(?:a|hasta|y)\\s+([-0-9.]+)/i);
+    if (mInt) {
+      const exprRaw = mInt[1].trim();
+      const a = parseFloat(mInt[2]), b = parseFloat(mInt[3]);
+      if (isFinite(a) && isFinite(b)) {
+        const jsExpr = exprRaw
+          .replace(/-\\s*([a-z0-9.]+)\\s*\\^\\s*([a-z0-9.]+)/gi, '-($1**$2)')
+          .replace(/\\^/g, '**')
+          .replace(/\\b(sin|cos|tan|exp|log|sqrt|abs)\\b/g, 'Math.$1')
+          .replace(/\\bpi\\b/g, 'Math.PI');
+        if (/^[0-9xMath.\\s+\\-*/()a-zA-Z]+$/.test(jsExpr)) {
+          try {
+            const fn = new Function('x', 'return ' + jsExpr + ';');
+            const N = 200;
+            const h = (b - a) / N;
+            let s = fn(a) + fn(b);
+            for (let i = 1; i < N; i++) s += (i & 1 ? 4 : 2) * fn(a + i * h);
+            const val = (s * h) / 3.0;
+            if (isFinite(val)) {
+              return '[VERIFICADO] Corteza Matemática Exacta: ∫[' + a + ', ' + b + '] (' + exprRaw + ') dx = ' + val.toFixed(8);
+            }
+          } catch (_) {}
+        }
+      }
+    }
+    const mCalc = low.match(/(?:calcula|cuanto es|cuánto es)\\s+([0-9.+\\-*/()\\s^]+)/i);
+    if (mCalc) {
+      const raw = mCalc[1].trim();
+      const safe = raw.replace(/\\^/g, '**');
+      if (/^[0-9.+\\-*/()\\s]+$/.test(safe)) {
+        try {
+          const val = new Function('return (' + safe + ');')();
+          if (isFinite(val)) return '[VERIFICADO] Resultado exacto de ' + raw + ' = ' + val;
+        } catch (_) {}
+      }
+    }
+    return null;
+  }
+
+  // ---- 8. Renderizado de Chat Multimodal ----
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function formatRichText(text) {
+    const parts = String(text).split(/(\`\`\`[\\s\\S]*?\`\`\`)/g);
+    return parts.map((p) => {
+      if (p.startsWith('\`\`\`') && p.endsWith('\`\`\`')) {
+        const inner = p.slice(3, -3).replace(/^[a-zA-Z0-9_]+\\n/, '');
+        const id = 'cb_' + Math.random().toString(36).slice(2, 8);
+        return '<pre><button class="copy-code-btn" data-copy="' + id + '">📋 Copiar</button><code id="' + id + '">' + escapeHtml(inner) + '</code></pre>';
+      }
+      return escapeHtml(p).replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>');
+    }).join('');
+  }
+
+  function addChatMessage(who, text, metaText) {
+    const log = document.getElementById('chatLog');
+    const div = document.createElement('div');
+    div.className = 'msg ' + who;
+    div.innerHTML = formatRichText(text) + (metaText ? '<div class="meta">' + escapeHtml(metaText) + '</div>' : '');
+    log.appendChild(div);
+    div.querySelectorAll('.copy-code-btn').forEach(btn => {
+      btn.onclick = () => {
+        const codeEl = document.getElementById(btn.dataset.copy);
+        if (codeEl && navigator.clipboard) navigator.clipboard.writeText(codeEl.textContent);
+        btn.textContent = '✅ Copiado';
+        setTimeout(() => { btn.textContent = '📋 Copiar'; }, 1200);
+      };
+    });
+    requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
+    return div;
+  }
+
+  async function handleUserSend() {
+    const inp = document.getElementById('chatInput');
+    const q = inp.value.trim();
+    if (!q) return;
+    inp.value = '';
+    const role = document.getElementById('roleSel').value;
+    addChatMessage('user', q, '[ROL: ' + role.toUpperCase() + ']');
+
+    const low = q.toLowerCase();
+
+    // A. Comandos de Imaginación 3D o Recuerdo de Escenas Memorizadas
+    if (/^(imagina|dibuja|muestra|muéstrame|proyecta|recuerda la escena|ver escena)/i.test(low) || low.includes('escenas sabes') || low.includes('escenas memoriz')) {
+      if (low.includes('escenas sabes') || low.includes('escenas memoriz')) {
+        const list = sceneBank.scenes.length > 0
+          ? sceneBank.scenes.map((s, i) => (i + 1) + '. **' + s.name + '** (64 ondas fasoriales)').join('\\n')
+          : 'Todavía no me has enseñado escenas. Ve a la pestaña **👁️ Escenas**, sube una foto o pulsa **🎨 Escena Demo** y luego **🧠 Memorizar**.';
+        const resp = '👁️ Estas son las escenas que tengo memorizadas en ondas fasoriales:\\n' + list;
+        addChatMessage('kora', resp, 'Memoria Visual de Ondas');
+        speakText(resp);
+        return;
+      }
+      const matchedScene = sceneBank.findByTextQuery(q);
+      if (matchedScene) {
+        showMemorizedWaveScene(matchedScene);
+        const resp = '✨ Reconstruyendo en el visor 3D tu escena memorizada **"' + matchedScene.name + '"** desde sus 64 ondas fasoriales (256 B).';
+        addChatMessage('kora', resp, 'Re-Imaginación desde Ondas · 60 FPS GPU');
+        speakText(resp);
+        return;
+      }
+      showImaginedPrompt(q, '✨ Imaginación 3D');
+      const resp = '✨ Imaginando en tiempo real en tu GPU: **' + q + '**. Puedes arrastrar el visor 3D para orbitar o pulsar 📸 Foto HD.';
+      addChatMessage('kora', resp, 'Phasor Imaginación GPU · 128 B/frame');
+      speakText(resp);
+      return;
+    }
+
+    // B. Corteza Matemática Exacta
+    const mathAns = tryExactMathCortex(q);
+    if (mathAns) {
+      addChatMessage('kora', mathAns, 'Corteza Matemática Exacta · 0% alucinación');
+      speakText(mathAns);
+      return;
+    }
+
+    // C. Asistencia de Programación usando tus Lecciones Enseñadas!
+    const isCodeAsk = /(program|código|codigo|bucle|funcion|función|zero-gc|zerogc|phasor|soa|shader|script|ayúdame a|ayudame a|cómo hago|como hago|clase|algoritmo)/i.test(low);
+    const codeHits = codeBank.searchLessons(q, 2);
+    if (isCodeAsk && codeHits.length > 0 && !phmReady) {
+      const top = codeHits[0].lesson;
+      const resp =
+        '💻 Revisé lo que me enseñaste sobre programación y encontré **' + top.title + '** (' + top.lang + '):\\n' +
+        top.explanation + '\\n\`\`\`' + top.lang + '\\n' + top.code + '\\n\`\`\`' +
+        (codeHits.length > 1 ? '\\nTambién tengo relacionado: **' + codeHits[1].lesson.title + '**. ¿Quieres adaptarlo a tu proyecto?' : '');
+      addChatMessage('kora', resp, 'Co-Programador Evolutivo (' + codeBank.lessons.length + ' lecciones)');
+      speakText('Encontré tu patrón de ' + top.title + '. Te dejé el código listo para copiar en pantalla.');
+      return;
+    }
+
+    // D. Guardia anti-alucinación para preguntas personales privadas
+    if (/(cuantos anos tengo|cuántos años tengo|mi edad|como me llamo|cómo me llamo|donde vivo|dónde vivo|mi contrasena|mi contraseña)/i.test(low)) {
+      const resp = '[NO LO SÉ] No tengo ese dato personal guardado en mi memoria local y prefiero ser honesto antes que inventar. Si deseas que lo recuerde, dímelo y lo guardo cifrado en tu bóveda .KORA.';
+      addChatMessage('kora', resp, 'Honestidad Radical Kora-Omnia');
+      speakText(resp);
+      return;
+    }
+
+    // E. Si cargaste un cerebro neuronal .PHM -> Generar respuesta fluida enriquecida con tus lecciones de código y escenas!
+    if (phmReady && phmEngine) {
+      const msgDiv = addChatMessage('kora', '⏳ Pensando en WASM SIMD...', 'Cerebro .PHM Local');
+      let ctxExtra = '';
+      if (codeHits.length > 0) {
+        ctxExtra += '\\nReferencia de código enseñada por el usuario (' + codeHits[0].lesson.title + '):\\n' + codeHits[0].lesson.code.slice(0, 320);
+      }
+      if (sceneBank.scenes.length > 0) {
+        ctxExtra += '\\nEscenas visuales memorizadas: ' + sceneBank.scenes.map(s => s.name).join(', ') + '.';
+      }
+      const sysPrompt = 'Eres Kora, asistente multimodal honesto y amable en rol ' + role + '. Responde breve en español.' + ctxExtra;
+      const fullPrompt = '<|im_start|>system\\n' + sysPrompt + '<|im_end|>\\n<|im_start|>user\\n' + q + '<|im_end|>\\n<|im_start|>assistant\\n';
+      let out = '';
+      try {
+        await phmEngine.generateStream(fullPrompt, {
+          maxNewTokens: 120,
+          temperature: 0.35,
+          onToken: (piece) => {
+            out += piece;
+            msgDiv.innerHTML = formatRichText(out) + '<div class="meta">Cerebro .PHM Soberano (0 Servidores)</div>';
+            const log = document.getElementById('chatLog');
+            log.scrollTop = log.scrollHeight;
+          }
+        });
+        speakText(out);
+      } catch (err) {
+        msgDiv.innerHTML = formatRichText('⚠️ Error .PHM: ' + err.message);
+      }
+      return;
+    }
+
+    // F. Respuesta local rápida (sin .PHM cargado todavía)
+    let fallback;
+    if (/^(hola|buenas|hey|saludos|que tal|qué tal)/i.test(low)) {
+      fallback = '¡Hola! Soy **Kora-Omnia**, tu agente multimodal 100% local. Ya tengo activas **' + sceneBank.scenes.length + ' escenas en ondas**, **' + codeBank.lessons.length + ' lecciones de programación**, **Avatar 3D + Imaginación GPU** y **Ojo OCR**. Puedes enseñarme una foto, una escena con tu cámara, un bloque de código o cargar tu cerebro .phm cuando quieras charlar libremente.';
+    } else {
+      fallback = 'Entendí tu mensaje. En modo ligero sin .phm puedo ayudarte de inmediato con: **programación** (usando tus lecciones en 💻 Código), **imaginar escenas 3D** (di "imagina ..."), **memorizar o reconocer fotos/cámara en ondas** (pega con Ctrl+V o usa 👁️ Escenas) y **cálculo exacto** (integrales). Si deseas conversación abierta general, carga tu archivo .phm en la pestaña **🧠 .KORA**.';
+    }
+    addChatMessage('kora', fallback, 'Kora-Omnia Local · 0 Servidores');
+    speakText(fallback);
+  }
+
+  // ---- 9. Eventos de Pestañas y Controles ----
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    };
+  });
+
+  document.getElementById('btnBackAvatar').onclick = showAvatarMode;
+  document.getElementById('btnSnapStage').onclick = () => {
+    if (!gl) return;
+    const pw = glCanvas.width, ph = glCanvas.height;
+    glCanvas.width = 1920; glCanvas.height = 1080;
+    gl.viewport(0, 0, 1920, 1080);
+    gl.uniform2f(uRes, 1920, 1080);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const url = glCanvas.toDataURL('image/png');
+    glCanvas.width = pw; glCanvas.height = ph;
+    const a = document.createElement('a'); a.href = url; a.download = 'kora_omnia_1080p.png'; a.click();
+  };
+
+  // Cámara en vivo -> Ondas Fasoriales en tiempo real
+  document.getElementById('btnToggleCam').onclick = async () => {
+    const btn = document.getElementById('btnToggleCam');
+    if (camStream) {
+      camStream.getTracks().forEach(t => t.stop());
+      camStream = null; clearInterval(camTimer);
+      btn.textContent = '📷 Encender Cámara';
+      document.getElementById('visionStatus').textContent = 'Cámara apagada.';
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      document.getElementById('visionStatus').textContent = '⚠️ Para cámara en vivo abre con INICIAR_KORA_OMNIA.bat (localhost). Aquí puedes subir/pegar imágenes (Ctrl+V).';
+      return;
+    }
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 }, audio: false });
+      camVideo.srcObject = camStream;
+      btn.textContent = '⏹ Apagar Cámara';
+      document.getElementById('visionStatus').textContent = '🟢 Cámara en vivo traduciendo fotogramas a ondas fasoriales...';
+      camTimer = setInterval(() => {
+        if (camVideo.readyState >= 2) {
+          camCtx.drawImage(camVideo, 0, 0, camCanvas.width, camCanvas.height);
+          hiResCanvas.width = camVideo.videoWidth || 320;
+          hiResCanvas.height = camVideo.videoHeight || 240;
+          hiResCtx.drawImage(camVideo, 0, 0, hiResCanvas.width, hiResCanvas.height);
+          analyzeCurrentPreviewFrame();
+        }
+      }, 120);
+    } catch (err) {
+      document.getElementById('visionStatus').textContent = '⚠️ Permiso de cámara: ' + err.message;
+    }
+  };
+
+  document.getElementById('btnUploadImg').onclick = () => document.getElementById('fileImg').click();
+  document.getElementById('fileImg').onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const img = new Image();
+    img.onload = () => { loadVisualImageElement(img, true); URL.revokeObjectURL(img.src); };
+    img.src = URL.createObjectURL(f);
+  };
+
+  window.addEventListener('paste', (ev) => {
+    const items = ev.clipboardData && ev.clipboardData.items;
+    if (!items) return;
+    for (const it of items) {
+      if (it.type && it.type.startsWith('image/')) {
+        const img = new Image();
+        img.onload = () => { loadVisualImageElement(img, true); URL.revokeObjectURL(img.src); };
+        img.src = URL.createObjectURL(it.getAsFile());
+        ev.preventDefault();
+        break;
+      }
+    }
+  });
+
+  document.getElementById('btnDemoScene').onclick = () => { loadDemoVisualScene(demoToggle++ % 2); };
+
+  document.getElementById('btnMemorizeScene').onclick = () => {
+    if (!hasVisualFrame) loadDemoVisualScene(0);
+    const name = document.getElementById('sceneNameIn').value.trim() || ('Escena ' + (sceneBank.scenes.length + 1));
+    const frame = camCtx.getImageData(0, 0, camCanvas.width, camCanvas.height);
+    const saved = sceneBank.memorizeFromRgba(name, frame.data, camCanvas.width, camCanvas.height);
+    renderScenesList();
+    saveStateToIdb();
+    showMemorizedWaveScene(saved);
+    document.getElementById('visionStatus').textContent = '✅ Escena "' + saved.name + '" memorizada en 64 ondas fasoriales (256 B) y proyectada en 3D.';
+    addChatMessage('kora', '🧠 Memoricé la escena **"' + saved.name + '"** traducida a 64 ondas fasoriales (256 bytes). Cuando quieras verla de nuevo solo dime "recuerda la escena ' + saved.name + '" o muéstrame una imagen parecida.', 'Memoria Visual Phasor');
+  };
+
+  document.getElementById('btnRecognizeScene').onclick = () => {
+    if (!hasVisualFrame) { document.getElementById('visionStatus').textContent = 'Primero carga una imagen, demo o enciende la cámara.'; return; }
+    const frame = camCtx.getImageData(0, 0, camCanvas.width, camCanvas.height);
+    const idx = sceneBank.recognizeRgbaZeroGC(frame.data, camCanvas.width, camCanvas.height);
+    if (idx < 0) {
+      document.getElementById('visionStatus').textContent = 'Todavía no hay escenas memorizadas para comparar.';
+      return;
+    }
+    const sc = sceneBank.scenes[idx];
+    const pct = (sceneBank._lastBestSim * 100).toFixed(1);
+    document.getElementById('visionStatus').textContent = '🔍 Mejor coincidencia: "' + sc.name + '" (' + pct + '% similitud en ondas).';
+    addChatMessage('kora', '🔍 Al comparar las ondas fasoriales actuales con mi memoria visual, la escena más cercana es **"' + sc.name + '"** con **' + pct + '%** de similitud.', 'Reconocimiento de Ondas · 0.0 B Heap');
+  };
+
+  document.getElementById('btnProject3D').onclick = () => {
+    if (!hasVisualFrame) loadDemoVisualScene(0);
+    analyzeCurrentPreviewFrame();
+    const tmp32 = new Float32Array(32);
+    sceneBank.encoder.paletteToSceneVector32(tmp32);
+    customSceneOverride = tmp32;
+    currentStageLabel = '🌊 Ondas → 3D Vivo';
+    document.getElementById('visionStatus').textContent = '✨ Ondas proyectadas en tiempo real al motor 3D GPU.';
+  };
+
+  document.getElementById('btnOcrImg').onclick = () => {
+    if (!hasVisualFrame) { document.getElementById('visionStatus').textContent = 'Primero sube o pega una imagen con texto.'; return; }
+    if (!ocrTrained) {
+      const tc = document.createElement('canvas');
+      ocrEngine.trainBrowserFonts(tc, ['26px Arial, sans-serif', '26px "Segoe UI", sans-serif', '26px Consolas, monospace'], OCR_CHARSET);
+      ocrEngine.trainSovereignVectorBank(OCR_CHARSET);
+      ocrTrained = true;
+    }
+    const img = hiResCtx.getImageData(0, 0, hiResCanvas.width, hiResCanvas.height);
+    const res = ocrEngine.recognizeImage(img.data, hiResCanvas.width, hiResCanvas.height, { isGray: false });
+    const txt = res.text.trim() || '(No se detectó texto legible en esta imagen)';
+    addChatMessage('kora', '📝 **Texto leído por Ojo OCR (.PHO)** en ' + res.elapsedMs + ' ms:\\n' + txt, 'Phasor OCR Cubo 3D');
+    document.getElementById('visionStatus').textContent = '📝 OCR completado en ' + res.elapsedMs + ' ms (' + res.charCount + ' caracteres).';
+  };
+
+  // Enseñar Código
+  document.getElementById('btnTeachCode').onclick = () => {
+    const title = document.getElementById('codeTitle').value.trim();
+    const lang = document.getElementById('codeLang').value;
+    const tags = document.getElementById('codeTags').value.trim();
+    const code = document.getElementById('codeBody').value.trim();
+    if (!title || !code) {
+      document.getElementById('codeStatus').textContent = '⚠️ Escribe un título y el código para enseñármelo.';
+      return;
+    }
+    const saved = codeBank.teachLesson({ title, lang, tags: tags || title, explanation: 'Lección de ' + lang + ' enseñada por ti.', code });
+    renderCodeList();
+    saveStateToIdb();
+    document.getElementById('codeTitle').value = '';
+    document.getElementById('codeTags').value = '';
+    document.getElementById('codeBody').value = '';
+    document.getElementById('codeStatus').textContent = '✅ ¡Aprendido "' + saved.title + '"! Pregúntame sobre ello en el chat.';
+    addChatMessage('kora', '💻 ¡Gracias por enseñarme **"' + saved.title + '"** (' + saved.lang + ')! Ya quedó guardado en mi memoria evolutiva de código; pídeme ayuda cuando quieras usarlo.', 'Aprendizaje de Programación');
+  };
+
+  document.getElementById('btnLoadCodeFile').onclick = () => document.getElementById('fileCode').click();
+  document.getElementById('fileCode').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    document.getElementById('codeTitle').value = f.name;
+    document.getElementById('codeTags').value = f.name.replace(/\\./g, ' ');
+    document.getElementById('codeBody').value = await f.text();
+  };
+
+  // Voz rápida en el chat (.PHV)
+  document.getElementById('btnRecWord').onclick = async () => {
+    const btn = document.getElementById('btnRecWord');
+    const word = document.getElementById('quickVoiceWord').value.trim();
+    if (!word) { document.getElementById('voiceInfo').textContent = '⚠️ Escribe primero la palabra o sílaba que vas a enseñar.'; return; }
+
+    if (mediaRec && mediaRec.state === 'recording') {
+      mediaRec.stop();
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      document.getElementById('voiceInfo').textContent = '⚠️ Para grabar por micrófono abre INICIAR_KORA_OMNIA.bat (localhost) o carga tu archivo .phv.';
+      return;
+    }
+    try {
+      recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recAudioChunks = [];
+      mediaRec = new MediaRecorder(recStream);
+      mediaRec.ondataavailable = (ev) => { if (ev.data.size > 0) recAudioChunks.push(ev.data); };
+      mediaRec.onstop = async () => {
+        recStream.getTracks().forEach(t => t.stop());
+        btn.textContent = '🔴 Grabar Mic';
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const blob = new Blob(recAudioChunks);
+          const dec = await audioCtx.decodeAudioData(await blob.arrayBuffer());
+          const ch0 = dec.getChannelData(0);
+          const entry = voiceBank.learnUnit(word, ch0, dec.sampleRate);
+          document.getElementById('voiceEngineSel').value = 'phv';
+          refreshSummaryPills();
+          document.getElementById('voiceInfo').textContent = '✅ Aprendida palabra "' + entry.key + '" (F0=' + entry.f0Hz + ' Hz, ' + entry.durationMs + ' ms).';
+          addChatMessage('kora', '🎙️ ¡Aprendí cómo pronuncias **"' + entry.key + '"** (' + entry.f0Hz + ' Hz)! Ya está en mi banco .PHV.', 'Aprendizaje Vocal en Chat');
+        } catch (e) {
+          document.getElementById('voiceInfo').textContent = '⚠️ ' + e.message;
+        }
+      };
+      mediaRec.start();
+      btn.textContent = '⏹ Detener';
+    } catch (err) {
+      document.getElementById('voiceInfo').textContent = '⚠️ Micrófono: ' + err.message;
+    }
+  };
+
+  document.getElementById('btnTestPhv').onclick = () => {
+    userActivated = true;
+    speakText(document.getElementById('quickVoiceWord').value.trim() || 'Hola amigo, soy Kora Omnia.');
+  };
+  document.getElementById('btnLoadPhv').onclick = () => document.getElementById('filePhv').click();
+  document.getElementById('filePhv').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const info = voiceBank.importPhvBinary(new Uint8Array(await f.arrayBuffer()));
+    document.getElementById('voiceEngineSel').value = 'phv';
+    refreshSummaryPills();
+    document.getElementById('voiceInfo').textContent = '✅ .PHV cargado (' + info.count + ' palabras/sílabas).';
+  };
+  document.getElementById('btnSavePhv').onclick = () => {
+    if (voiceBank.units.size === 0) return;
+    const bin = voiceBank.exportPhvBinary();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bin])); a.download = 'kora_omnia_voz.phv'; a.click();
+  };
+
+  // Cerebro .PHM + Bóveda Cifrada Post-Cuántica .KORA
+  document.getElementById('btnLoadPhm').onclick = () => document.getElementById('filePhm').click();
+  document.getElementById('filePhm').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    document.getElementById('phmStatus').textContent = '⏳ Cargando cerebro ' + f.name + ' en WASM SIMD Zero-Copy...';
+    try {
+      const ab = await f.arrayBuffer();
+      phmEngine = new PhasorTransformerEngine();
+      await phmEngine.loadFromArrayBuffer(ab);
+      phmReady = true;
+      document.getElementById('phmStatus').textContent = '✅ Cerebro ' + f.name + ' activo (' + phmEngine.cfg.nLayers + ' capas, WASM SIMD 0 servidores).';
+      addChatMessage('kora', '🧠 Cerebro soberano **' + f.name + '** cargado directo en tu navegador sin servidores. ¡Conversemos y programemos juntos!', 'Phasor .PHM Activo');
+    } catch (err) {
+      document.getElementById('phmStatus').textContent = '⚠️ Error .PHM: ' + err.message;
+    }
+  };
+
+  document.getElementById('btnExportKora').onclick = () => {
+    const pass = document.getElementById('vaultPass').value || 'kora-omnia-local';
+    const bin = exportKoraVaultBinary(sceneBank, codeBank, personalNotes, pass);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bin], { type: 'application/octet-stream' }));
+    a.download = 'mi_agente_kora.kora';
+    a.click();
+    document.getElementById('vaultStatus').textContent = '🔐 Bóveda cifrada exportada (' + (bin.length / 1024).toFixed(1) + ' KB, ChaCha20-256 + MAC).';
+  };
+
+  document.getElementById('btnImportKora').onclick = () => document.getElementById('fileKora').click();
+  document.getElementById('fileKora').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const pass = document.getElementById('vaultPass').value || 'kora-omnia-local';
+    try {
+      const data = importKoraVaultBinary(new Uint8Array(await f.arrayBuffer()), pass);
+      sceneBank.scenes = data.scenes;
+      codeBank.lessons = data.codeLessons;
+      personalNotes = data.notes || [];
+      renderScenesList(); renderCodeList(); saveStateToIdb();
+      document.getElementById('vaultStatus').textContent = '🔓 Bóveda descifrada: ' + sceneBank.scenes.length + ' escenas y ' + codeBank.lessons.length + ' códigos.';
+    } catch (err) {
+      document.getElementById('vaultStatus').textContent = '❌ ' + err.message;
+    }
+  };
+
+  // Botones de Chat
+  document.getElementById('btnSend').onclick = handleUserSend;
+  document.getElementById('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') handleUserSend(); });
+  document.getElementById('btnBargeIn').onclick = stopSpeaking;
+  document.getElementById('btnClearChat').onclick = () => { document.getElementById('chatLog').innerHTML = ''; };
+  document.getElementById('qCode').onclick = () => { document.getElementById('chatInput').value = 'Ayúdame a programar un bucle Zero-GC SoA en Phasor'; handleUserSend(); };
+  document.getElementById('qImagine').onclick = () => { document.getElementById('chatInput').value = 'Imagina un planeta con anillos brillando en el cosmos estelar'; handleUserSend(); };
+  document.getElementById('qMath').onclick = () => { document.getElementById('chatInput').value = 'Calcula la integral de exp(-x^2) de -2 a 2'; handleUserSend(); };
+  document.getElementById('qMemory').onclick = () => { document.getElementById('chatInput').value = '¿Qué escenas sabes memorizadas?'; handleUserSend(); };
+
+  // ---- 10. Arranque Limpio ----
+  resizeGl();
+  showAvatarMode();
+  renderScenesList();
+  renderCodeList();
+  refreshSummaryPills();
+  loadStateFromIdb();
+  addChatMessage(
+    'kora',
+    '🌌 ¡Bienvenido a **Kora-Omnia** (Fase 15)! Soy tu agente multimodal 100% local y sin servidores:\\n• **👁️ Escenas en Ondas**: enciende tu cámara o sube/pega una foto (Ctrl+V) para traducirla a 64 ondas fasoriales, memorizarla y re-imaginarla en 3D.\\n• **💻 Co-Programador**: enséñame patrones de código en la pestaña **💻 Código** y luego pídeme ayuda programando.\\n• **🎙️ Voz + Avatar 3D + Bóveda .KORA**: todo cifrado en tu dispositivo.',
+    'Kora-Omnia v1 · Zero-GC · Red Externa Bloqueada'
+  );
+  requestAnimationFrame(renderGlLoop);
+})();
+</script>
+</body>
+</html>`;
+
+  const outPath = path.join(distDir, 'kora_omnia_agent.html');
+  fs.writeFileSync(outPath, html, 'utf8');
+  return { outPath, bytes: Buffer.byteLength(html, 'utf8') };
+}
+
+if (require.main === module) {
+  const res = buildKoraOmniaApp();
+  console.log(`✔ Kora-Omnia Agente Multimodal compilado: ${res.outPath} (${(res.bytes / 1024).toFixed(1)} KB)`);
+}
+
+module.exports = { buildKoraOmniaApp };

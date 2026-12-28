@@ -145,7 +145,7 @@ function buildPhmQ4SimdWasmBytes() {
   ]);
 }
 
-// ---- Emisor Shader WebGL2 GPGPU para MatVec PHM_Q4_0_SOA (Corre directo en file://!) ----
+// ---- Emisor Shader WebGL2 GPGPU para MatVec PHM_Q4_0_SOA (4 filas/píxel + Bias opcional!) ----
 function emitWebGL2PhmMatVecShader() {
   return `#version 300 es
 precision highp float;
@@ -153,15 +153,18 @@ precision highp int;
 precision highp usampler2D;
 
 uniform usampler2D uQuantsTex; // RGBA32UI: 1 texel = 16 bytes = 32 pesos Q4_0!
-uniform sampler2D  uScalesTex; // R32F: 1 texel = 1 escala por bloque de 32 pesos
-uniform sampler2D  uVecXTex;   // RGBA32F: vector de entrada x (4 floats por texel)
+uniform sampler2D  uScalesTex; // R16F/R32F: 1 texel = 1 escala por bloque de 32 pesos
+uniform sampler2D  uVecXTex;   // RGBA32F: vector de entrada x (4 floats por texel, ancho 256)
+uniform sampler2D  uBiasTex;   // RGBA32F: bias opcional (1 texel = 4 filas)
+uniform int uHasBias;
 uniform int uBlocksPerRow;
 uniform int uRows;
 uniform int uTilesX;
+uniform int uOutWidth;
 
 out vec4 fragColor;
 
-float unpackDot4(uint word, int xTexBase, int xTexWidth) {
+float unpackDot4(uint word, vec4 xLo, vec4 xHi) {
   int i0 = int(word & 0xFu) - 8;
   int i1 = int((word >> 4u) & 0xFu) - 8;
   int i2 = int((word >> 8u) & 0xFu) - 8;
@@ -171,43 +174,672 @@ float unpackDot4(uint word, int xTexBase, int xTexWidth) {
   int i6 = int((word >> 24u) & 0xFu) - 8;
   int i7 = int((word >> 28u) & 0xFu) - 8;
 
-  vec4 xLo = texelFetch(uVecXTex, ivec2(xTexBase % xTexWidth, xTexBase / xTexWidth), 0);
-  int hiBase = xTexBase + 4;
-  vec4 xHi = texelFetch(uVecXTex, ivec2(hiBase % xTexWidth, hiBase / xTexWidth), 0);
-
   return float(i0) * xLo.x + float(i1) * xHi.x +
          float(i2) * xLo.y + float(i3) * xHi.y +
          float(i4) * xLo.z + float(i5) * xHi.z +
          float(i6) * xLo.w + float(i7) * xHi.w;
 }
 
+float evalRowBlock(int row, int b, vec4 xL0, vec4 xH0, vec4 xL1, vec4 xH1, vec4 xL2, vec4 xH2, vec4 xL3, vec4 xH3) {
+  int tileX = row % uTilesX;
+  int texY  = row / uTilesX;
+  ivec2 tc  = ivec2(tileX * uBlocksPerRow + b, texY);
+  uvec4 q   = texelFetch(uQuantsTex, tc, 0);
+  float sc  = texelFetch(uScalesTex, tc, 0).r;
+  float bd  = unpackDot4(q.x, xL0, xH0)
+            + unpackDot4(q.y, xL1, xH1)
+            + unpackDot4(q.z, xL2, xH2)
+            + unpackDot4(q.w, xL3, xH3);
+  return bd * sc;
+}
+
 void main() {
-  int row = int(gl_FragCoord.x) + int(gl_FragCoord.y) * 256;
-  if (row >= uRows) {
+  int pxIdx = int(gl_FragCoord.x) + int(gl_FragCoord.y) * uOutWidth;
+  int baseRow = pxIdx * 4;
+  if (baseRow >= uRows) {
     fragColor = vec4(0.0);
     return;
   }
-  int tileX = row % uTilesX;
-  int texY  = row / uTilesX;
-  int baseX = tileX * uBlocksPerRow;
-  int xTexWidth = 256;
-  float sum = 0.0;
+  int r0 = baseRow;
+  int r1 = min(baseRow + 1, uRows - 1);
+  int r2 = min(baseRow + 2, uRows - 1);
+  int r3 = min(baseRow + 3, uRows - 1);
+  vec4 acc = vec4(0.0);
 
   for (int b = 0; b < 320; b++) {
     if (b >= uBlocksPerRow) break;
-    ivec2 tc = ivec2(baseX + b, texY);
-    uvec4 q = texelFetch(uQuantsTex, tc, 0);
-    float sc = texelFetch(uScalesTex, tc, 0).r;
-    int xBase = b * 8;
-    float bd = unpackDot4(q.x, xBase + 0, xTexWidth)
-             + unpackDot4(q.y, xBase + 1, xTexWidth)
-             + unpackDot4(q.z, xBase + 2, xTexWidth)
-             + unpackDot4(q.w, xBase + 3, xTexWidth);
-    sum += bd * sc;
+    int xb = b * 8;
+    vec4 xL0 = texelFetch(uVecXTex, ivec2((xb + 0) & 255, (xb + 0) >> 8), 0);
+    vec4 xL1 = texelFetch(uVecXTex, ivec2((xb + 1) & 255, (xb + 1) >> 8), 0);
+    vec4 xL2 = texelFetch(uVecXTex, ivec2((xb + 2) & 255, (xb + 2) >> 8), 0);
+    vec4 xL3 = texelFetch(uVecXTex, ivec2((xb + 3) & 255, (xb + 3) >> 8), 0);
+    vec4 xH0 = texelFetch(uVecXTex, ivec2((xb + 4) & 255, (xb + 4) >> 8), 0);
+    vec4 xH1 = texelFetch(uVecXTex, ivec2((xb + 5) & 255, (xb + 5) >> 8), 0);
+    vec4 xH2 = texelFetch(uVecXTex, ivec2((xb + 6) & 255, (xb + 6) >> 8), 0);
+    vec4 xH3 = texelFetch(uVecXTex, ivec2((xb + 7) & 255, (xb + 7) >> 8), 0);
+
+    acc.x += evalRowBlock(r0, b, xL0, xH0, xL1, xH1, xL2, xH2, xL3, xH3);
+    acc.y += evalRowBlock(r1, b, xL0, xH0, xL1, xH1, xL2, xH2, xL3, xH3);
+    acc.z += evalRowBlock(r2, b, xL0, xH0, xL1, xH1, xL2, xH2, xL3, xH3);
+    acc.w += evalRowBlock(r3, b, xL0, xH0, xL1, xH1, xL2, xH2, xL3, xH3);
   }
-  fragColor = vec4(sum, 0.0, 0.0, 1.0);
+  if (uHasBias != 0) {
+    acc += texelFetch(uBiasTex, ivec2(pxIdx & 255, pxIdx >> 8), 0);
+  }
+  fragColor = acc;
 }
 `;
+}
+
+// ---- Shaders WebGL2 Auxiliares para Mantener las 28 Capas 100% en GPU (1 solo readPixels/token!) ----
+function emitWebGL2SwiGluShader() {
+  return `#version 300 es
+precision highp float;
+uniform sampler2D uGateTex;
+uniform sampler2D uUpTex;
+out vec4 fragColor;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 g = texelFetch(uGateTex, p, 0);
+  vec4 u = texelFetch(uUpTex, p, 0);
+  fragColor = (g / (vec4(1.0) + exp(-g))) * u;
+}
+`;
+}
+
+function emitWebGL2RmsNormShader() {
+  return `#version 300 es
+precision highp float;
+uniform sampler2D uXTex;
+uniform sampler2D uWeightTex;
+uniform int uVec4Count; // D / 4 = 384
+uniform float uDimF;
+uniform float uEps;
+out vec4 fragColor;
+void main() {
+  int idx = int(gl_FragCoord.x) + int(gl_FragCoord.y) * 256;
+  if (idx >= uVec4Count) { fragColor = vec4(0.0); return; }
+  float ss = 0.0;
+  for (int i = 0; i < 512; i++) {
+    if (i >= uVec4Count) break;
+    vec4 v = texelFetch(uXTex, ivec2(i & 255, i >> 8), 0);
+    ss += dot(v, v);
+  }
+  float inv = inversesqrt(ss / uDimF + uEps);
+  vec4 xv = texelFetch(uXTex, ivec2(idx & 255, idx >> 8), 0);
+  vec4 wv = texelFetch(uWeightTex, ivec2(idx & 255, idx >> 8), 0);
+  fragColor = xv * inv * wv;
+}
+`;
+}
+
+function emitWebGL2AddShader() {
+  return `#version 300 es
+precision highp float;
+uniform sampler2D uATex;
+uniform sampler2D uBTex;
+out vec4 fragColor;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  fragColor = texelFetch(uATex, p, 0) + texelFetch(uBTex, p, 0);
+}
+`;
+}
+
+// Aplica RoPE NeoX (half-split) a Q (384 vec4) o K (64 vec4) directo en GPU!
+// Si uIsCacheWrite != 0, escribe en la columna (uLayer*64 .. +63, uPos) del KV-Cache.
+function emitWebGL2RopeShader() {
+  return `#version 300 es
+precision highp float;
+uniform sampler2D uInTex;
+uniform int uPos;
+uniform int uHeadVec4;   // headDim / 4 = 32
+uniform int uIsCacheWrite;
+uniform int uLayerOffsetX; // uLayer * 64
+uniform float uRopeTheta;
+out vec4 fragColor;
+void main() {
+  int idx = (uIsCacheWrite != 0)
+    ? (int(gl_FragCoord.x) - uLayerOffsetX)
+    : (int(gl_FragCoord.x) + int(gl_FragCoord.y) * 256);
+  int head = idx / uHeadVec4;
+  int d4   = idx - head * uHeadVec4;
+  int halfV = uHeadVec4 >> 1; // 16
+  int pair = (d4 < halfV) ? d4 : (d4 - halfV);
+
+  int idx0 = head * uHeadVec4 + pair;
+  int idx1 = idx0 + halfV;
+  vec4 v0 = texelFetch(uInTex, ivec2(idx0 & 255, idx0 >> 8), 0);
+  vec4 v1 = texelFetch(uInTex, ivec2(idx1 & 255, idx1 >> 8), 0);
+
+  float baseI = float(pair * 4);
+  float headDimF = float(uHeadVec4 * 4);
+  vec4 iv = vec4(baseI, baseI + 1.0, baseI + 2.0, baseI + 3.0);
+  vec4 ang = float(uPos) * pow(vec4(uRopeTheta), (-2.0 * iv) / headDimF);
+  vec4 c = cos(ang);
+  vec4 s = sin(ang);
+  fragColor = (d4 < halfV) ? (v0 * c - v1 * s) : (v0 * s + v1 * c);
+}
+`;
+}
+
+// Copia V (64 vec4) en la fila uPos del V-Cache GPU sin pasar por CPU
+function emitWebGL2CopyCacheShader() {
+  return `#version 300 es
+precision highp float;
+uniform sampler2D uInTex;
+uniform int uLayerOffsetX;
+out vec4 fragColor;
+void main() {
+  int idx = int(gl_FragCoord.x) - uLayerOffsetX;
+  fragColor = texelFetch(uInTex, ivec2(idx & 255, idx >> 8), 0);
+}
+`;
+}
+
+// FlashAttention GQA Online Softmax 100% en GPU (cero buffers de scores, cero CPU!)
+function emitWebGL2GqaAttentionShader() {
+  return `#version 300 es
+precision highp float;
+uniform sampler2D uQTex;
+uniform sampler2D uKCacheTex; // ancho = nLayers * 64, alto = maxSeqLen
+uniform sampler2D uVCacheTex;
+uniform int uPos;
+uniform int uLayerOffsetX;    // uLayer * 64
+uniform int uHeadVec4;        // 32
+uniform int uKvMul;           // 6 (12 / 2)
+uniform int uVec4Count;       // 384
+uniform float uInvSqrtHead;
+out vec4 fragColor;
+void main() {
+  int idx = int(gl_FragCoord.x) + int(gl_FragCoord.y) * 256;
+  if (idx >= uVec4Count) { fragColor = vec4(0.0); return; }
+  int head = idx / uHeadVec4;
+  int d4   = idx - head * uHeadVec4;
+  int kvHead = head / uKvMul;
+  int qHeadBase = head * uHeadVec4;
+  int kvXBase = uLayerOffsetX + kvHead * uHeadVec4;
+
+  float m = -1e30;
+  float sumExp = 0.0;
+  vec4 acc = vec4(0.0);
+
+  for (int t = 0; t < 512; t++) {
+    if (t > uPos) break;
+    float sc = 0.0;
+    for (int k = 0; k < 32; k++) {
+      int qi = qHeadBase + k;
+      vec4 qv = texelFetch(uQTex, ivec2(qi & 255, qi >> 8), 0);
+      vec4 kv = texelFetch(uKCacheTex, ivec2(kvXBase + k, t), 0);
+      sc += dot(qv, kv);
+    }
+    sc *= uInvSqrtHead;
+    float mNew = max(m, sc);
+    float eOld = exp(m - mNew);
+    float eNew = exp(sc - mNew);
+    vec4 vv = texelFetch(uVCacheTex, ivec2(kvXBase + d4, t), 0);
+    acc = acc * eOld + vv * eNew;
+    sumExp = sumExp * eOld + eNew;
+    m = mNew;
+  }
+  fragColor = acc / max(sumExp, 1e-12);
+}
+`;
+}
+
+/**
+ * Backend WebGL2 GPGPU 100% Residente (0 stalls entre capas 0..27!):
+ * Ejecuta RMSNorm -> QKV+Bias -> RoPE NeoX -> KV-Cache -> FlashAttention GQA ->
+ * wo -> Residual -> RMSNorm -> SwiGLU FFN -> Residual -> OutputNorm -> lm_head
+ * en UN SOLO flujo de comandos GPU sin readPixels intermedios!
+ * - Prefill de N tokens: 0 readPixels en tokens 0..N-2, 1 solo readPixels al final!
+ * - Generación: 1 solo readPixels por token (en vez de 84)!
+ */
+class PhasorWebGL2GpuBackend {
+  constructor(engine, opts = {}) {
+    this.engine = engine;
+    this.ready = false;
+    this.gpuName = 'Desconocida';
+    this.vramMB = 0;
+    this.activeVocab = opts.activeVocab || Math.min(32768, engine.arch.vocabSize);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 128;
+    const gl = canvas.getContext('webgl2', { antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('WebGL2 no disponible');
+    if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('EXT_color_buffer_float no soportado');
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const rawGpu = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    this.gpuName = String(rawGpu).replace(/^ANGLE \([^,]+,\s*/, '').replace(/\s*\(0x[^)]+\).*/, '').slice(0, 44);
+    this.gl = gl;
+
+    const vsSrc = '#version 300 es\nin vec2 p; void main(){ gl_Position=vec4(p,0.0,1.0); }';
+    this.progMat  = this._linkProgram(vsSrc, emitWebGL2PhmMatVecShader());
+    this.progSwi  = this._linkProgram(vsSrc, emitWebGL2SwiGluShader());
+    this.progRms  = this._linkProgram(vsSrc, emitWebGL2RmsNormShader());
+    this.progAdd  = this._linkProgram(vsSrc, emitWebGL2AddShader());
+    this.progRope = this._linkProgram(vsSrc, emitWebGL2RopeShader());
+    this.progCopy = this._linkProgram(vsSrc, emitWebGL2CopyCacheShader());
+    this.progGqa  = this._linkProgram(vsSrc, emitWebGL2GqaAttentionShader());
+
+    this.uMat = {
+      q: gl.getUniformLocation(this.progMat, 'uQuantsTex'),
+      s: gl.getUniformLocation(this.progMat, 'uScalesTex'),
+      x: gl.getUniformLocation(this.progMat, 'uVecXTex'),
+      bias: gl.getUniformLocation(this.progMat, 'uBiasTex'),
+      hasBias: gl.getUniformLocation(this.progMat, 'uHasBias'),
+      b: gl.getUniformLocation(this.progMat, 'uBlocksPerRow'),
+      r: gl.getUniformLocation(this.progMat, 'uRows'),
+      t: gl.getUniformLocation(this.progMat, 'uTilesX'),
+      w: gl.getUniformLocation(this.progMat, 'uOutWidth')
+    };
+    this.uSwi  = { g: gl.getUniformLocation(this.progSwi, 'uGateTex'), u: gl.getUniformLocation(this.progSwi, 'uUpTex') };
+    this.uRms  = {
+      x: gl.getUniformLocation(this.progRms, 'uXTex'),
+      w: gl.getUniformLocation(this.progRms, 'uWeightTex'),
+      n: gl.getUniformLocation(this.progRms, 'uVec4Count'),
+      d: gl.getUniformLocation(this.progRms, 'uDimF'),
+      e: gl.getUniformLocation(this.progRms, 'uEps')
+    };
+    this.uAdd  = { a: gl.getUniformLocation(this.progAdd, 'uATex'), b: gl.getUniformLocation(this.progAdd, 'uBTex') };
+    this.uRope = {
+      inp: gl.getUniformLocation(this.progRope, 'uInTex'),
+      pos: gl.getUniformLocation(this.progRope, 'uPos'),
+      hv:  gl.getUniformLocation(this.progRope, 'uHeadVec4'),
+      cw:  gl.getUniformLocation(this.progRope, 'uIsCacheWrite'),
+      lx:  gl.getUniformLocation(this.progRope, 'uLayerOffsetX'),
+      th:  gl.getUniformLocation(this.progRope, 'uRopeTheta')
+    };
+    this.uCopy = { inp: gl.getUniformLocation(this.progCopy, 'uInTex'), lx: gl.getUniformLocation(this.progCopy, 'uLayerOffsetX') };
+    this.uGqa  = {
+      q: gl.getUniformLocation(this.progGqa, 'uQTex'),
+      kc: gl.getUniformLocation(this.progGqa, 'uKCacheTex'),
+      vc: gl.getUniformLocation(this.progGqa, 'uVCacheTex'),
+      pos: gl.getUniformLocation(this.progGqa, 'uPos'),
+      lx: gl.getUniformLocation(this.progGqa, 'uLayerOffsetX'),
+      hv: gl.getUniformLocation(this.progGqa, 'uHeadVec4'),
+      km: gl.getUniformLocation(this.progGqa, 'uKvMul'),
+      n:  gl.getUniformLocation(this.progGqa, 'uVec4Count'),
+      isq: gl.getUniformLocation(this.progGqa, 'uInvSqrtHead')
+    };
+
+    const quad = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+    const D = engine.arch.dim;
+    const H = engine.arch.hiddenDim;
+    const L = engine.arch.nLayers;
+    const kvVec4 = (engine.arch.nKvHeads * engine.arch.headDim) / 4; // 64
+    const xRowsD = Math.ceil((D / 4) / 256); // 2
+    const xRowsH = Math.ceil((H / 4) / 256); // 9
+    const lmRows = Math.ceil((this.activeVocab / 4) / 256); // 32
+
+    this.kvVec4 = kvVec4;
+    this.xUploadD = new Float32Array(256 * xRowsD * 4);
+    this.outReadD = new Float32Array(256 * xRowsD * 4);
+    this.outReadLm = new Float32Array(256 * lmRows * 4);
+
+    // Ping-pong X + buffers de activación 100% en GPU (Zero-GC!)
+    this.fboXA    = this._createFloatFbo(256, xRowsD);
+    this.fboXB    = this._createFloatFbo(256, xRowsD);
+    this.fboXb    = this._createFloatFbo(256, xRowsD);
+    this.fboXb2   = this._createFloatFbo(256, xRowsD);
+    this.fboQ     = this._createFloatFbo(256, xRowsD);
+    this.fboQRope = this._createFloatFbo(256, xRowsD);
+    this.fboK     = this._createFloatFbo(kvVec4, 1);
+    this.fboV     = this._createFloatFbo(kvVec4, 1);
+    this.fboGate  = this._createFloatFbo(256, xRowsH);
+    this.fboUp    = this._createFloatFbo(256, xRowsH);
+    this.fboSwi   = this._createFloatFbo(256, xRowsH);
+    this.fboLm    = this._createFloatFbo(256, lmRows);
+
+    // KV-Cache 100% residente en GPU: ancho = L * 64 (1792), alto = maxSeqLen (512) -> 14.7 MB c/u!
+    this.fboKCache = this._createFloatFbo(L * kvVec4, engine.maxSeqLen);
+    this.fboVCache = this._createFloatFbo(L * kvVec4, engine.maxSeqLen);
+    this.vramMB += (2 * L * kvVec4 * engine.maxSeqLen * 16) / (1024 * 1024);
+
+    this.dummyBiasTex = this._createFloatTex(1, 1);
+    this.gpuLayers = [];
+    this.gpuOutNorm = null;
+    this.gpuLmHead = null;
+  }
+
+  _compile(type, src) {
+    const gl = this.gl;
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    return sh;
+  }
+
+  _linkProgram(vs, fs) {
+    const gl = this.gl;
+    const p = gl.createProgram();
+    gl.attachShader(p, this._compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, this._compile(gl.FRAGMENT_SHADER, fs));
+    gl.bindAttribLocation(p, 0, 'p');
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  }
+
+  _createFloatTex(w, h) {
+    const gl = this.gl;
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+    return tex;
+  }
+
+  _createFloatFbo(w, h) {
+    const gl = this.gl;
+    const tex = this._createFloatTex(w, h);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      throw new Error('FBO WebGL2 incompleto');
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { fbo, tex, w, h };
+  }
+
+  _uploadVec1DTex(f32Arr) {
+    if (!f32Arr) return null;
+    const gl = this.gl;
+    const vec4s = Math.ceil(f32Arr.length / 4);
+    const w = Math.min(256, vec4s);
+    const h = Math.ceil(vec4s / 256);
+    const pad = new Float32Array(w * h * 4);
+    pad.set(f32Arr, 0);
+    const tex = this._createFloatTex(w, h);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.FLOAT, pad);
+    return tex;
+  }
+
+  _uploadQ4Matrix(tensor, rowLimit = 0) {
+    const gl = this.gl;
+    const rows = (rowLimit > 0 && rowLimit < tensor.rows) ? rowLimit : tensor.rows;
+    const blocks = tensor.blocksPerRow;
+    const tilesX = Math.max(1, Math.min(rows, Math.floor(4096 / blocks)));
+    const texW = blocks * tilesX;
+    const texH = Math.ceil(rows / tilesX);
+    const totalTexels = texW * texH;
+
+    const activeBlocks = rows * blocks;
+    let qU32;
+    if (totalTexels === activeBlocks && (tensor.quantsU8.byteOffset & 3) === 0) {
+      qU32 = new Uint32Array(tensor.quantsU8.buffer, tensor.quantsU8.byteOffset, totalTexels * 4);
+    } else {
+      const qPad = new Uint8Array(totalTexels * 16);
+      qPad.set(tensor.quantsU8.subarray(0, activeBlocks * 16), 0);
+      qU32 = new Uint32Array(qPad.buffer);
+    }
+
+    let sU16;
+    if (totalTexels === activeBlocks) {
+      sU16 = tensor.scalesU16.subarray(0, activeBlocks);
+    } else {
+      sU16 = new Uint16Array(totalTexels);
+      sU16.set(tensor.scalesU16.subarray(0, activeBlocks), 0);
+    }
+
+    const texQ = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texQ);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, texW, texH, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, qU32);
+
+    const texS = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texS);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, texW, texH, 0, gl.RED, gl.HALF_FLOAT, sU16);
+
+    this.vramMB += (totalTexels * 18) / (1024 * 1024);
+    return { texQ, texS, rows, blocks, tilesX };
+  }
+
+  async uploadAllWeights(onProgress) {
+    const L = this.engine.layers.length;
+    this.gpuLayers = new Array(L);
+    for (let l = 0; l < L; l++) {
+      const lay = this.engine.layers[l];
+      this.gpuLayers[l] = {
+        attnNorm: this._uploadVec1DTex(lay.attnNorm),
+        ffnNorm:  this._uploadVec1DTex(lay.ffnNorm),
+        wq: this._uploadQ4Matrix(lay.wq),
+        wk: this._uploadQ4Matrix(lay.wk),
+        wv: this._uploadQ4Matrix(lay.wv),
+        wo: this._uploadQ4Matrix(lay.wo),
+        bq: this._uploadVec1DTex(lay.bq),
+        bk: this._uploadVec1DTex(lay.bk),
+        bv: this._uploadVec1DTex(lay.bv),
+        wGate: this._uploadQ4Matrix(lay.wGate),
+        wUp:   this._uploadQ4Matrix(lay.wUp),
+        wDown: this._uploadQ4Matrix(lay.wDown)
+      };
+      if (onProgress && ((l & 3) === 3 || l === L - 1)) {
+        onProgress((l + 1) / (L + 1), l + 1, L);
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+    this.gpuOutNorm = this._uploadVec1DTex(this.engine.outputNorm);
+    this.gpuLmHead = this._uploadQ4Matrix(this.engine.outputWeight, this.activeVocab);
+    if (onProgress) onProgress(1.0, L, L);
+    this.gl.finish();
+    this.ready = true;
+  }
+
+  _drawMatVec(gpuMat, vecTex, dstFbo, biasTex = null) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo.fbo);
+    gl.viewport(0, 0, dstFbo.w, dstFbo.h);
+    gl.useProgram(this.progMat);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gpuMat.texQ);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gpuMat.texS);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, vecTex);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, biasTex || this.dummyBiasTex);
+    gl.uniform1i(this.uMat.q, 0);
+    gl.uniform1i(this.uMat.s, 1);
+    gl.uniform1i(this.uMat.x, 2);
+    gl.uniform1i(this.uMat.bias, 3);
+    gl.uniform1i(this.uMat.hasBias, biasTex ? 1 : 0);
+    gl.uniform1i(this.uMat.b, gpuMat.blocks);
+    gl.uniform1i(this.uMat.r, gpuMat.rows);
+    gl.uniform1i(this.uMat.t, gpuMat.tilesX);
+    gl.uniform1i(this.uMat.w, dstFbo.w);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  _drawRmsNorm(xTex, wTex, dstFbo) {
+    const gl = this.gl;
+    const D = this.engine.arch.dim;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo.fbo);
+    gl.viewport(0, 0, dstFbo.w, dstFbo.h);
+    gl.useProgram(this.progRms);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, xTex);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, wTex);
+    gl.uniform1i(this.uRms.x, 0);
+    gl.uniform1i(this.uRms.w, 1);
+    gl.uniform1i(this.uRms.n, D >> 2);
+    gl.uniform1f(this.uRms.d, D);
+    gl.uniform1f(this.uRms.e, this.engine.arch.rmsEps);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  _drawAdd(aTex, bTex, dstFbo) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo.fbo);
+    gl.viewport(0, 0, dstFbo.w, dstFbo.h);
+    gl.useProgram(this.progAdd);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, aTex);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bTex);
+    gl.uniform1i(this.uAdd.a, 0);
+    gl.uniform1i(this.uAdd.b, 1);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  /**
+   * Ejecuta TODAS las 28 capas del Transformer 100% EN GPU SIN NINGÚN readPixels INTERMEDIO!
+   * - Si computeLogits === false (prefill): 0 readPixels! (encola directo en la GPU!)
+   * - Si computeLogits === true: 1 solo readPixels al final de la capa 28!
+   */
+  forwardTokenFullGpu(xInitF32, pos, computeLogits, logitsDst) {
+    const gl = this.gl;
+    const arch = this.engine.arch;
+    const L = arch.nLayers;
+    const headVec4 = arch.headDim >> 2;
+    const kvMul = arch.nHeads / arch.nKvHeads;
+    const invSqrtHead = 1.0 / Math.sqrt(arch.headDim);
+
+    // 1. Subir embedding inicial x (6 KB) a fboXA
+    this.xUploadD.set(xInitF32, 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.fboXA.tex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.fboXA.w, this.fboXA.h, gl.RGBA, gl.FLOAT, this.xUploadD);
+
+    let curX = this.fboXA;
+    let nxtX = this.fboXB;
+
+    // 2. Bucle de 28 capas 100% residente en GPU (0 readPixels!)
+    for (let l = 0; l < L; l++) {
+      const g = this.gpuLayers[l];
+      const lx = l * this.kvVec4;
+
+      // Attn RMSNorm -> fboXb
+      this._drawRmsNorm(curX.tex, g.attnNorm, this.fboXb);
+
+      // Q, K, V + Biases Qwen2
+      this._drawMatVec(g.wq, this.fboXb.tex, this.fboQ, g.bq);
+      this._drawMatVec(g.wk, this.fboXb.tex, this.fboK, g.bk);
+      this._drawMatVec(g.wv, this.fboXb.tex, this.fboV, g.bv);
+
+      // RoPE NeoX sobre Q -> fboQRope
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboQRope.fbo);
+      gl.viewport(0, 0, this.fboQRope.w, this.fboQRope.h);
+      gl.useProgram(this.progRope);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboQ.tex);
+      gl.uniform1i(this.uRope.inp, 0);
+      gl.uniform1i(this.uRope.pos, pos);
+      gl.uniform1i(this.uRope.hv, headVec4);
+      gl.uniform1i(this.uRope.cw, 0);
+      gl.uniform1i(this.uRope.lx, 0);
+      gl.uniform1f(this.uRope.th, arch.ropeTheta);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      // RoPE NeoX sobre K -> directo a fboKCache en (lx..lx+63, pos)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboKCache.fbo);
+      gl.viewport(lx, pos, this.kvVec4, 1);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboK.tex);
+      gl.uniform1i(this.uRope.cw, 1);
+      gl.uniform1i(this.uRope.lx, lx);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      // Copiar V -> directo a fboVCache en (lx..lx+63, pos)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboVCache.fbo);
+      gl.viewport(lx, pos, this.kvVec4, 1);
+      gl.useProgram(this.progCopy);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboV.tex);
+      gl.uniform1i(this.uCopy.inp, 0);
+      gl.uniform1i(this.uCopy.lx, lx);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      // FlashAttention GQA Online Softmax -> fboXb
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboXb.fbo);
+      gl.viewport(0, 0, this.fboXb.w, this.fboXb.h);
+      gl.useProgram(this.progGqa);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboQRope.tex);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fboKCache.tex);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.fboVCache.tex);
+      gl.uniform1i(this.uGqa.q, 0);
+      gl.uniform1i(this.uGqa.kc, 1);
+      gl.uniform1i(this.uGqa.vc, 2);
+      gl.uniform1i(this.uGqa.pos, pos);
+      gl.uniform1i(this.uGqa.lx, lx);
+      gl.uniform1i(this.uGqa.hv, headVec4);
+      gl.uniform1i(this.uGqa.km, kvMul);
+      gl.uniform1i(this.uGqa.n, arch.dim >> 2);
+      gl.uniform1f(this.uGqa.isq, invSqrtHead);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      // wo + Residual -> nxtX = curX + wo(xb)
+      this._drawMatVec(g.wo, this.fboXb.tex, this.fboXb2, null);
+      this._drawAdd(curX.tex, this.fboXb2.tex, nxtX);
+      let tmp = curX; curX = nxtX; nxtX = tmp;
+
+      // FFN RMSNorm + SwiGLU (wGate + wUp + SiLU + wDown) + Residual -> nxtX
+      this._drawRmsNorm(curX.tex, g.ffnNorm, this.fboXb);
+      this._drawMatVec(g.wGate, this.fboXb.tex, this.fboGate, null);
+      this._drawMatVec(g.wUp,   this.fboXb.tex, this.fboUp, null);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboSwi.fbo);
+      gl.viewport(0, 0, this.fboSwi.w, this.fboSwi.h);
+      gl.useProgram(this.progSwi);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboGate.tex);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fboUp.tex);
+      gl.uniform1i(this.uSwi.g, 0);
+      gl.uniform1i(this.uSwi.u, 1);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      this._drawMatVec(g.wDown, this.fboSwi.tex, this.fboXb2, null);
+      this._drawAdd(curX.tex, this.fboXb2.tex, nxtX);
+      tmp = curX; curX = nxtX; nxtX = tmp;
+    }
+
+    if (!computeLogits) {
+      gl.flush(); // Enviar comandos al GPU sin frenar el CPU!
+      return;
+    }
+
+    // 3. Output RMSNorm + lm_head (Top 32k) -> 1 ÚNICO readPixels por token!
+    this._drawRmsNorm(curX.tex, this.gpuOutNorm, this.fboXb);
+    this._drawMatVec(this.gpuLmHead, this.fboXb.tex, this.fboLm, null);
+    gl.readPixels(0, 0, this.fboLm.w, this.fboLm.h, gl.RGBA, gl.FLOAT, this.outReadLm);
+    logitsDst.set(this.outReadLm.subarray(0, this.activeVocab), 0);
+
+    // Leer también fboXb (6 KB, sin stall porque la GPU ya sincronizó arriba) para puntuar <|im_end|>
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboXb.fbo);
+    gl.readPixels(0, 0, this.fboXb.w, this.fboXb.h, gl.RGBA, gl.FLOAT, this.outReadD);
+    this.engine.xb.set(this.outReadD.subarray(0, arch.dim), 0);
+  }
+
+  // Autoprueba de paridad COMPLETA de las 28 capas GPU vs 28 capas CPU en token 0!
+  verifyParityAgainstCpu() {
+    const savedGpu = this.engine.gpu;
+    this.engine.gpu = null;
+    this.engine.activeVocabLimit = this.activeVocab;
+    this.engine.forwardToken(this.engine.arch.imStartId, 0, true);
+    const cpuLogits = new Float32Array(this.activeVocab);
+    cpuLogits.set(this.engine.logits.subarray(0, this.activeVocab));
+
+    this.engine._dequantTokenEmbedding(this.engine.arch.imStartId, this.engine.x);
+    const gpuLogits = new Float32Array(this.activeVocab);
+    this.forwardTokenFullGpu(this.engine.x, 0, true, gpuLogits);
+    this.engine.gpu = savedGpu;
+
+    let dot = 0, na = 0, nb = 0;
+    for (let i = 0; i < this.activeVocab; i++) {
+      dot += cpuLogits[i] * gpuLogits[i];
+      na += cpuLogits[i] * cpuLogits[i];
+      nb += gpuLogits[i] * gpuLogits[i];
+    }
+    return dot / (Math.sqrt(na * nb) + 1e-12);
+  }
 }
 
 // ---- Tokenizador BPE Byte-Level Exacto para Modelos .PHM (Qwen2) ----
@@ -487,6 +1119,7 @@ class PhasorTransformerEngine {
 
     this.pos = 0;
     this.cachedTokenIds = [];
+    this.gpu = null; // Instancia opcional de PhasorWebGL2GpuBackend (20.9 GB/s en Radeon!)
   }
 
   resetCache() {
@@ -621,12 +1254,22 @@ class PhasorTransformerEngine {
 
     this._dequantTokenEmbedding(tokenId, x);
 
+    // RUTA ULTRA-RÁPIDA 100% RESIDENTE EN GPU WEBGL2 (0 readPixels entre capas 0..27!)
+    if (this.gpu && this.gpu.ready) {
+      if (computeLogits) this.logits.fill(-1e9);
+      this.gpu.forwardTokenFullGpu(x, pos, computeLogits, this.logits);
+      if (!computeLogits) return -1;
+      this._quantizeInputZeroGC(this.xb, D);
+      if (this.arch.imEndId >= this.gpu.activeVocab) this.logits[this.arch.imEndId] = this._evalSingleRowQ4(this.outputWeight, this.arch.imEndId);
+      if (this.arch.eosId >= this.gpu.activeVocab) this.logits[this.arch.eosId] = this._evalSingleRowQ4(this.outputWeight, this.arch.eosId);
+      return this._argmaxLogits();
+    }
+
     for (let l = 0; l < L; l++) {
       const lay = this.layers[l];
 
       this._rmsNorm(xb, x, lay.attnNorm, D);
 
-      // Cuantizar xb UNA sola vez y reutilizar para Q, K y V!
       this._matvecQ4InPlace(lay.wq, xb, q, false);
       this._matvecQ4InPlace(lay.wk, xb, k, true);
       this._matvecQ4InPlace(lay.wv, xb, v, true);
@@ -683,7 +1326,6 @@ class PhasorTransformerEngine {
       for (let i = 0; i < D; i++) x[i] += xb2[i];
 
       this._rmsNorm(xb, x, lay.ffnNorm, D);
-      // Cuantizar xb UNA sola vez y reutilizar para gate y up!
       this._matvecQ4InPlace(lay.wGate, xb, hb, false);
       this._matvecQ4InPlace(lay.wUp, xb, hb2, true);
       for (let i = 0; i < H; i++) {
@@ -815,6 +1457,8 @@ module.exports = {
   PHM_WASM_BASE,
   buildPhmQ4SimdWasmBytes,
   emitWebGL2PhmMatVecShader,
+  emitWebGL2SwiGluShader,
+  PhasorWebGL2GpuBackend,
   PhasorBpeTokenizer,
   parsePhmInWasmMemory,
   loadPhmFileNode,

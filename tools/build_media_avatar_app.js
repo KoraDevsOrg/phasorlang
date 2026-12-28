@@ -32,52 +32,56 @@ void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }`;
       --text: #e6edf3; --muted: #8b949e;
       --cyan: #58a6ff; --green: #3fb950; --purple: #bc8cff; --amber: #f5b841; --red: #f85149;
     }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; scrollbar-width: thin; scrollbar-color: #2b3c54 #090d14; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #090d14; }
+    ::-webkit-scrollbar-thumb { background: #26364d; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b5375; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
       background: var(--bg); color: var(--text);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       overflow: hidden;
     }
     .app { display: grid; grid-template-columns: 345px 1fr; width: 100%; height: 100%; }
     .sidebar {
       background: var(--panel); border-right: 1px solid var(--border);
-      padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
     }
-    .brand { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .brand h1 { font-size: 13px; margin: 0; color: var(--cyan); }
+    .brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .brand h1 { font-size: 13px; margin: 0; color: var(--cyan); white-space: nowrap; }
     .pill {
-      font-size: 10px; padding: 3px 8px; border-radius: 999px; font-weight: 700;
+      font-size: 10px; padding: 3px 8px; border-radius: 999px; font-weight: 700; white-space: nowrap; flex-shrink: 0;
       border: 1px solid #235334; background: #0e2217; color: var(--green);
     }
     .pill.paused { border-color: #5e4414; background: #261b08; color: var(--amber); }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
-    .card-title { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 9px; }
+    .card-title { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-bottom: 5px; letter-spacing: 0.5px; font-weight: 700; }
     textarea {
-      width: 100%; min-height: 66px; resize: vertical; background: #070b11; color: var(--text);
-      border: 1px solid #2b3c54; border-radius: 6px; padding: 8px; font-family: inherit; font-size: 12px; outline: none;
+      width: 100%; min-height: 54px; resize: vertical; background: #070b11; color: var(--text);
+      border: 1px solid #2b3c54; border-radius: 6px; padding: 7px 8px; font-family: inherit; font-size: 12px; outline: none;
     }
     textarea:focus { border-color: var(--cyan); }
-    .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
     button {
       background: #172233; color: var(--text); border: 1px solid #2b3c54;
-      border-radius: 6px; padding: 6px 9px; font-family: inherit; font-size: 11px; cursor: pointer;
+      border-radius: 6px; padding: 5px 8px; font-family: inherit; font-size: 11px; cursor: pointer; white-space: nowrap;
     }
     button:hover { background: #22344f; border-color: var(--cyan); }
-    button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; font-weight: 700; }
-    button.danger { background: #3b171b; border-color: var(--red); color: #ffb4b4; font-weight: 700; }
-    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .metric { background: #090d14; border: 1px solid #1b2738; border-radius: 6px; padding: 7px; }
+    button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; font-weight: 600; }
+    button.danger { background: #3b171b; border-color: var(--red); color: #ffb4b4; font-weight: 600; }
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .metric { background: #090d14; border: 1px solid #1b2738; border-radius: 6px; padding: 6px; }
     .metric .k { font-size: 9px; color: var(--muted); text-transform: uppercase; }
-    .metric .v { font-size: 13px; font-weight: 700; margin-top: 2px; }
+    .metric .v { font-size: 12px; font-weight: 700; margin-top: 2px; font-family: ui-monospace, Consolas, monospace; }
     .stage { position: relative; width: 100%; height: 100%; overflow: hidden; }
     canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
     canvas:active { cursor: grabbing; }
     .hud {
       position: absolute; bottom: 12px; right: 12px;
       background: rgba(12, 18, 27, 0.86); border: 1px solid var(--border);
-      border-radius: 8px; padding: 8px 10px; font-size: 11px; pointer-events: none;
-      backdrop-filter: blur(6px);
+      border-radius: 8px; padding: 7px 10px; font-size: 11px; pointer-events: none;
+      font-family: ui-monospace, Consolas, monospace; backdrop-filter: blur(6px);
     }
     @media (max-width: 768px) {
       .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
@@ -97,8 +101,8 @@ void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }`;
       <div class="card-title">Guion de Texto → Escena 3D Continua + Voz</div>
       <textarea id="promptBox">Avatar futurista hablando con calma sobre física cuántica y energía limpia</textarea>
       <div class="row">
-        <button id="btnCompile" class="primary" style="flex:1">Compilar + Hablar</button>
-        <button id="btnBargeIn" class="danger">✋ Barge-In (Cortar Voz)</button>
+        <button id="btnCompile" class="primary" style="flex:1">▶ Compilar + Hablar</button>
+        <button id="btnBargeIn" class="danger">✋ Barge-In</button>
       </div>
       <div class="row">
         <button data-p="Avatar futurista hablando con calma sobre física cuántica y energía limpia">🤖 Avatar Cuántico</button>
