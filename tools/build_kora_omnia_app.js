@@ -31,6 +31,9 @@ function buildKoraOmniaApp() {
   if (!fs.existsSync(distDir)) fs.mkdirSync(distDir, { recursive: true });
 
   const omniaCoreSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'kora_omnia_core.js'), 'utf8'));
+  const physicsG1Src = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'ai', 'curriculum', 'physics_grade1_basic.js'), 'utf8'));
+  const physicsG2Src = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'ai', 'curriculum', 'physics_grade2_intermediate.js'), 'utf8'));
+  const brainV2Src = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'kora_brain_v2.js'), 'utf8'));
   const imagSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'phasor_imagination_engine.js'), 'utf8'));
   const voiceSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'phasor_voice_engine.js'), 'utf8'));
   const ocrSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'phasor_ocr_engine.js'), 'utf8'));
@@ -226,6 +229,15 @@ function buildKoraOmniaApp() {
     position: absolute; top: 5px; right: 6px; font-size: 10.5px; padding: 2px 8px; border-radius: 5px;
     background: #1e3a5f; color: #e0f2fe; border: 1px solid #38bdf8; cursor: pointer;
   }
+  .teach-inline-btn {
+    margin-left: 8px; font-size: 10px; padding: 2px 7px; border-radius: 999px;
+    background: #17253b; color: var(--accent); border: 1px solid #2b456b; cursor: pointer;
+  }
+  .teach-inline-btn:hover { background: #1e3a5f; color: #fff; }
+  .inline-editor {
+    margin-top: 8px; padding: 8px; background: #0a111e; border: 1px solid #2b456b;
+    border-radius: 8px; display: flex; flex-direction: column; gap: 6px;
+  }
   .chat-bottom {
     background: var(--panel); border-top: 1px solid var(--border); padding: 10px 12px;
     display: flex; flex-direction: column; gap: 7px;
@@ -360,13 +372,49 @@ function buildKoraOmniaApp() {
         </div>
       </div>
 
-      <!-- PESTAÑA 4: CEREBRO .PHM + BÓVEDA CIFRADA POST-CUÁNTICA .KORA -->
+      <!-- PESTAÑA 4: CEREBRO HÍBRIDO .PHB/.PHM + ACADEMIA FÍSICA + BÓVEDA .KORA -->
       <div class="tab-pane" id="tabBrain">
+        <div class="card">
+          <h4>⚖️ Pesos Neuronales Reales (Modelo .PHB)</h4>
+          <div class="hint" id="weightMetricsBox">Entrenando pesos W en CPU local...</div>
+          <div class="row">
+            <button class="btn primary sm" id="btnRetrainWeights" style="flex:1">⚡ Ajustar Pesos (+10 ép.)</button>
+            <button class="btn ok sm" id="btnSavePhb">💾 .PHB</button>
+            <button class="btn sm" id="btnLoadPhb">📂 .PHB</button>
+          </div>
+          <input type="file" id="filePhb" accept=".phb" style="display:none" />
+        </div>
+
+        <div class="card">
+          <h4>🎓 Academia Kora-Física (Grado 1 ✅ · Grado 2 ✅)</h4>
+          <div class="grid2">
+            <button class="btn sm primary" id="btnShowG1">🍎 Grado 1 (Básico)</button>
+            <button class="btn sm" id="btnShowG2">🚀 Grado 2 (Intermedio)</button>
+          </div>
+          <div class="list-box" id="physicsUnitsList" style="max-height:115px"></div>
+        </div>
+
+        <div class="card">
+          <h4>📚 Entrenar Cerebro Local (Kora-Brain v2)</h4>
+          <div class="hint" id="brainStats">29 neuronas base destiladas + 0 enseñadas por ti (&lt; 0.5 ms CPU).</div>
+          <input type="text" id="teachTopicIn" placeholder="Pregunta o tema (ej. qué es un superconductor)" />
+          <textarea id="teachAnswerIn" style="min-height:66px" placeholder="Respuesta verificada o forma en que quieres que Kora responda..."></textarea>
+          <div class="row">
+            <button class="btn ok sm" id="btnTeachKnowledge" style="flex:1">🎓 Enseñar (&lt;1 ms)</button>
+            <button class="btn sm" id="btnTeachBatchFile" title="Cargar .txt con bloques Tema :: Respuesta o párrafos">📄 Lote .TXT</button>
+            <button class="btn sm" id="btnExportJsonl" title="Exportar dataset SFT para entrenar futuros .PHM">⬇️ .JSONL</button>
+          </div>
+          <input type="file" id="fileBatchTxt" accept=".txt,.md" style="display:none" />
+        </div>
+
         <div class="card">
           <h4>Cerebro Neuronal Local (.PHM · WASM SIMD)</h4>
           <button class="btn primary sm" id="btnLoadPhm">🧠 Cargar kora_mind_0.5b/1.5b_es.phm</button>
+          <label class="hint" style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text)">
+            <input type="checkbox" id="chkHybridFast" checked /> ⚡ Modo Híbrido (hechos en &lt;1 ms + .PHM RAG + KV-Cache)
+          </label>
           <input type="file" id="filePhm" accept=".phm" style="display:none" />
-          <div class="hint" id="phmStatus">Modo Rápido Activo (Memoria Código + Ondas + Matemáticas). Carga un .PHM para conversación libre con LLM local.</div>
+          <div class="hint" id="phmStatus">Kora-Brain v2 activo (Conversación, Valores, Ciencia, Código, Matemáticas). Carga un .PHM para charla libre generativa.</div>
         </div>
 
         <div class="card">
@@ -377,7 +425,7 @@ function buildKoraOmniaApp() {
             <button class="btn sm" id="btnImportKora">🔓 Importar .KORA</button>
           </div>
           <input type="file" id="fileKora" accept=".kora" style="display:none" />
-          <div class="hint" id="vaultStatus">Guarda escenas (ondas), código aprendido y recuerdos en 1 archivo cifrado portable PC ↔ Celular.</div>
+          <div class="hint" id="vaultStatus">Guarda escenas (ondas), código, conocimiento entrenado y recuerdos en 1 archivo cifrado PC ↔ Celular.</div>
         </div>
       </div>
     </div>
@@ -398,10 +446,11 @@ function buildKoraOmniaApp() {
 
     <div class="chat-bottom">
       <div class="quick-bar">
+        <button class="btn sm" id="qPhysics">🍎 Física Grado 1</button>
+        <button class="btn sm" id="qValues">🕊️ Felicidad y Ciencia</button>
         <button class="btn sm" id="qCode">💻 Ayúdame Zero-GC</button>
         <button class="btn sm" id="qImagine">✨ Imagina Planeta</button>
         <button class="btn sm" id="qMath">📐 Integral Exacta</button>
-        <button class="btn sm" id="qMemory">👁️ ¿Qué escenas sabes?</button>
       </div>
       <div class="input-row">
         <input type="text" id="chatInput" placeholder="Habla, pide ayuda programando, di 'imagina ...' o pega una imagen (Ctrl+V)..." />
@@ -413,6 +462,9 @@ function buildKoraOmniaApp() {
 
 <script>
 ${omniaCoreSrc}
+${physicsG1Src}
+${physicsG2Src}
+${brainV2Src}
 ${safeImagSrc}
 ${voiceSrc}
 ${safeOcrSrc}
@@ -422,10 +474,12 @@ ${safeTransSrc}
   // ---- 1. Instancias del Ecosistema Unificado ----
   const sceneBank = new PhasorSceneMemoryBank();
   const codeBank = new PhasorCodeTeacherBank(true);
+  const brainV2 = new KoraBrainV2ZeroGC(true);
   const voiceBank = new PhasorVoiceBank(16000);
   const ocrEngine = new PhasorOcrEngine();
   const director = new ImaginationDirectorZeroGC();
   let ocrTrained = false;
+  let chatHistory = []; // Historial multi-turno compacto para .PHM + KV-Cache Incremental
 
   let phmEngine = null;
   let phmReady = false;
@@ -561,12 +615,16 @@ ${safeTransSrc}
   const IDB_NAME = 'KoraOmniaSovereignDB';
   function saveStateToIdb() {
     try {
-      const vaultBytes = exportKoraVaultBinary(sceneBank, codeBank, personalNotes, 'kora-omnia-auto');
+      const payloadNotes = { notes: personalNotes, userNeurons: brainV2.exportUserNeurons() };
+      const vaultBytes = exportKoraVaultBinary(sceneBank, codeBank, payloadNotes, 'kora-omnia-auto');
+      const phbBytes = brainV2.exportPhbWeightsBinary();
       const req = indexedDB.open(IDB_NAME, 1);
       req.onupgradeneeded = () => req.result.createObjectStore('kv');
       req.onsuccess = () => {
         const tx = req.result.transaction('kv', 'readwrite');
-        tx.objectStore('kv').put(vaultBytes, 'vault_v1');
+        const store = tx.objectStore('kv');
+        store.put(vaultBytes, 'vault_v1');
+        store.put(phbBytes, 'weights_phb_v1');
       };
     } catch (_) {}
     refreshSummaryPills();
@@ -578,14 +636,35 @@ ${safeTransSrc}
       req.onupgradeneeded = () => req.result.createObjectStore('kv');
       req.onsuccess = () => {
         const tx = req.result.transaction('kv', 'readonly');
-        const g = tx.objectStore('kv').get('vault_v1');
+        const store = tx.objectStore('kv');
+        const gPhb = store.get('weights_phb_v1');
+        gPhb.onsuccess = () => {
+          // Si hay pesos .PHB guardados con al menos el mismo número de neuronas base, restaurar W y B exactos!
+          if (gPhb.result && gPhb.result.length > 32) {
+            try {
+              const probe = new KoraBrainV2ZeroGC(false);
+              probe.importPhbWeightsBinary(new Uint8Array(gPhb.result));
+              if (probe.count >= brainV2.count) {
+                brainV2.importPhbWeightsBinary(new Uint8Array(gPhb.result));
+              }
+            } catch (_) {}
+          }
+          refreshSummaryPills();
+        };
+        const g = store.get('vault_v1');
         g.onsuccess = () => {
           if (g.result && g.result.length > 38) {
             try {
               const data = importKoraVaultBinary(new Uint8Array(g.result), 'kora-omnia-auto');
               sceneBank.scenes = data.scenes;
               if (data.codeLessons && data.codeLessons.length > 0) codeBank.lessons = data.codeLessons;
-              personalNotes = data.notes || [];
+              if (data.notes && !Array.isArray(data.notes) && Array.isArray(data.notes.userNeurons)) {
+                personalNotes = data.notes.notes || [];
+                const added = brainV2.importUserNeurons(data.notes.userNeurons);
+                if (added > 0) brainV2.trainNeuralWeights(10, 0.45, true);
+              } else {
+                personalNotes = data.notes || [];
+              }
               renderScenesList();
               renderCodeList();
               refreshSummaryPills();
@@ -597,10 +676,21 @@ ${safeTransSrc}
   }
 
   function refreshSummaryPills() {
+    const userN = brainV2.exportUserNeurons().length;
+    const tm = brainV2.trainingMetrics;
     document.getElementById('sceneCount').textContent = sceneBank.scenes.length;
     document.getElementById('codeCount').textContent = codeBank.lessons.length;
     document.getElementById('memSummaryPill').textContent =
-      sceneBank.scenes.length + ' escenas · ' + codeBank.lessons.length + ' códigos · ' + voiceBank.units.size + ' voz';
+      brainV2.count + ' neuronas · Loss ' + tm.finalLoss.toFixed(3) + ' · ' + sceneBank.scenes.length + ' esc.';
+    document.getElementById('brainStats').textContent =
+      (brainV2.count - userN) + ' base (G1+G2) + ' + userN + ' enseñadas por ti (< 0.5 ms CPU).';
+    const wBox = document.getElementById('weightMetricsBox');
+    if (wBox) {
+      wBox.innerHTML =
+        '<strong>Pesos W ajustados:</strong> ' + (tm.paramCount || 0).toLocaleString('es-ES') + ' params FP32 · ' +
+        'Loss: <strong>' + tm.initialLoss.toFixed(2) + ' → ' + tm.finalLoss.toFixed(4) + '</strong> · ' +
+        '||W||=' + tm.weightNormL2.toFixed(2) + ' (' + tm.epochs + ' ép., ' + tm.trainMs + ' ms).';
+    }
     document.getElementById('voiceInfo').textContent =
       'Banco .PHV local: ' + voiceBank.units.size + ' palabras/sílabas listas.';
   }
@@ -840,11 +930,14 @@ ${safeTransSrc}
     }).join('');
   }
 
-  function addChatMessage(who, text, metaText) {
+  function addChatMessage(who, text, metaText, promptForTeach = '') {
     const log = document.getElementById('chatLog');
     const div = document.createElement('div');
     div.className = 'msg ' + who;
-    div.innerHTML = formatRichText(text) + (metaText ? '<div class="meta">' + escapeHtml(metaText) + '</div>' : '');
+    const teachBtnHtml = (who === 'kora' && promptForTeach)
+      ? '<button class="teach-inline-btn" type="button">🎓 Enseñar / Corregir</button>'
+      : '';
+    div.innerHTML = formatRichText(text) + '<div class="meta">' + escapeHtml(metaText || '') + teachBtnHtml + '</div>';
     log.appendChild(div);
     div.querySelectorAll('.copy-code-btn').forEach(btn => {
       btn.onclick = () => {
@@ -854,6 +947,29 @@ ${safeTransSrc}
         setTimeout(() => { btn.textContent = '📋 Copiar'; }, 1200);
       };
     });
+    const tBtn = div.querySelector('.teach-inline-btn');
+    if (tBtn) {
+      tBtn.onclick = () => {
+        if (div.querySelector('.inline-editor')) return;
+        const ed = document.createElement('div');
+        ed.className = 'inline-editor';
+        ed.innerHTML =
+          '<div class="hint">Enséñame cómo debería responder a: <strong>' + escapeHtml(promptForTeach) + '</strong></div>' +
+          '<textarea name="inlineTeachAnswer" style="min-height:58px" placeholder="Escribe la respuesta correcta o mejorada..."></textarea>' +
+          '<div class="row"><button class="btn ok sm save-teach">✅ Guardar y Aprender (&lt;1 ms)</button><button class="btn sm cancel-teach">Cancelar</button></div>';
+        div.appendChild(ed);
+        ed.querySelector('.cancel-teach').onclick = () => ed.remove();
+        ed.querySelector('.save-teach').onclick = () => {
+          const ans = ed.querySelector('textarea').value.trim();
+          if (!ans) return;
+          brainV2.teachNeuron({ category: 'aprendido', triggers: promptForTeach, answer: ans, confidenceTag: 'VERIFICADO', source: 'Enseñanza del Usuario' });
+          saveStateToIdb();
+          ed.remove();
+          addChatMessage('kora', '✅ ¡Aprendido al instante! Ahora recordaré tu respuesta para **"' + promptForTeach + '"** y la guardé cifrada en tu dispositivo.', 'Kora-Brain v2 · ' + brainV2.count + ' neuronas');
+        };
+        log.scrollTop = log.scrollHeight;
+      };
+    }
     requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
     return div;
   }
@@ -916,38 +1032,62 @@ ${safeTransSrc}
       return;
     }
 
-    // D. Guardia anti-alucinación para preguntas personales privadas
-    if (/(cuantos anos tengo|cuántos años tengo|mi edad|como me llamo|cómo me llamo|donde vivo|dónde vivo|mi contrasena|mi contraseña)/i.test(low)) {
-      const resp = '[NO LO SÉ] No tengo ese dato personal guardado en mi memoria local y prefiero ser honesto antes que inventar. Si deseas que lo recuerde, dímelo y lo guardo cifrado en tu bóveda .KORA.';
-      addChatMessage('kora', resp, 'Honestidad Radical Kora-Omnia');
-      speakText(resp);
+    // D. Consulta al Cerebro Híbrido Evolutivo Kora-Brain v2 (< 0.5 ms, 0 alucinación!)
+    const tBrain0 = performance.now();
+    const brainRes = brainV2.query(q, role);
+    const brainMs = (performance.now() - tBrain0).toFixed(2);
+    const hybridFast = document.getElementById('chkHybridFast').checked;
+
+    // Si es pregunta privada/trampa bloqueada por Honestidad Radical -> responder directo [NO LO SÉ]!
+    if (!brainRes.matched && brainRes.source.includes('Honestidad') && /\b(mi edad|cuantos anos tengo|mi contrasena|donde vivo|clave bancaria)\b/i.test(normalizeBrainText(q))) {
+      addChatMessage('kora', brainRes.answer, 'Honestidad Radical · ' + brainMs + ' ms', q);
+      speakText(brainRes.answer);
       return;
     }
 
-    // E. Si cargaste un cerebro neuronal .PHM -> Generar respuesta fluida enriquecida con tus lecciones de código y escenas!
+    // Si Kora-Brain v2 encontró respuesta verificada/enseñada Y (no hay .PHM o está en Modo Híbrido Rápido con score alto)
+    if (brainRes.matched && (!phmReady || (hybridFast && brainRes.score >= 0.45))) {
+      chatHistory.push({ role: 'user', content: q }, { role: 'assistant', content: brainRes.answer });
+      if (chatHistory.length > 8) chatHistory = chatHistory.slice(-8);
+      addChatMessage('kora', brainRes.answer, 'Kora-Brain v2 (' + brainRes.source + ' · conf ' + (brainRes.score * 100).toFixed(0) + '% · ' + brainMs + ' ms)', q);
+      speakText(brainRes.answer);
+      return;
+    }
+
+    // E. Si cargaste un cerebro neuronal .PHM -> Generar respuesta fluida con RAG + Historial + KV-Cache Incremental!
     if (phmReady && phmEngine) {
-      const msgDiv = addChatMessage('kora', '⏳ Pensando en WASM SIMD...', 'Cerebro .PHM Local');
+      const msgDiv = addChatMessage('kora', '⏳ Pensando en WASM SIMD...', 'Cerebro .PHM Local', q);
       let ctxExtra = '';
+      if (brainRes.matched) {
+        ctxExtra += '\\nConocimiento verificado relevante: ' + brainRes.answer;
+      }
       if (codeHits.length > 0) {
-        ctxExtra += '\\nReferencia de código enseñada por el usuario (' + codeHits[0].lesson.title + '):\\n' + codeHits[0].lesson.code.slice(0, 320);
+        ctxExtra += '\\nCódigo enseñado por el usuario (' + codeHits[0].lesson.title + '):\\n' + codeHits[0].lesson.code.slice(0, 320);
       }
       if (sceneBank.scenes.length > 0) {
-        ctxExtra += '\\nEscenas visuales memorizadas: ' + sceneBank.scenes.map(s => s.name).join(', ') + '.';
+        ctxExtra += '\\nEscenas memorizadas: ' + sceneBank.scenes.map(s => s.name).join(', ') + '.';
       }
-      const sysPrompt = 'Eres Kora, asistente multimodal honesto y amable en rol ' + role + '. Responde breve en español.' + ctxExtra;
-      const fullPrompt = '<|im_start|>system\\n' + sysPrompt + '<|im_end|>\\n<|im_start|>user\\n' + q + '<|im_end|>\\n<|im_start|>assistant\\n';
+      const sysPrompt = 'Eres Kora-Omnia, asistente positivo, realista, científico y honesto en rol ' + role + '. Responde claro en español.' + ctxExtra;
+      let fullPrompt = '<|im_start|>system\\n' + sysPrompt + '<|im_end|>\\n';
+      for (const h of chatHistory.slice(-4)) {
+        fullPrompt += '<|im_start|>' + h.role + '\\n' + h.content + '<|im_end|>\\n';
+      }
+      fullPrompt += '<|im_start|>user\\n' + q + '<|im_end|>\\n<|im_start|>assistant\\n';
       let out = '';
       try {
         await phmEngine.generateStream(fullPrompt, {
-          maxNewTokens: 120,
+          maxNewTokens: 130,
           temperature: 0.35,
+          turboShortlist: true,
           onToken: (piece) => {
             out += piece;
-            msgDiv.innerHTML = formatRichText(out) + '<div class="meta">Cerebro .PHM Soberano (0 Servidores)</div>';
+            msgDiv.innerHTML = formatRichText(out) + '<div class="meta">Cerebro .PHM + RAG Híbrido (KV-Cache Incremental)</div>';
             const log = document.getElementById('chatLog');
             log.scrollTop = log.scrollHeight;
           }
         });
+        chatHistory.push({ role: 'user', content: q }, { role: 'assistant', content: out });
+        if (chatHistory.length > 8) chatHistory = chatHistory.slice(-8);
         speakText(out);
       } catch (err) {
         msgDiv.innerHTML = formatRichText('⚠️ Error .PHM: ' + err.message);
@@ -955,15 +1095,9 @@ ${safeTransSrc}
       return;
     }
 
-    // F. Respuesta local rápida (sin .PHM cargado todavía)
-    let fallback;
-    if (/^(hola|buenas|hey|saludos|que tal|qué tal)/i.test(low)) {
-      fallback = '¡Hola! Soy **Kora-Omnia**, tu agente multimodal 100% local. Ya tengo activas **' + sceneBank.scenes.length + ' escenas en ondas**, **' + codeBank.lessons.length + ' lecciones de programación**, **Avatar 3D + Imaginación GPU** y **Ojo OCR**. Puedes enseñarme una foto, una escena con tu cámara, un bloque de código o cargar tu cerebro .phm cuando quieras charlar libremente.';
-    } else {
-      fallback = 'Entendí tu mensaje. En modo ligero sin .phm puedo ayudarte de inmediato con: **programación** (usando tus lecciones en 💻 Código), **imaginar escenas 3D** (di "imagina ..."), **memorizar o reconocer fotos/cámara en ondas** (pega con Ctrl+V o usa 👁️ Escenas) y **cálculo exacto** (integrales). Si deseas conversación abierta general, carga tu archivo .phm en la pestaña **🧠 .KORA**.';
-    }
-    addChatMessage('kora', fallback, 'Kora-Omnia Local · 0 Servidores');
-    speakText(fallback);
+    // F. Si no hay .PHM y Kora-Brain v2 aún no conoce ese tema -> Honestidad Radical [NO LO SÉ] + botón 1-clic para enseñárselo!
+    addChatMessage('kora', brainRes.answer, 'Kora-Brain v2 · ' + brainMs + ' ms · Pulsa 🎓 para enseñarme', q);
+    speakText(brainRes.answer);
   }
 
   // ---- 9. Eventos de Pestañas y Controles ----
@@ -1186,6 +1320,66 @@ ${safeTransSrc}
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bin])); a.download = 'kora_omnia_voz.phv'; a.click();
   };
 
+  // Controles de Pesos Neuronales Reales (.PHB)
+  document.getElementById('btnRetrainWeights').onclick = () => {
+    const m = brainV2.trainNeuralWeights(10, 0.45, true);
+    saveStateToIdb();
+    addChatMessage('kora', '⚖️ **Pesos neuronales W reajustados** (+10 épocas en ' + m.trainMs + ' ms): Loss actual = **' + m.finalLoss.toFixed(4) + '**, ||ΔW|| = **' + m.deltaWeightNorm.toFixed(3) + '**, ||W|| = **' + m.weightNormL2.toFixed(2) + '** (' + m.paramCount.toLocaleString('es-ES') + ' parámetros FP32 guardados en IndexedDB).', 'Entrenamiento Real de Pesos (.PHB)');
+  };
+
+  document.getElementById('btnSavePhb').onclick = () => {
+    const bin = brainV2.exportPhbWeightsBinary();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bin], { type: 'application/octet-stream' }));
+    a.download = 'kora_brain_weights.phb';
+    a.click();
+    document.getElementById('brainStats').textContent = '💾 Pesos reales guardados: kora_brain_weights.phb (' + (bin.length / 1024).toFixed(1) + ' KB).';
+  };
+
+  document.getElementById('btnLoadPhb').onclick = () => document.getElementById('filePhb').click();
+  document.getElementById('filePhb').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const info = brainV2.importPhbWeightsBinary(new Uint8Array(await f.arrayBuffer()));
+      saveStateToIdb();
+      addChatMessage('kora', '📂 Pesos neuronales **' + f.name + '** cargados bit a bit (' + info.count + ' neuronas, Loss=' + info.metrics.finalLoss + ').', 'Modelo .PHB Cargado');
+    } catch (err) {
+      document.getElementById('brainStats').textContent = '❌ ' + err.message;
+    }
+  };
+
+  // Entrenador de Conocimiento Kora-Brain v2 + Exportar Dataset .JSONL
+  document.getElementById('btnTeachKnowledge').onclick = () => {
+    const trig = document.getElementById('teachTopicIn').value.trim();
+    const ans = document.getElementById('teachAnswerIn').value.trim();
+    if (!trig || !ans) {
+      document.getElementById('brainStats').textContent = '⚠️ Escribe el tema/pregunta y la respuesta correcta.';
+      return;
+    }
+    brainV2.teachNeuron({ category: 'aprendido', triggers: trig, answer: ans, confidenceTag: 'VERIFICADO', source: 'Enseñanza del Usuario' });
+    document.getElementById('teachTopicIn').value = '';
+    document.getElementById('teachAnswerIn').value = '';
+    saveStateToIdb();
+    addChatMessage('kora', '🎓 ¡Conocimiento aprendido en < 1 ms! Ya sé responder sobre **"' + trig + '"**.', 'Kora-Brain v2 · ' + brainV2.count + ' neuronas');
+  };
+
+  document.getElementById('btnTeachBatchFile').onclick = () => document.getElementById('fileBatchTxt').click();
+  document.getElementById('fileBatchTxt').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const added = brainV2.teachBatchText(await f.text(), 'documento');
+    saveStateToIdb();
+    addChatMessage('kora', '📚 Aprendí **' + added + ' nuevos bloques de conocimiento** desde **' + f.name + '** en 1 sola pasada CPU.', 'Entrenamiento por Lotes · ' + brainV2.count + ' neuronas');
+  };
+
+  document.getElementById('btnExportJsonl').onclick = () => {
+    const jsonl = brainV2.exportTrainingJsonl();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([jsonl], { type: 'application/x-ndjson;charset=utf-8' }));
+    a.download = 'kora_omnia_dataset_sft.jsonl';
+    a.click();
+    document.getElementById('brainStats').textContent = '✅ Exportado dataset SFT (' + brainV2.count + ' ejemplos en JSONL para afinar futuros .PHM).';
+  };
+
   // Cerebro .PHM + Bóveda Cifrada Post-Cuántica .KORA
   document.getElementById('btnLoadPhm').onclick = () => document.getElementById('filePhm').click();
   document.getElementById('filePhm').onchange = async (e) => {
@@ -1196,8 +1390,8 @@ ${safeTransSrc}
       phmEngine = new PhasorTransformerEngine();
       await phmEngine.loadFromArrayBuffer(ab);
       phmReady = true;
-      document.getElementById('phmStatus').textContent = '✅ Cerebro ' + f.name + ' activo (' + phmEngine.cfg.nLayers + ' capas, WASM SIMD 0 servidores).';
-      addChatMessage('kora', '🧠 Cerebro soberano **' + f.name + '** cargado directo en tu navegador sin servidores. ¡Conversemos y programemos juntos!', 'Phasor .PHM Activo');
+      document.getElementById('phmStatus').textContent = '✅ Cerebro ' + f.name + ' activo (' + phmEngine.cfg.nLayers + ' capas, WASM SIMD + RAG Híbrido).';
+      addChatMessage('kora', '🧠 Cerebro soberano **' + f.name + '** conectado al Modo Híbrido con mis ' + brainV2.count + ' neuronas verificadas. ¡Conversemos y programemos juntos!', 'Phasor .PHM + Kora-Brain v2');
     } catch (err) {
       document.getElementById('phmStatus').textContent = '⚠️ Error .PHM: ' + err.message;
     }
@@ -1205,7 +1399,8 @@ ${safeTransSrc}
 
   document.getElementById('btnExportKora').onclick = () => {
     const pass = document.getElementById('vaultPass').value || 'kora-omnia-local';
-    const bin = exportKoraVaultBinary(sceneBank, codeBank, personalNotes, pass);
+    const payloadNotes = { notes: personalNotes, userNeurons: brainV2.exportUserNeurons() };
+    const bin = exportKoraVaultBinary(sceneBank, codeBank, payloadNotes, pass);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([bin], { type: 'application/octet-stream' }));
     a.download = 'mi_agente_kora.kora';
@@ -1221,9 +1416,14 @@ ${safeTransSrc}
       const data = importKoraVaultBinary(new Uint8Array(await f.arrayBuffer()), pass);
       sceneBank.scenes = data.scenes;
       codeBank.lessons = data.codeLessons;
-      personalNotes = data.notes || [];
+      if (data.notes && !Array.isArray(data.notes) && Array.isArray(data.notes.userNeurons)) {
+        personalNotes = data.notes.notes || [];
+        brainV2.importUserNeurons(data.notes.userNeurons);
+      } else {
+        personalNotes = data.notes || [];
+      }
       renderScenesList(); renderCodeList(); saveStateToIdb();
-      document.getElementById('vaultStatus').textContent = '🔓 Bóveda descifrada: ' + sceneBank.scenes.length + ' escenas y ' + codeBank.lessons.length + ' códigos.';
+      document.getElementById('vaultStatus').textContent = '🔓 Bóveda descifrada: ' + brainV2.count + ' neuronas, ' + sceneBank.scenes.length + ' escenas y ' + codeBank.lessons.length + ' códigos.';
     } catch (err) {
       document.getElementById('vaultStatus').textContent = '❌ ' + err.message;
     }
@@ -1233,17 +1433,68 @@ ${safeTransSrc}
   document.getElementById('btnSend').onclick = handleUserSend;
   document.getElementById('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') handleUserSend(); });
   document.getElementById('btnBargeIn').onclick = stopSpeaking;
-  document.getElementById('btnClearChat').onclick = () => { document.getElementById('chatLog').innerHTML = ''; };
+  document.getElementById('btnClearChat').onclick = () => { document.getElementById('chatLog').innerHTML = ''; chatHistory = []; };
+  document.getElementById('qPhysics').onclick = () => { document.getElementById('chatInput').value = '¿Qué temas sabes del curso de Física Grado 1?'; handleUserSend(); };
+  document.getElementById('qValues').onclick = () => { document.getElementById('chatInput').value = '¿Qué opinas sobre la envidia y la felicidad verdadera?'; handleUserSend(); };
   document.getElementById('qCode').onclick = () => { document.getElementById('chatInput').value = 'Ayúdame a programar un bucle Zero-GC SoA en Phasor'; handleUserSend(); };
   document.getElementById('qImagine').onclick = () => { document.getElementById('chatInput').value = 'Imagina un planeta con anillos brillando en el cosmos estelar'; handleUserSend(); };
   document.getElementById('qMath').onclick = () => { document.getElementById('chatInput').value = 'Calcula la integral de exp(-x^2) de -2 a 2'; handleUserSend(); };
-  document.getElementById('qMemory').onclick = () => { document.getElementById('chatInput').value = '¿Qué escenas sabes memorizadas?'; handleUserSend(); };
+
+  let activePhysicsGrade = 2;
+  function renderPhysicsAcademy(gradeNum = activePhysicsGrade) {
+    activePhysicsGrade = gradeNum;
+    const box = document.getElementById('physicsUnitsList');
+    if (!box) return;
+    const b1 = document.getElementById('btnShowG1');
+    const b2 = document.getElementById('btnShowG2');
+    if (b1 && b2) {
+      b1.className = 'btn sm' + (gradeNum === 1 ? ' primary' : '');
+      b2.className = 'btn sm' + (gradeNum === 2 ? ' primary' : '');
+    }
+    box.innerHTML = '';
+    const isG2 = gradeNum === 2 && typeof PHYSICS_GRADE2_META !== 'undefined';
+    const meta = isG2 ? PHYSICS_GRADE2_META : PHYSICS_GRADE1_META;
+    const unitQuestions = isG2
+      ? [
+          'Explícame el MRUA y calcula velocidad final con v0 4 m/s aceleracion 2 m/s2 en 5 s',
+          'Tiro parabolico velocidad 20 m/s angulo 45 grados',
+          'Explícame el momento lineal, el impulso y el plano inclinado',
+          'Explícame el Principio de Pascal y el Principio de Bernoulli',
+          'Explícame la calorimetría y la ecuación del gas ideal PV nRT',
+          'Explícame la ecuación de onda v = lambda f y la resonancia',
+          'Resistencias en paralelo de 6 ohm y 3 ohm'
+        ]
+      : [
+          '¿Qué magnitudes básicas usa el Sistema Internacional (SI)?',
+          'Explícame la densidad y por qué flotan los barcos',
+          'Calcula la velocidad de 120 m en 4 s',
+          'Cuánto pesa una masa de 60 kg',
+          'Calcula energía cinética de masa 4 kg y velocidad 6 m/s',
+          '¿Cuál es la diferencia entre calor y temperatura?',
+          'Explícame la Ley de Ohm y los circuitos eléctricos'
+        ];
+    meta.units.forEach((uTitle, idx) => {
+      const el = document.createElement('div');
+      el.className = 'list-item';
+      el.innerHTML = '<div><strong>' + (isG2 ? '🚀 ' : '🍎 ') + escapeHtml(uTitle) + '</strong></div><span style="color:var(--ok)">Probar</span>';
+      el.onclick = () => {
+        document.getElementById('chatInput').value = unitQuestions[idx] || uTitle;
+        handleUserSend();
+      };
+      box.appendChild(el);
+    });
+  }
+  document.getElementById('btnShowG1').onclick = () => renderPhysicsAcademy(1);
+  document.getElementById('btnShowG2').onclick = () => renderPhysicsAcademy(2);
+  document.getElementById('qPhysics').textContent = '🚀 Física G1+G2';
+  document.getElementById('qPhysics').onclick = () => { document.getElementById('chatInput').value = '¿Qué temas sabes del curso de Física Grado 2?'; handleUserSend(); };
 
   // ---- 10. Arranque Limpio ----
   resizeGl();
   showAvatarMode();
   renderScenesList();
   renderCodeList();
+  renderPhysicsAcademy(2);
   refreshSummaryPills();
   loadStateFromIdb();
   addChatMessage(

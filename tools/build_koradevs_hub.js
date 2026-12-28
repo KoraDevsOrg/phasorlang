@@ -89,7 +89,7 @@ function buildKoraDevsHub(outputPath) {
         <h1>⚡ PHASORLANG v2 / KORA-IR — ECOSISTEMA AUTÓNOMO KORADEVS</h1>
         <div class="sub">Lenguaje de propósito general · Zero-GC · Continuo GPU · Post-Cuántico · IA Sin Servidores · Self-Hosted</div>
       </div>
-      <span class="badge mono">17/17 Experimentos · 100% Zero-GC (0.0 B)</span>
+      <span class="badge mono">20/20 Experimentos · 100% Zero-GC (0.0 B)</span>
     </header>
 
     <section class="kpi-bar">
@@ -115,7 +115,7 @@ function buildKoraDevsHub(outputPath) {
         <div>
           <span class="tag">★ Fase 15 · CUMBRE MULTIMODAL (.KORA)</span>
           <h2>🌌 Kora-Omnia: Agente Multimodal Unificado</h2>
-          <p>Avatar 3D vivo + Imaginación GPU + Cámara/Imágenes traducidas a 64 ondas fasoriales (memoria visual) + Ojo OCR + Co-Programador enseñable + Voz .PHV en chat + Bóveda cifrada ChaCha20-256 .KORA.</p>
+          <p>Avatar 3D vivo + Kora-Brain v2 (currículum destilado + entrenamiento 1-clic en el chat + RAG híbrido .PHM) + Cámara→Ondas + OCR + Co-Programador + Voz .PHV + Bóveda cifrada .KORA.</p>
         </div>
         <div class="meta">0 servidores · 0.0 B Heap · Red Externa Bloqueada · PC ↔ Celular</div>
         <a class="btn emerald" href="kora_omnia_agent.html">Abrir Kora-Omnia (Agente Completo) →</a>

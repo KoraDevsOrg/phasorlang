@@ -20,6 +20,7 @@
 
 const fs = require('fs');
 const { fp16ToF32, GPT2_B2C, GPT2_C2B } = require('./gguf_to_phasor');
+const { createAdaptiveWasmMemory, PhasorAdaptiveThreadPool, detectAdaptiveHardwareProfile } = require('./phasor_mt_pool');
 
 // ---- Codificador LEB128 mínimo para emitir WASM SIMD binario sin dependencias ----
 function uleb(v) {
@@ -52,16 +53,17 @@ const PHM_WASM_BASE = 1048576; // 16 páginas de 64 KB -> arena scratch [0..1MB)
  * Firma exportada:
  *   matvec_q4_simd(rows, nBlocks, scalesOff, quantsOff, qxI16Off, xScalesOff, lutOff, outOff) -> void
  */
-function buildPhmQ4SimdWasmBytes() {
+function buildPhmQ4SimdWasmBytes(shared = false) {
   const T_I32 = 0x7F, T_F32 = 0x7D, T_V128 = 0x7B;
 
   const typeSec = wasmSec(1, [
     1, 0x60, 8, T_I32, T_I32, T_I32, T_I32, T_I32, T_I32, T_I32, T_I32, 0
   ]);
+  const memFlags = shared ? 0x03 : 0x01; // 0x03 = shared + min + max (Multi-Hilo 1x RAM), 0x01 = 1-Hilo universal
   const impSec = wasmSec(2, [
     1,
     ...wasmStr('env'), ...wasmStr('mem'),
-    0x02, 0x01, ...uleb(16), ...uleb(32768)
+    0x02, memFlags, ...uleb(16), ...uleb(32768)
   ]);
   const funcSec = wasmSec(3, [1, 0]);
   const expSec = wasmSec(7, [
@@ -977,11 +979,13 @@ function parsePhmInWasmMemory(wasmMemory, phmByteLength) {
  * Carga un archivo .PHM desde disco (Node.js) DIRECTAMENTE en una única WebAssembly.Memory
  * (0 duplicación de RAM, 0 copias durante inferencia!).
  */
-function loadPhmFileNode(phmPath) {
+function loadPhmFileNode(phmPath, opts = {}) {
   const fd = fs.openSync(phmPath, 'r');
   const size = fs.fstatSync(fd).size;
   const pages = Math.ceil((PHM_WASM_BASE + size) / 65536);
-  const wasmMemory = new WebAssembly.Memory({ initial: pages, maximum: 32768 });
+  const preferShared = opts.preferShared === true; // Opt-in en Node para compatibilidad estricta con exp12/13 y activar en MT!
+  const memInfo = createAdaptiveWasmMemory(pages, 32768, preferShared);
+  const wasmMemory = memInfo.wasmMemory;
   const u8 = new Uint8Array(wasmMemory.buffer);
 
   const CHUNK = 64 * 1024 * 1024;
@@ -993,17 +997,20 @@ function loadPhmFileNode(phmPath) {
     pos += read;
   }
   fs.closeSync(fd);
-  return parsePhmInWasmMemory(wasmMemory, size);
+  const parsed = parsePhmInWasmMemory(wasmMemory, size);
+  parsed.isSharedMemory = memInfo.isShared;
+  return parsed;
 }
 
 /**
- * Carga un File/Blob de navegador (en file:// sin servidores!) directamente en
- * WebAssembly.Memory por trozos de 32 MB para mantener el pico de RAM al mínimo.
+ * Carga un File/Blob de navegador (en file:// o localhost COOP/COEP!) directamente en
+ * WebAssembly.Memory adaptativa (compartida si hay multi-hilo, normal si es 1-core o file://).
  */
-async function loadPhmBlobBrowser(blob, onProgress) {
+async function loadPhmBlobBrowser(blob, onProgress, opts = {}) {
   const size = blob.size;
   const pages = Math.ceil((PHM_WASM_BASE + size) / 65536);
-  const wasmMemory = new WebAssembly.Memory({ initial: pages, maximum: 32768 });
+  const memInfo = createAdaptiveWasmMemory(pages, 32768, opts.preferShared !== false);
+  const wasmMemory = memInfo.wasmMemory;
   const u8 = new Uint8Array(wasmMemory.buffer);
 
   const CHUNK = 32 * 1024 * 1024;
@@ -1015,7 +1022,9 @@ async function loadPhmBlobBrowser(blob, onProgress) {
     pos += buf.byteLength;
     if (onProgress) onProgress(Math.min(1, pos / size), pos, size);
   }
-  return parsePhmInWasmMemory(wasmMemory, size);
+  const parsed = parsePhmInWasmMemory(wasmMemory, size);
+  parsed.isSharedMemory = memInfo.isShared;
+  return parsed;
 }
 
 // ---- Motor Transformer Completo Zero-Copy + Zero-GC (Qwen2 sobre .PHM) ----
@@ -1033,11 +1042,15 @@ class PhasorTransformerEngine {
       this.arch
     );
 
-    // Instanciar kernel binario WASM SIMD 128-bit sobre la MISMA WebAssembly.Memory!
-    this.wasmBytes = buildPhmQ4SimdWasmBytes();
+    // Instanciar kernel binario WASM SIMD 128-bit sobre la MISMA WebAssembly.Memory (compartida o 1-hilo)!
+    this.isSharedMemory = typeof SharedArrayBuffer !== 'undefined' && (this.wasmMemory.buffer instanceof SharedArrayBuffer);
+    this.wasmBytes = buildPhmQ4SimdWasmBytes(this.isSharedMemory);
     const mod = new WebAssembly.Module(this.wasmBytes);
     const inst = new WebAssembly.Instance(mod, { env: { mem: this.wasmMemory } });
     this.matvecSimd = inst.exports.matvec_q4_simd;
+    this.mtPool = null;
+    this.mtThreads = 1;
+    this.hardwareProfile = detectAdaptiveHardwareProfile({ forceThreads: this.isSharedMemory ? undefined : 1 });
 
     // Arena scratch fija en el primer 1 MB [0..PHM_WASM_BASE) (Zero-GC!)
     this.OFF_LUT     = 0;        // 256 KB (65536 * f32)
@@ -1166,16 +1179,50 @@ class PhasorTransformerEngine {
     }
   }
 
-  // Zero-Copy In-Place MatVec (0 memcpy de pesos, 0 subarray, 0 B Heap!)
+  /**
+   * Activa el pool dinámico multi-hilo WASM SIMD según los núcleos físicos reales.
+   * En 1-core o `file://` degrada sin errores a 1 hilo (0 Workers).
+   */
+  async initMultiThread(opts = {}) {
+    if (!this.isSharedMemory) {
+      this.mtThreads = 1;
+      return 1;
+    }
+    this.destroyMultiThread();
+    this.mtPool = new PhasorAdaptiveThreadPool(this.wasmMemory, this.wasmBytes, opts);
+    this.mtThreads = await this.mtPool.init();
+    this.hardwareProfile = this.mtPool.profile;
+    return this.mtThreads;
+  }
+
+  destroyMultiThread() {
+    if (this.mtPool) {
+      this.mtPool.destroy();
+      this.mtPool = null;
+    }
+    this.mtThreads = 1;
+  }
+
+  // Zero-Copy In-Place MatVec (0 memcpy de pesos, 0 subarray, 0 B Heap! Escala 1..32 núcleos)
   _matvecQ4InPlace(tensor, xF32, dstF32, skipQuantize = false, rowLimit = 0) {
     if (!skipQuantize) this._quantizeInputZeroGC(xF32, tensor.cols);
     const rows = (rowLimit > 0 && rowLimit < tensor.rows) ? rowLimit : tensor.rows;
-    this.matvecSimd(
-      rows, tensor.blocksPerRow,
-      tensor.scalesWasmOff, tensor.quantsWasmOff,
-      this.OFF_QX, this.OFF_XSCALES,
-      this.OFF_LUT, this.OFF_OUT
-    );
+    if (this.mtPool && this.mtPool.activeThreads > 1 && rows >= this.mtPool.minRowsForMt) {
+      this.mtPool.dispatchMatVecZeroGC(
+        rows, tensor.blocksPerRow,
+        tensor.scalesWasmOff, tensor.quantsWasmOff,
+        this.OFF_QX, this.OFF_XSCALES,
+        this.OFF_LUT, this.OFF_OUT,
+        this.matvecSimd
+      );
+    } else {
+      this.matvecSimd(
+        rows, tensor.blocksPerRow,
+        tensor.scalesWasmOff, tensor.quantsWasmOff,
+        this.OFF_QX, this.OFF_XSCALES,
+        this.OFF_LUT, this.OFF_OUT
+      );
+    }
     const out = this.outF32;
     for (let i = 0; i < rows; i++) dstF32[i] = out[i];
   }
@@ -1448,7 +1495,58 @@ class PhasorTransformerEngine {
       generatedTokens: genIds.length,
       prefillMs,
       genMs,
-      tokensPerSec: Number(((genIds.length * 1000) / genMs).toFixed(2))
+      tokensPerSec: Number(((genIds.length * 1000) / genMs).toFixed(2)),
+      threadsUsed: this.mtThreads
+    };
+  }
+
+  /**
+   * Generación asíncrona con streaming + KV-Cache Incremental + Top-32k BPE Shortlist
+   * + aceleración Multi-Hilo WASM SIMD adaptativa (para navegador UI fluida).
+   */
+  async generateStream(fullPrompt, opts = {}) {
+    const maxNewTokens = opts.maxNewTokens || 96;
+    const temperature = opts.temperature !== undefined ? opts.temperature : 0.3;
+    const onToken = opts.onToken || null;
+    const prevLimit = this.activeVocabLimit || 0;
+    if (opts.turboShortlist && this.arch.vocabSize > 32768) {
+      this.activeVocabLimit = 32768;
+    }
+
+    const promptIds = this.tokenizer.encode(fullPrompt);
+    const reuse = this.commonPrefixLength(promptIds);
+    const tPrefill0 = Date.now();
+    let nextId = 0;
+    for (let i = reuse; i < promptIds.length; i++) {
+      const isLast = (i === promptIds.length - 1);
+      this.forwardToken(promptIds[i], i, isLast);
+      if (isLast) nextId = this.sampleNextToken(temperature, promptIds, 1.08);
+      if ((i & 7) === 7) await new Promise(r => setTimeout(r, 0));
+    }
+    const prefillMs = Date.now() - tPrefill0;
+
+    const genIds = [];
+    const tGen0 = Date.now();
+    let pos = promptIds.length;
+    for (let step = 0; step < maxNewTokens && pos < this.maxSeqLen; step++) {
+      if (nextId === this.arch.eosId || nextId === this.arch.imEndId) break;
+      genIds.push(nextId);
+      if (onToken) onToken(this.tokenizer.decode([nextId]), nextId);
+      if ((step & 1) === 1) await new Promise(r => setTimeout(r, 0));
+      this.forwardToken(nextId, pos, true);
+      pos++;
+      nextId = this.sampleNextToken(temperature, genIds, 1.12);
+    }
+    this.cachedTokenIds = promptIds.concat(genIds);
+    this.activeVocabLimit = prevLimit;
+    const genMs = Math.max(1, Date.now() - tGen0);
+    return {
+      text: this.tokenizer.decode(genIds).trim(),
+      reusedTokens: reuse,
+      prefillMs,
+      genMs,
+      tokensPerSec: Number(((genIds.length * 1000) / genMs).toFixed(2)),
+      threadsUsed: this.mtThreads
     };
   }
 }

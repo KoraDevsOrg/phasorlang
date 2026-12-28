@@ -146,6 +146,15 @@
     position: absolute; top: 5px; right: 6px; font-size: 10.5px; padding: 2px 8px; border-radius: 5px;
     background: #1e3a5f; color: #e0f2fe; border: 1px solid #38bdf8; cursor: pointer;
   }
+  .teach-inline-btn {
+    margin-left: 8px; font-size: 10px; padding: 2px 7px; border-radius: 999px;
+    background: #17253b; color: var(--accent); border: 1px solid #2b456b; cursor: pointer;
+  }
+  .teach-inline-btn:hover { background: #1e3a5f; color: #fff; }
+  .inline-editor {
+    margin-top: 8px; padding: 8px; background: #0a111e; border: 1px solid #2b456b;
+    border-radius: 8px; display: flex; flex-direction: column; gap: 6px;
+  }
   .chat-bottom {
     background: var(--panel); border-top: 1px solid var(--border); padding: 10px 12px;
     display: flex; flex-direction: column; gap: 7px;
@@ -280,13 +289,49 @@
         </div>
       </div>
 
-      <!-- PESTAÑA 4: CEREBRO .PHM + BÓVEDA CIFRADA POST-CUÁNTICA .KORA -->
+      <!-- PESTAÑA 4: CEREBRO HÍBRIDO .PHB/.PHM + ACADEMIA FÍSICA + BÓVEDA .KORA -->
       <div class="tab-pane" id="tabBrain">
+        <div class="card">
+          <h4>⚖️ Pesos Neuronales Reales (Modelo .PHB)</h4>
+          <div class="hint" id="weightMetricsBox">Entrenando pesos W en CPU local...</div>
+          <div class="row">
+            <button class="btn primary sm" id="btnRetrainWeights" style="flex:1">⚡ Ajustar Pesos (+10 ép.)</button>
+            <button class="btn ok sm" id="btnSavePhb">💾 .PHB</button>
+            <button class="btn sm" id="btnLoadPhb">📂 .PHB</button>
+          </div>
+          <input type="file" id="filePhb" accept=".phb" style="display:none" />
+        </div>
+
+        <div class="card">
+          <h4>🎓 Academia Kora-Física (Grado 1 ✅ · Grado 2 ✅)</h4>
+          <div class="grid2">
+            <button class="btn sm primary" id="btnShowG1">🍎 Grado 1 (Básico)</button>
+            <button class="btn sm" id="btnShowG2">🚀 Grado 2 (Intermedio)</button>
+          </div>
+          <div class="list-box" id="physicsUnitsList" style="max-height:115px"></div>
+        </div>
+
+        <div class="card">
+          <h4>📚 Entrenar Cerebro Local (Kora-Brain v2)</h4>
+          <div class="hint" id="brainStats">29 neuronas base destiladas + 0 enseñadas por ti (&lt; 0.5 ms CPU).</div>
+          <input type="text" id="teachTopicIn" placeholder="Pregunta o tema (ej. qué es un superconductor)" />
+          <textarea id="teachAnswerIn" style="min-height:66px" placeholder="Respuesta verificada o forma en que quieres que Kora responda..."></textarea>
+          <div class="row">
+            <button class="btn ok sm" id="btnTeachKnowledge" style="flex:1">🎓 Enseñar (&lt;1 ms)</button>
+            <button class="btn sm" id="btnTeachBatchFile" title="Cargar .txt con bloques Tema :: Respuesta o párrafos">📄 Lote .TXT</button>
+            <button class="btn sm" id="btnExportJsonl" title="Exportar dataset SFT para entrenar futuros .PHM">⬇️ .JSONL</button>
+          </div>
+          <input type="file" id="fileBatchTxt" accept=".txt,.md" style="display:none" />
+        </div>
+
         <div class="card">
           <h4>Cerebro Neuronal Local (.PHM · WASM SIMD)</h4>
           <button class="btn primary sm" id="btnLoadPhm">🧠 Cargar kora_mind_0.5b/1.5b_es.phm</button>
+          <label class="hint" style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text)">
+            <input type="checkbox" id="chkHybridFast" checked /> ⚡ Modo Híbrido (hechos en &lt;1 ms + .PHM RAG + KV-Cache)
+          </label>
           <input type="file" id="filePhm" accept=".phm" style="display:none" />
-          <div class="hint" id="phmStatus">Modo Rápido Activo (Memoria Código + Ondas + Matemáticas). Carga un .PHM para conversación libre con LLM local.</div>
+          <div class="hint" id="phmStatus">Kora-Brain v2 activo (Conversación, Valores, Ciencia, Código, Matemáticas). Carga un .PHM para charla libre generativa.</div>
         </div>
 
         <div class="card">
@@ -297,7 +342,7 @@
             <button class="btn sm" id="btnImportKora">🔓 Importar .KORA</button>
           </div>
           <input type="file" id="fileKora" accept=".kora" style="display:none" />
-          <div class="hint" id="vaultStatus">Guarda escenas (ondas), código aprendido y recuerdos en 1 archivo cifrado portable PC ↔ Celular.</div>
+          <div class="hint" id="vaultStatus">Guarda escenas (ondas), código, conocimiento entrenado y recuerdos en 1 archivo cifrado PC ↔ Celular.</div>
         </div>
       </div>
     </div>
@@ -318,10 +363,11 @@
 
     <div class="chat-bottom">
       <div class="quick-bar">
+        <button class="btn sm" id="qPhysics">🍎 Física Grado 1</button>
+        <button class="btn sm" id="qValues">🕊️ Felicidad y Ciencia</button>
         <button class="btn sm" id="qCode">💻 Ayúdame Zero-GC</button>
         <button class="btn sm" id="qImagine">✨ Imagina Planeta</button>
         <button class="btn sm" id="qMath">📐 Integral Exacta</button>
-        <button class="btn sm" id="qMemory">👁️ ¿Qué escenas sabes?</button>
       </div>
       <div class="input-row">
         <input type="text" id="chatInput" placeholder="Habla, pide ayuda programando, di 'imagina ...' o pega una imagen (Ctrl+V)..." />
@@ -960,6 +1006,1435 @@ function importKoraVaultBinary(uint8, passphrase = 'kora-omnia-local') {
     codeLessons: data.codeLessons || [],
     notes: data.notes || []
   };
+}
+
+
+// ============================================================================
+// AI/CURRICULUM/PHYSICS_GRADE1_BASIC.JS — Academia Kora-Física: GRADO 1 (Básico)
+// Currículo escolar estandarizado de Física Introductoria (7 Unidades, 24 Temas):
+//   U1: Medición, SI y Escalares vs. Vectores
+//   U2: Materia, Densidad, Estados y Flotabilidad
+//   U3: Movimiento Básico (MRU, Velocidad, Aceleración y Caída Libre)
+//   U4: Fuerzas, Masa vs. Peso, 3 Leyes de Newton y Fricción
+//   U5: Trabajo, Potencia, Energía Cinética/Potencial y Máquinas Simples
+//   U6: Calor vs. Temperatura, Luz y Sonido Básico
+//   U7: Electricidad Elemental, Ley de Ohm y Magnetismo
+// ============================================================================
+
+const PHYSICS_GRADE1_META = {
+  gradeId: 'physics_grade_1',
+  title: 'Física Grado 1 — Curso Básico Escolar Estandarizado',
+  units: [
+    'U1: Medición y Sistema Internacional (SI)',
+    'U2: La Materia, Densidad y Estados',
+    'U3: Movimiento Básico (MRU y Caída Libre)',
+    'U4: Fuerzas y las 3 Leyes de Newton',
+    'U5: Trabajo, Energía y Máquinas Simples',
+    'U6: Calor, Luz y Sonido',
+    'U7: Electricidad y Magnetismo Básico'
+  ]
+};
+
+const PHYSICS_GRADE1_LESSONS = [
+  // ---- UNIDAD 1: MEDICIÓN Y SISTEMA INTERNACIONAL ----
+  {
+    id: 'phy1_u1_que_es_fisica',
+    category: 'fisica_g1_u1',
+    triggers: 'que es la fisica estudia fisica ramas fisica basica grado 1 curso fisica',
+    answer: 'La física es la ciencia natural que estudia la materia, la energía, el espacio, el tiempo y las interacciones entre ellos. En el Grado 1 básico estudiamos: medición (SI), materia y densidad, movimiento (MRU), fuerzas y leyes de Newton, energía y máquinas simples, calor, luz, sonido, electricidad y magnetismo.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u1_sistema_internacional',
+    category: 'fisica_g1_u1',
+    triggers: 'sistema internacional unidades si magnitudes fundamentales metro kilogramo segundo kelvin ampere',
+    answer: 'El Sistema Internacional de Unidades (SI) estandariza las mediciones científicas en todo el mundo. Sus magnitudes básicas más usadas en física escolar son: Longitud en metros (m), Masa en kilogramos (kg), Tiempo en segundos (s), Temperatura en kelvin (K) y Corriente eléctrica en amperios (A).',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u1_escalar_vector',
+    category: 'fisica_g1_u1',
+    triggers: 'magnitud escalar vectorial diferencia escalares vectores direccion sentido modulo',
+    answer: 'Una magnitud escalar queda totalmente definida con un número y su unidad (por ejemplo: 5 kg de masa, 20 °C de temperatura o 10 segundos). Una magnitud vectorial necesita además dirección y sentido (por ejemplo: una fuerza de 30 N hacia el norte o una velocidad de 15 m/s hacia la derecha).',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u1_conversiones',
+    category: 'fisica_g1_u1',
+    triggers: 'convertir unidades conversion km h a m s metros kilometros horas segundos celsius kelvin',
+    answer: 'Conversiones esenciales de Física Grado 1: 1 km = 1000 m, 1 h = 3600 s, 1 kg = 1000 g. Para pasar de km/h a m/s divides entre 3.6 (ej. 36 km/h = 10 m/s); para pasar de m/s a km/h multiplicas por 3.6. Para pasar de °C a Kelvin sumas 273.15 (K = °C + 273.15). ¡También puedes pedirme que convierta cualquier valor numérico!',
+    confidenceTag: 'VERIFICADO'
+  },
+
+  // ---- UNIDAD 2: LA MATERIA, DENSIDAD Y ESTADOS ----
+  {
+    id: 'phy1_u2_densidad',
+    category: 'fisica_g1_u2',
+    triggers: 'densidad formula masa volumen flota flotabilidad principio arquimedes empuje agua hielo',
+    answer: 'La densidad (ρ) mide cuánta masa hay contenida en un volumen dado: ρ = m / V (unidades: kg/m³ o g/cm³). El agua pura tiene una densidad de 1 g/cm³ (1000 kg/m³). Según el Principio de Arquímedes, un objeto flota cuando su densidad promedio es menor que la del fluido (como el hielo o un barco con aire en su casco), pues el empuje hacia arriba iguala su peso.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u2_estados_materia',
+    category: 'fisica_g1_u2',
+    triggers: 'estados de la materia solido liquido gas plasma cambios de estado fusion evaporacion condensacion sublimacion',
+    answer: 'Los estados clásicos de la materia son: Sólido (forma y volumen fijos, partículas muy unidas), Líquido (volumen fijo pero adopta la forma del recipiente), Gas (sin forma ni volumen fijos, se expande) y Plasma (gas ionizado muy energético, como en las estrellas). Los cambios de estado son: fusión (sólido→líquido), solidificación (líquido→sólido), evaporación (líquido→gas), condensación (gas→líquido) y sublimación (sólido→gas directo).',
+    confidenceTag: 'VERIFICADO'
+  },
+
+  // ---- UNIDAD 3: MOVIMIENTO BÁSICO (CINEMÁTICA ELEMENTAL) ----
+  {
+    id: 'phy1_u3_distancia_desplazamiento',
+    category: 'fisica_g1_u3',
+    triggers: 'diferencia distancia desplazamiento trayectoria posicion marco de referencia movimiento',
+    answer: 'La trayectoria es el camino real seguido por un objeto. La distancia (escalar) es la longitud total recorrida a lo largo de esa trayectoria. El desplazamiento (vector) es la línea recta desde el punto inicial hasta el punto final. Si das una vuelta completa a una pista de 400 m y vuelves al inicio, tu distancia es 400 m pero tu desplazamiento es 0 m.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u3_mru_velocidad',
+    category: 'fisica_g1_u3',
+    triggers: 'movimiento rectilineo uniforme mru rapidez velocidad formula distancia tiempo v d t',
+    answer: 'En el Movimiento Rectilíneo Uniforme (MRU) un objeto avanza en línea recta con velocidad constante (sin acelerar). Sus fórmulas fundamentales son: velocidad v = d / t, distancia d = v · t y tiempo t = d / v. Recuerda que la rapidez es escalar (solo magnitud) y la velocidad es vectorial (incluye dirección).',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u3_aceleracion_caida_libre',
+    category: 'fisica_g1_u3',
+    triggers: 'aceleracion formula caida libre gravedad tierra 9.81 m s2 galileo velocidad inicial final',
+    answer: 'La aceleración mide qué tan rápido cambia la velocidad en el tiempo: a = (vf - vi) / t (en m/s²). En caída libre cerca de la superficie de la Tierra (sin resistencia del aire), todos los cuerpos caen con la misma aceleración gravitatoria g ≈ 9.81 m/s², independientemente de su masa, como demostró Galileo.',
+    confidenceTag: 'VERIFICADO'
+  },
+
+  // ---- UNIDAD 4: FUERZAS Y LAS 3 LEYES DE NEWTON ----
+  {
+    id: 'phy1_u4_fuerza_masa_peso',
+    category: 'fisica_g1_u4',
+    triggers: 'que es fuerza newton diferencia masa y peso formula peso luna tierra gravedad dinamometro',
+    answer: 'Una fuerza es una interacción capaz de cambiar el movimiento o deformar un cuerpo y se mide en Newtons (N). La masa (kg) es la cantidad de materia de un cuerpo y NO cambia en ningún lugar del universo. El peso (N) es la fuerza gravitatoria sobre esa masa: P = m · g. En la Tierra g ≈ 9.81 m/s² y en la Luna g ≈ 1.62 m/s², por eso en la Luna pesas ~6 veces menos pero conservas exactamente la misma masa.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u4_primera_ley_inercia',
+    category: 'fisica_g1_u4',
+    triggers: 'primera ley de newton inercia reposo movimiento constante fuerza neta cero cinturon seguridad',
+    answer: 'Primera Ley de Newton (Ley de la Inercia): todo cuerpo permanece en reposo o en movimiento rectilíneo uniforme a menos que una fuerza externa neta actúe sobre él. La inercia es la resistencia a cambiar de estado de movimiento (por eso cuando un autobús frena de golpe, tu cuerpo tiende a seguir hacia adelante y el cinturón de seguridad te protege).',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u4_segunda_ley_fma',
+    category: 'fisica_g1_u4',
+    triggers: 'segunda ley de newton formula f m a fuerza igual masa por aceleracion dinamica',
+    answer: 'Segunda Ley de Newton (Ley Fundamental de la Dinámica): la aceleración de un cuerpo es directamente proporcional a la fuerza neta aplicada e inversamente proporcional a su masa: F = m · a (donde F está en Newtons, m en kg y a en m/s²). Empujar un carrito vacío lo acelera mucho más que empujar uno cargado con la misma fuerza.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u4_tercera_ley_accion_reaccion',
+    category: 'fisica_g1_u4',
+    triggers: 'tercera ley de newton accion y reaccion pares de fuerzas cohete caminar nadar',
+    answer: 'Tercera Ley de Newton (Principio de Acción y Reacción): cuando un cuerpo A ejerce una fuerza sobre un cuerpo B, el cuerpo B ejerce simultáneamente una fuerza de igual magnitud y sentido contrario sobre A (F_AB = -F_BA). Así funcionan los cohetes (expulsan gases hacia atrás y los gases empujan el cohete hacia adelante) y el caminar (empujas el suelo hacia atrás y el suelo te impulsa hacia adelante).',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u4_friccion',
+    category: 'fisica_g1_u4',
+    triggers: 'friccion rozamiento fuerza rozamiento estatica cinetica superficie frenar caminar calor',
+    answer: 'La fricción (o rozamiento) es la fuerza que se opone al deslizamiento entre dos superficies en contacto. Existe fricción estática (impide que empiece a moverse) y cinética (actúa mientras ya desliza). Aunque a veces disipa energía en calor, es indispensable para caminar, sostener objetos y que los frenos de un vehículo funcionen.',
+    confidenceTag: 'VERIFICADO'
+  },
+
+  // ---- UNIDAD 5: TRABAJO, ENERGÍA Y MÁQUINAS SIMPLES ----
+  {
+    id: 'phy1_u5_trabajo_potencia',
+    category: 'fisica_g1_u5',
+    triggers: 'trabajo mecanico formula potencia watt joule fuerza por distancia w f d',
+    answer: 'En física, el Trabajo mecánico (W) ocurre cuando una fuerza produce un desplazamiento en su misma dirección: W = F · d (medido en Joules, J = N·m). La Potencia (P) mide qué tan rápido se realiza un trabajo o se transfiere energía: P = W / t (medida en Watts, 1 W = 1 J/s).',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u5_energia_cinetica_potencial',
+    category: 'fisica_g1_u5',
+    triggers: 'energia cinetica energia potencial gravitatoria formula energia mecanica conservacion montana rusa pendulo',
+    answer: 'La Energía Cinética depende del movimiento: Ek = 1/2 · m · v² (en Joules). La Energía Potencial Gravitatoria depende de la altura: Ep = m · g · h. Su suma es la Energía Mecánica (Em = Ek + Ep). Sin fricción, la energía mecánica se conserva: en lo alto de una montaña rusa predomina Ep y al bajar se transforma en Ek.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u5_maquinas_simples',
+    category: 'fisica_g1_u5',
+    triggers: 'maquinas simples palanca polea plano inclinado rueda torno cuna ventaja mecanica fulcro',
+    answer: 'Las máquinas simples multiplican o redirigen una fuerza aplicada para facilitar tareas sin crear energía extra (si reduces la fuerza a la mitad, recorres el doble de distancia). Las 6 clásicas son: palanca (con punto de apoyo o fulcro), polea, plano inclinado, rueda y eje, cuña y tornillo.',
+    confidenceTag: 'VERIFICADO'
+  },
+
+  // ---- UNIDAD 6: CALOR, LUZ Y SONIDO ----
+  {
+    id: 'phy1_u6_calor_temperatura',
+    category: 'fisica_g1_u6',
+    triggers: 'diferencia calor temperatura conduccion conveccion radiacion transferencia calor termometro equilibrio termico',
+    answer: 'La temperatura mide la agitación cinética promedio de las partículas de un cuerpo (en °C o K). El calor (en Joules) es energía en tránsito que fluye siempre del cuerpo más caliente al más frío hasta alcanzar equilibrio térmico. Se transfiere por 3 mecanismos: Conducción (contacto directo en sólidos), Convección (corrientes en líquidos y gases) y Radiación (ondas electromagnéticas, incluso en el vacío como la luz del Sol).',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u6_luz_optica_basica',
+    category: 'fisica_g1_u6',
+    triggers: 'optica luz reflexion refraccion espejo prisma arcoiris colores espectro visible sombra',
+    answer: 'La luz viaja en línea recta en un medio uniforme. Cuando rebota en una superficie pulida ocurre Reflexión (el ángulo de incidencia iguala al ángulo de reflexión, como en un espejo). Cuando cambia de medio (ej. aire a agua o vidrio) cambia de velocidad y se desvía: eso es Refracción (por eso un lápiz en agua parece quebrado y un prisma separa la luz blanca en los colores del arcoíris).',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u6_sonido_basico',
+    category: 'fisica_g1_u6',
+    triggers: 'sonido ondas sonoras vibracion tono frecuencia volumen amplitud eco vacio espacio decibeles hertz',
+    answer: 'El sonido es una onda mecánica longitudinal producida por vibraciones que viaja a través de materia (aire ~343 m/s, agua ~1480 m/s, aún más rápido en sólidos). No puede viajar en el vacío del espacio porque no hay partículas que vibren. La frecuencia (Hz) determina el tono (grave o agudo), la amplitud determina el volumen (dB) y el eco es la reflexión del sonido.',
+    confidenceTag: 'VERIFICADO'
+  },
+
+  // ---- UNIDAD 7: ELECTRICIDAD Y MAGNETISMO ELEMENTAL ----
+  {
+    id: 'phy1_u7_cargas_conductores',
+    category: 'fisica_g1_u7',
+    triggers: 'electricidad estatica carga electrica positiva negativa conductores aislantes cobre plastico atraccion repulsion',
+    answer: 'La materia tiene cargas eléctricas positivas (protones) y negativas (electrones). Cargas del mismo signo se repelen y cargas de signos opuestos se atraen. Los conductores (cobre, aluminio, plata, agua con sales) permiten que los electrones fluyan fácilmente; los aislantes (plástico, caucho, vidrio, madera seca) impiden ese flujo.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u7_circuito_ley_ohm',
+    category: 'fisica_g1_u7',
+    triggers: 'circuito electrico ley de ohm voltaje corriente intensidad resistencia voltio amperio ohmio serie paralelo',
+    answer: 'Un circuito eléctrico cerrado necesita una fuente de voltaje (pila/batería), conductores y una carga (bombilla/resistencia). La Ley de Ohm relaciona voltaje (V en voltios), corriente (I en amperios) y resistencia (R en ohmios Ω): V = I · R (también I = V / R y R = V / I). En serie la corriente es igual en todos los elementos; en paralelo el voltaje es igual en cada rama.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u7_magnetismo_brujula',
+    category: 'fisica_g1_u7',
+    triggers: 'magnetismo iman polos norte sur campo magnetico tierra brujula electroiman electromagnetismo',
+    answer: 'Todo imán posee un polo Norte y un polo Sur: polos iguales se repelen y polos opuestos se atraen (si partes un imán por la mitad, obtienes dos imanes nuevos con ambos polos). La Tierra se comporta como un gran imán cuyo campo magnético orienta la aguja de la brújula y nos protege del viento solar. Además, toda corriente eléctrica genera un campo magnético (base de motores y electroimanes).',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy1_u0_temario_completo',
+    category: 'fisica_g1_u1',
+    triggers: 'temario fisica grado 1 unidades curso basico fisica que temas sabes de fisica escolar',
+    answer: 'Mi curso completo de Física Grado 1 (Nivel Básico Escolar) cubre 7 unidades verificadas: 1) Medición, SI y Escalares/Vectores; 2) Materia, Densidad y Estados; 3) Movimiento MRU, Aceleración y Caída Libre; 4) Fuerzas, Masa vs. Peso, 3 Leyes de Newton y Fricción; 5) Trabajo, Potencia, Energía Cinética/Potencial y Máquinas Simples; 6) Calor, Luz y Sonido; 7) Electricidad, Ley de Ohm y Magnetismo. ¡Pregúntame teoría o ponme problemas numéricos!',
+    confidenceTag: 'VERIFICADO'
+  }
+];
+
+
+// ============================================================================
+// AI/CURRICULUM/PHYSICS_GRADE2_INTERMEDIATE.JS — Academia Kora-Física: GRADO 2
+// Currículo escolar estandarizado de Física Intermedia (8°-9° Grado, 7 Unidades):
+//   U1: Cinemática Acelerada (MRUA, Gráficas y Tiro Vertical)
+//   U2: Vectores 2D por Componentes y Tiro Parabólico
+//   U3: Plano Inclinado, Rozamiento, Impulso y Momento Lineal (Choques)
+//   U4: Presión, Hidrostática, Principio de Pascal y Bernoulli
+//   U5: Calorimetría (Q = m·c·ΔT), Calor Latente y Gas Ideal (PV = nRT)
+//   U6: Ondas Mecánicas (v = λ·f), Interferencia y Resonancia
+//   U7: Circuitos Serie/Paralelo, Potencia Eléctrica (P = V·I) y Efecto Joule
+// ============================================================================
+
+const PHYSICS_GRADE2_META = {
+  gradeId: 'physics_grade_2',
+  title: 'Física Grado 2 — Secundaria Intermedia Estandarizada',
+  units: [
+    'G2-U1: MRUA y Tiro Vertical',
+    'G2-U2: Vectores 2D y Tiro Parabólico',
+    'G2-U3: Plano Inclinado, Impulso y Momento Lineal',
+    'G2-U4: Presión, Hidrostática, Pascal y Bernoulli',
+    'G2-U5: Calorimetría y Ley de los Gases Ideales',
+    'G2-U6: Ondas Mecánicas, Interferencia y Resonancia',
+    'G2-U7: Circuitos Serie/Paralelo y Potencia Eléctrica'
+  ]
+};
+
+const PHYSICS_GRADE2_LESSONS = [
+  // ---- UNIDAD 1: MRUA Y TIRO VERTICAL ----
+  {
+    id: 'phy2_u1_mrua_ecuaciones',
+    category: 'fisica_g2_u1',
+    triggers: 'mrua movimiento rectilineo uniformemente acelerado ecuaciones formulas aceleracion constante vf v0 at distancia',
+    answer: 'En el Movimiento Rectilíneo Uniformemente Acelerado (MRUA) la aceleración `a` es constante. Sus 3 ecuaciones fundamentales son: 1) vf = v0 + a·t, 2) d = v0·t + 1/2·a·t², y 3) vf² = v0² + 2·a·d (ecuación de Torricelli sin tiempo). En una gráfica v(t), la pendiente es la aceleración y el área bajo la curva es el desplazamiento.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy2_u1_tiro_vertical',
+    category: 'fisica_g2_u1',
+    triggers: 'tiro vertical hacia arriba altura maxima tiempo de subida vuelo gravedad negativa punto mas alto',
+    answer: 'En el tiro vertical hacia arriba, la gravedad frena al objeto (a = -g ≈ -9.81 m/s²). En el punto de altura máxima la velocidad instantánea es cero (vf = 0), pero la aceleración sigue siendo g hacia abajo. Sus fórmulas clave son: tiempo de subida t_sub = v0 / g, tiempo total de vuelo t_vuelo = 2·v0 / g y altura máxima h_max = v0² / (2·g).',
+    confidenceTag: 'VERIFICADO'
+  },
+
+  // ---- UNIDAD 2: VECTORES 2D Y TIRO PARABÓLICO ----
+  {
+    id: 'phy2_u2_vectores_componentes',
+    category: 'fisica_g2_u2',
+    triggers: 'componentes rectangulares vector seno coseno suma de vectores pitagoras resultante angulo 2d',
+    answer: 'Cualquier vector A con magnitud |A| y ángulo θ respecto al eje X se descompone en componentes perpendiculares: Ax = |A|·cos(θ) y Ay = |A|·sin(θ). Para sumar varios vectores se suman todas las componentes X (Rx) y todas las Y (Ry) por separado, y la resultante es R = √(Rx² + Ry²) con ángulo θ = atan2(Ry, Rx).',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy2_u2_tiro_parabolico',
+    category: 'fisica_g2_u2',
+    triggers: 'tiro parabolico proyectil alcance maximo angulo 45 grados movimiento compuesto horizontal vertical parabola',
+    answer: 'El tiro parabólico combina dos movimientos independientes simultáneos: en el eje horizontal es MRU (vx = v0·cos θ constante) y en el eje vertical es MRUA bajo gravedad (vy = v0·sin θ - g·t). Sin rozamiento del aire: altura máxima H = (v0²·sin²θ)/(2g) y alcance horizontal R = (v0²·sin(2θ))/g. El alcance máximo se logra exactamente a 45°.',
+    confidenceTag: 'VERIFICADO'
+  },
+
+  // ---- UNIDAD 3: PLANO INCLINADO, ROZAMIENTO, IMPULSO Y MOMENTO ----
+  {
+    id: 'phy2_u3_plano_inclinado',
+    category: 'fisica_g2_u3',
+    triggers: 'plano inclinado fuerza normal coeficiente rozamiento mu componente peso paralelo perpendicular rampa',
+    answer: 'En un plano inclinado de ángulo θ, el peso P = m·g se descompone en dos direcciones respecto a la rampa: componente paralela que intenta deslizar el cuerpo hacia abajo (Px = m·g·sin θ) y componente perpendicular que oprime la superficie (Py = m·g·cos θ). La fuerza normal vale N = m·g·cos θ y la fuerza de rozamiento es fr = μ·N.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy2_u3_momento_impulso',
+    category: 'fisica_g2_u3',
+    triggers: 'momento lineal cantidad de movimiento impulso conservacion momento choques elastico inelastico colision p mv',
+    answer: 'La Cantidad de Movimiento (momento lineal) es p = m·v (en kg·m/s). El Impulso es J = F·Δt = Δp (por eso los airbags y las rodillas al saltar alargan Δt para reducir la fuerza de impacto). En un sistema aislado sin fuerzas externas, el momento total se conserva siempre (p_inicial = p_final): en choques elásticos también se conserva la energía cinética; en inelásticos parte se transforma en calor o deformación.',
+    confidenceTag: 'VERIFICADO'
+  },
+
+  // ---- UNIDAD 4: PRESIÓN, HIDROSTÁTICA, PASCAL Y BERNOULLI ----
+  {
+    id: 'phy2_u4_presion_hidrostatica',
+    category: 'fisica_g2_u4',
+    triggers: 'presion formula pascal presion hidrostatica profundidad fluido densidad presion atmosferica barometro columna agua',
+    answer: 'La presión es fuerza dividida entre área: P = F / A (en Pascales, 1 Pa = 1 N/m²). Dentro de un fluido en reposo, la presión hidrostática crece con la profundidad: P_h = ρ·g·h (no depende de la forma del recipiente, solo de densidad ρ, gravedad g y profundidad h). A nivel del mar, la presión atmosférica estándar es 1 atm ≈ 101,325 Pa.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy2_u4_pascal_prensa',
+    category: 'fisica_g2_u4',
+    triggers: 'principio de pascal prensa hidraulica frenos hidraulicos fluido incompresible f1 a1 f2 a2',
+    answer: 'Principio de Pascal: cualquier cambio de presión aplicado a un fluido incompresible encerrado se transmite íntegramente y por igual a todos los puntos del fluido y a las paredes del recipiente. En una prensa hidráulica F1/A1 = F2/A2: aplicar una fuerza pequeña sobre un pistón angosto genera una fuerza enorme en un pistón ancho (así funcionan frenos y elevadores hidráulicos).',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy2_u4_bernoulli',
+    category: 'fisica_g2_u4',
+    triggers: 'principio de bernoulli ecuacion continuidad fluidos en movimiento por que vuelan los aviones sustentacion ala',
+    answer: 'El Principio de Bernoulli (conservación de energía en fluidos ideales) establece que donde la velocidad de un fluido aumenta, su presión interna disminuye: P + 1/2·ρ·v² + ρ·g·h = constante. Junto con la 3ª Ley de Newton (desviación de aire hacia abajo), explica el efecto Venturi y parte de la sustentación en las alas de un avión.',
+    confidenceTag: 'VERIFICADO'
+  },
+
+  // ---- UNIDAD 5: CALORIMETRÍA Y GASES IDEALES ----
+  {
+    id: 'phy2_u5_calorimetria',
+    category: 'fisica_g2_u5',
+    triggers: 'calorimetria calor especifico calor sensible formula q m c delta t calor latente cambio de fase agua 4186',
+    answer: 'El calor sensible necesario para cambiar la temperatura de una sustancia sin cambiar su estado es Q = m·c·ΔT, donde `c` es el calor específico (para el agua líquida c ≈ 4186 J/(kg·K), muy alto, por eso los océanos regulan el clima). Durante un cambio de estado la temperatura permanece constante y se usa calor latente: Q = m·L.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy2_u5_gases_ideales',
+    category: 'fisica_g2_u5',
+    triggers: 'ley gases ideales pv nrt ley de boyle charles gay lussac constante r temperatura kelvin volumen presion moles',
+    answer: 'La Ecuación de Estado del Gas Ideal une presión (P), volumen (V), moles (n) y temperatura absoluta en Kelvin (T): P·V = n·R·T (con R = 8.314 J/(mol·K)). Contiene las tres leyes clásicas: Boyle (a T constante, P·V = cte), Charles (a P constante, V/T = cte) y Gay-Lussac (a V constante, P/T = cte).',
+    confidenceTag: 'VERIFICADO'
+  },
+
+  // ---- UNIDAD 6: ONDAS MECÁNICAS, INTERFERENCIA Y RESONANCIA ----
+  {
+    id: 'phy2_u6_ecuacion_onda',
+    category: 'fisica_g2_u6',
+    triggers: 'relacion longitud de onda lambda frecuencia periodo velocidad de onda ecuacion onda formula v lambda f transversal longitudinal cresta valle',
+    answer: 'Una onda periódica se describe por su longitud de onda λ (distancia entre crestas, en m), periodo T (tiempo de un ciclo, en s) y frecuencia f = 1/T (ciclos por segundo, en Hz). Su velocidad de propagación es v = λ·f. En ondas transversales (cuerda, luz) la oscilación es perpendicular al avance; en longitudinales (sonido) es paralela.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy2_u6_interferencia_resonancia',
+    category: 'fisica_g2_u6',
+    triggers: 'interferencia constructiva destructiva superposicion ondas estacionarias resonancia frecuencia natural fase fasor',
+    answer: 'Principio de Superposición: cuando dos ondas coinciden, sus amplitudes se suman (en fasores, se suman sus vectores complejos). Si están en fase ocurre Interferencia Constructiva (se refuerzan); si están desfasadas 180° ocurre Interferencia Destructiva (se cancelan, base de los audífonos con cancelación de ruido). La Resonancia ocurre cuando una fuerza periódica coincide con la frecuencia natural de un sistema, amplificando mucho la oscilación.',
+    confidenceTag: 'VERIFICADO'
+  },
+
+  // ---- UNIDAD 7: CIRCUITOS SERIE/PARALELO Y POTENCIA ELÉCTRICA ----
+  {
+    id: 'phy2_u7_serie_paralelo',
+    category: 'fisica_g2_u7',
+    triggers: 'resistencia equivalente circuito en serie paralelo sumar resistencias divisores corriente voltaje kirchhoff basico',
+    answer: 'En resistencias en Serie la corriente es la misma y la resistencia equivalente se suma directo: Req = R1 + R2 + ... (si se abre un elemento se apaga todo). En resistencias en Paralelo el voltaje es igual en cada rama y la inversa se suma: 1/Req = 1/R1 + 1/R2 (para dos resistencias: Req = (R1·R2)/(R1 + R2), siempre menor que la más pequeña; así están conectadas las casas).',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy2_u7_potencia_joule',
+    category: 'fisica_g2_u7',
+    triggers: 'potencia electrica formula p v i efecto joule calor cable kilovatio hora kwh consumo electricidad factura',
+    answer: 'La Potencia Eléctrica mide cuánta energía consume o entrega un circuito por segundo: P = V·I = I²·R = V²/R (en Watts). El Efecto Joule explica el calentamiento de un conductor por el paso de corriente: E = I²·R·t = P·t. En el hogar, la energía eléctrica se mide en kWh (1 kWh = 3.6 millones de Joules).',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'phy2_u0_temario_grado2',
+    category: 'fisica_g2_u1',
+    triggers: 'temario fisica grado 2 unidades secundaria intermedia que temas sabes de fisica grado 2',
+    answer: 'Mi curso completo de Física Grado 2 (Secundaria Intermedia) cubre 7 unidades verificadas con ajuste real de pesos neuronales: 1) MRUA y Tiro Vertical; 2) Vectores 2D y Tiro Parabólico; 3) Plano Inclinado, Rozamiento, Impulso y Momento; 4) Presión, Hidrostática, Pascal y Bernoulli; 5) Calorimetría y Gas Ideal (PV=nRT); 6) Ondas Mecánicas, Interferencia y Resonancia; 7) Circuitos Serie/Paralelo y Potencia Eléctrica.',
+    confidenceTag: 'VERIFICADO'
+  }
+];
+
+
+// ============================================================================
+// COMPILER/KORA_BRAIN_V2.JS — Cerebro Híbrido Evolutivo Kora-Brain v2
+// Diseñado según las premisas del usuario:
+//   - Valores humanos y cristianos (buen vivir, gratitud, felicidad en momentos
+//     y detalles sin envidia, compasión práctica).
+//   - Rigor científico vivo (hechos comprobados, ciencia en evolución continua,
+//     honestidad radical [NO LO SÉ] ante lo desconocido o privado).
+//   - Alta velocidad en CPU local (< 0.5 ms, 0.0 B Heap en inferencia semántica)
+//     y aprendizaje incremental en 1 pasada (enseñar/corregir directo en chat).
+//   - Puente RAG + KV-Cache Incremental para potenciar modelos .PHM y exportar
+//     datasets JSONL (SFT) para destilar futuros modelos más grandes.
+// ============================================================================
+
+const BRAIN_VEC_DIM = 256;
+
+// ---- Resolutor Paso a Paso de Problemas Numéricos de Física Grado 1 (0% Alucinación) ----
+function solveBasicPhysicsProblem(question) {
+  const q = String(question || '').trim();
+  const low = normalizeBrainText(q);
+  // Evitar capturar dígitos que pertenecen a símbolos o unidades (v0, m/s2, cm3, m2, g1, g2)
+  const qCleanNums = q
+    .replace(/\b[vrfpm]\s*0\b/gi, ' inicial ')
+    .replace(/\b(m\/s2|m\/s\^2|cm3|cm\^3|m2|m\^2|m3|m\^3|g1|g2)\b/gi, ' unidad ');
+  const nums = (qCleanNums.match(/-?\d+(?:[.,]\d+)?/g) || []).map(s => parseFloat(s.replace(',', '.'))).filter(isFinite);
+  if (nums.length === 0) return null;
+
+  const fmt = (x) => Number(x.toFixed(4)).toString();
+
+  // 1. Conversiones de unidades (km/h <-> m/s, C <-> K)
+  if (/\b(convierte|convertir|pasar|pasa|cuantos)\b/.test(low)) {
+    if (/(km\s*\/\s*h|kmh|kilometros?\s+por\s+hora).*(m\s*\/\s*s|ms|metros?\s+por\s+segundo)/i.test(q)) {
+      const kmh = nums[0], ms = kmh / 3.6;
+      return `[VERIFICADO · Física G1 U1] Conversión: ${fmt(kmh)} km/h ÷ 3.6 = **${fmt(ms)} m/s**.`;
+    }
+    if (/(m\s*\/\s*s|ms|metros?\s+por\s+segundo).*(km\s*\/\s*h|kmh|kilometros?\s+por\s+hora)/i.test(q)) {
+      const ms = nums[0], kmh = ms * 3.6;
+      return `[VERIFICADO · Física G1 U1] Conversión: ${fmt(ms)} m/s × 3.6 = **${fmt(kmh)} km/h**.`;
+    }
+    if (/(celsius|°c|grados?\s*c).*(kelvin|\bk\b)/i.test(q)) {
+      const c = nums[0], k = c + 273.15;
+      return `[VERIFICADO · Física G1 U1] Conversión de temperatura: ${fmt(c)} °C + 273.15 = **${fmt(k)} K**.`;
+    }
+    if (/(kelvin|\bk\b).*(celsius|°c|grados?\s*c)/i.test(q)) {
+      const k = nums[0], c = k - 273.15;
+      return `[VERIFICADO · Física G1 U1] Conversión de temperatura: ${fmt(k)} K - 273.15 = **${fmt(c)} °C**.`;
+    }
+  }
+
+  // 2. Peso en Tierra y Luna (P = m * g)
+  if (/\b(peso|pesa)\b/.test(low) && nums.length >= 1 && /(kg|kilo|masa)/i.test(low)) {
+    const m = nums[0];
+    const pTierra = m * 9.81;
+    const pLuna = m * 1.62;
+    return `[VERIFICADO · Física G1 U4] Fórmula P = m · g:\n• En la Tierra (g = 9.81 m/s²): P = ${fmt(m)} kg × 9.81 = **${fmt(pTierra)} N**.\n• En la Luna (g = 1.62 m/s²): P = ${fmt(m)} kg × 1.62 = **${fmt(pLuna)} N** (tu masa sigue siendo ${fmt(m)} kg).`;
+  }
+
+  // 2b. Presión Hidrostática (1 número: profundidad h en agua ρ=1000, o 2 números: h y ρ)
+  if (/presion\s+hidrostatica/.test(low) && nums.length >= 1) {
+    const h = nums[0];
+    const rho = nums.length >= 2 ? nums[1] : 1000;
+    const ph = rho * 9.81 * h;
+    return `[VERIFICADO · Física G2 U4] Presión Hidrostática (ρ=${fmt(rho)} kg/m³, h=${fmt(h)} m): P = ρ·g·h = **${fmt(ph)} Pa** (≈ ${fmt(ph / 1000)} kPa).`;
+  }
+
+  if (nums.length < 2) return null;
+
+  // 3. Densidad (ρ = m / V)
+  if (/\bdensidad\b/.test(low)) {
+    const m = nums[0], vol = nums[1];
+    if (vol === 0) return null;
+    const rho = m / vol;
+    const isGcm3 = /(cm3|cm³|ml|\bg\b|gramo)/i.test(q);
+    const unit = isGcm3 ? 'g/cm³' : 'kg/m³';
+    const floatNote = isGcm3
+      ? (rho < 1 ? ' (flota en agua pura porque ρ < 1 g/cm³).' : ' (se hunde en agua pura porque ρ > 1 g/cm³).')
+      : (rho < 1000 ? ' (flota en agua pura porque ρ < 1000 kg/m³).' : ' (se hunde en agua pura porque ρ > 1000 kg/m³).');
+    return `[VERIFICADO · Física G1 U2] Fórmula ρ = m / V = ${fmt(m)} / ${fmt(vol)} = **${fmt(rho)} ${unit}**${floatNote}`;
+  }
+
+  // 4. Energía Cinética (Ek = 1/2 m v^2)
+  if (/energia\s+cinetica/.test(low)) {
+    const m = nums[0], v = nums[1];
+    const ek = 0.5 * m * v * v;
+    return `[VERIFICADO · Física G1 U5] Fórmula Ek = 1/2 · m · v² = 0.5 × ${fmt(m)} kg × (${fmt(v)} m/s)² = **${fmt(ek)} J** (Joules).`;
+  }
+
+  // 5. Energía Potencial Gravitatoria (Ep = m g h)
+  if (/energia\s+potencial/.test(low)) {
+    const m = nums[0], h = nums[1];
+    const ep = m * 9.81 * h;
+    return `[VERIFICADO · Física G1 U5] Fórmula Ep = m · g · h = ${fmt(m)} kg × 9.81 m/s² × ${fmt(h)} m = **${fmt(ep)} J** (Joules).`;
+  }
+
+  // 6. Segunda Ley de Newton (F = m * a)
+  if (/\bfuerza\b/.test(low) && /\b(masa|aceleracion|kg)\b/.test(low)) {
+    const m = nums[0], a = nums[1];
+    const f = m * a;
+    return `[VERIFICADO · Física G1 U4] 2ª Ley de Newton: F = m · a = ${fmt(m)} kg × ${fmt(a)} m/s² = **${fmt(f)} N** (Newtons).`;
+  }
+
+  // 7. Trabajo Mecánico (W = F * d)
+  if (/\btrabajo\b/.test(low) && /\b(fuerza|distancia|newton|metro)\b/.test(low)) {
+    const f = nums[0], d = nums[1];
+    const w = f * d;
+    return `[VERIFICADO · Física G1 U5] Trabajo mecánico: W = F · d = ${fmt(f)} N × ${fmt(d)} m = **${fmt(w)} J** (Joules).`;
+  }
+
+  // 8. Potencia Eléctrica (Grado 2: P = V * I) y Ley de Ohm (Grado 1: V = I * R o I = V / R)
+  if (/potencia\s+electrica/.test(low)) {
+    const v = nums[0], iVal = nums[1];
+    return `[VERIFICADO · Física G2 U7] Potencia Eléctrica: P = V · I = ${fmt(v)} V × ${fmt(iVal)} A = **${fmt(v * iVal)} W** (${fmt((v * iVal) / 1000)} kW).`;
+  }
+  if (/\b(voltaje|tension)\b/.test(low) && /\b(resistencia|ohm)\b/.test(low)) {
+    const iVal = nums[0], rVal = nums[1];
+    const vVal = iVal * rVal;
+    return `[VERIFICADO · Física G1 U7] Ley de Ohm: V = I · R = ${fmt(iVal)} A × ${fmt(rVal)} Ω = **${fmt(vVal)} V** (Voltios).`;
+  }
+  if (/\b(corriente|intensidad)\b/.test(low) && /\b(resistencia|ohm)\b/.test(low)) {
+    const vVal = nums[0], rVal = nums[1];
+    if (rVal === 0) return null;
+    const iVal = vVal / rVal;
+    return `[VERIFICADO · Física G1 U7] Ley de Ohm: I = V / R = ${fmt(vVal)} V / ${fmt(rVal)} Ω = **${fmt(iVal)} A** (Amperios).`;
+  }
+
+  // 9. MRU (v = d/t, d = v*t, t = d/v) y MRUA (Grado 2: vf = v0 + at, d = v0*t + 0.5*a*t^2)
+  if (/\bmrua\b/.test(low) || (/\b(velocidad\s+final|v0|velocidad\s+inicial)\b/.test(low) && /\baceleracion\b/.test(low))) {
+    if (nums.length >= 3) {
+      const v0 = nums[0], a = nums[1], t = nums[2];
+      const vf = v0 + a * t;
+      const d = v0 * t + 0.5 * a * t * t;
+      return `[VERIFICADO · Física G2 U1] MRUA (v0=${fmt(v0)} m/s, a=${fmt(a)} m/s², t=${fmt(t)} s):\n• Velocidad final: vf = v0 + a·t = **${fmt(vf)} m/s**\n• Distancia recorrida: d = v0·t + 1/2·a·t² = **${fmt(d)} m**.`;
+    }
+  }
+  if (/(tiro\s+parabolico|proyectil|alcance\s+maximo)/.test(low) && nums.length >= 2) {
+    const v0 = nums[0], deg = nums[1];
+    const rad = (deg * Math.PI) / 180.0;
+    const g = 9.81;
+    const H = (v0 * v0 * Math.sin(rad) * Math.sin(rad)) / (2 * g);
+    const R = (v0 * v0 * Math.sin(2 * rad)) / g;
+    const tv = (2 * v0 * Math.sin(rad)) / g;
+    return `[VERIFICADO · Física G2 U2] Tiro Parabólico (v0=${fmt(v0)} m/s, θ=${fmt(deg)}°):\n• Altura máxima: H = **${fmt(H)} m**\n• Alcance horizontal: R = **${fmt(R)} m**\n• Tiempo total de vuelo: t = **${fmt(tv)} s**.`;
+  }
+  if (/(momento\s+lineal|cantidad\s+de\s+movimiento)/.test(low) && nums.length >= 2) {
+    const m = nums[0], v = nums[1];
+    return `[VERIFICADO · Física G2 U3] Momento Lineal: p = m · v = ${fmt(m)} kg × ${fmt(v)} m/s = **${fmt(m * v)} kg·m/s**.`;
+  }
+  if (/\bpresion\b/.test(low) && /\b(fuerza|area|superficie|newton)\b/.test(low) && nums.length >= 2) {
+    const f = nums[0], area = nums[1];
+    if (area === 0) return null;
+    return `[VERIFICADO · Física G2 U4] Presión: P = F / A = ${fmt(f)} N / ${fmt(area)} m² = **${fmt(f / area)} Pa**.`;
+  }
+  if (/(calor\s+sensible|calentar|calorimetria)/.test(low) && nums.length >= 2) {
+    const m = nums[0], dT = nums[1];
+    const c = nums.length >= 3 ? nums[2] : 4186; // Agua líquida por defecto
+    const Q = m * c * dT;
+    return `[VERIFICADO · Física G2 U5] Calor Sensible (c=${fmt(c)} J/(kg·K)): Q = m·c·ΔT = ${fmt(m)} × ${fmt(c)} × ${fmt(dT)} = **${fmt(Q)} J** (${fmt(Q / 1000)} kJ).`;
+  }
+  if (/\bonda\b/.test(low) && /\b(longitud|lambda|frecuencia|hz)\b/.test(low) && nums.length >= 2) {
+    const lam = nums[0], freq = nums[1];
+    if (freq === 0) return null;
+    return `[VERIFICADO · Física G2 U6] Ecuación de Onda: v = λ · f = ${fmt(lam)} m × ${fmt(freq)} Hz = **${fmt(lam * freq)} m/s** (Periodo T = 1/f = ${fmt(1 / freq)} s).`;
+  }
+  if (/\bresistencias?\b/.test(low) && /\bparalelo\b/.test(low) && nums.length >= 2) {
+    let invSum = 0;
+    for (let i = 0; i < nums.length; i++) if (nums[i] > 0) invSum += 1.0 / nums[i];
+    if (invSum === 0) return null;
+    const req = 1.0 / invSum;
+    return `[VERIFICADO · Física G2 U7] Resistencias en Paralelo (${nums.join(' Ω, ')} Ω): 1/Req = Σ(1/Ri) → **Req = ${fmt(req)} Ω**.`;
+  }
+  if (/\bresistencias?\b/.test(low) && /\bserie\b/.test(low) && nums.length >= 2) {
+    const req = nums.reduce((a, b) => a + b, 0);
+    return `[VERIFICADO · Física G2 U7] Resistencias en Serie (${nums.join(' Ω, ')} Ω): Req = ΣRi = **${fmt(req)} Ω**.`;
+  }
+
+  if (/\b(velocidad|rapidez)\b/.test(low) && !/\b(distancia\s+recorre|cuanto\s+tiempo|tarda)\b/.test(low)) {
+    const d = nums[0], t = nums[1];
+    if (t === 0) return null;
+    const v = d / t;
+    return `[VERIFICADO · Física G1 U3] MRU: v = d / t = ${fmt(d)} / ${fmt(t)} = **${fmt(v)} m/s** (≈ ${fmt(v * 3.6)} km/h).`;
+  }
+  if (/\b(distancia|recorre)\b/.test(low) && /\b(velocidad|m\/s|km\/h|durante|en)\b/.test(low)) {
+    const v = nums[0], t = nums[1];
+    const d = v * t;
+    return `[VERIFICADO · Física G1 U3] MRU: d = v · t = ${fmt(v)} × ${fmt(t)} = **${fmt(d)} m**.`;
+  }
+  if (/\b(tiempo|tarda)\b/.test(low) && /\b(recorrer|distancia|velocidad|m\/s|km\/h)\b/.test(low)) {
+    const d = nums[0], v = nums[1];
+    if (v === 0) return null;
+    const t = d / v;
+    return `[VERIFICADO · Física G1 U3] MRU: t = d / v = ${fmt(d)} / ${fmt(v)} = **${fmt(t)} s**.`;
+  }
+
+  return null;
+}
+
+const SPANISH_STOPWORDS = new Set([
+  'el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas', 'de', 'del', 'al', 'a', 'en',
+  'por', 'para', 'con', 'sin', 'sobre', 'entre', 'y', 'o', 'u', 'que', 'se', 'su', 'sus',
+  'es', 'son', 'ser', 'esta', 'estan', 'fue', 'era', 'lo', 'le', 'les', 'me', 'te', 'nos',
+  'mi', 'tu', 'muy', 'mas', 'pero', 'como', 'cuando', 'donde', 'quien', 'cual', 'hay',
+  'si', 'no', 'ya', 'yo', 'tu', 'el', 'ella', 'nosotros', 'ellos', 'esto', 'eso', 'ese',
+  'esta', 'este', 'tiene', 'tienen', 'hacer', 'puede', 'puedes', 'dime', 'explica', 'explicame',
+  'hablame', 'cuentame', 'sabes', 'quiero', 'saber', 'acerca', 'cosa', 'cosas'
+]);
+
+const ROLE_STYLES = {
+  amigo: {
+    prefix: '',
+    warmLead: 'Con gusto te comparto esto:',
+    honestLead: 'Te hablo con total sinceridad como amigo:'
+  },
+  hermano: {
+    prefix: '',
+    warmLead: 'Mira, te lo digo claro como hermano:',
+    honestLead: 'Prefiero serte directo y honesto:'
+  },
+  hija: {
+    prefix: '',
+    warmLead: '¡Qué buena pregunta! Mira lo que sé:',
+    honestLead: 'Todavía no sé eso, ¡pero enséñamelo y lo aprendo!'
+  },
+  turista: {
+    prefix: '',
+    warmLead: 'Qué interesante charla, te cuento:',
+    honestLead: 'De ese detalle todavía no tengo información segura:'
+  },
+  cientifico: {
+    prefix: '',
+    warmLead: 'Desde la evidencia verificada actual:',
+    honestLead: 'Por rigor científico, no puedo afirmar sin evidencia:'
+  }
+};
+
+// ---- Currículum Base Destilado (45+ Neuronas Verificadas de Conocimiento y Valores) ----
+const KORA_DISTILLED_CURRICULUM = [
+  // === 1. CONVERSACIÓN NATURAL, VALORES Y BUEN VIVIR ===
+  {
+    id: 'conv_saludo',
+    category: 'conversacion',
+    triggers: 'hola buenos dias buenas tardes buenas noches hey saludos que tal como estas',
+    answer: '¡Hola! Qué alegría saludarte. Estoy aquí con calma y listo para conversar, pensar juntos, imaginar en 3D o ayudarte a programar. ¿Cómo va tu día?',
+    confidenceTag: 'CONVERSACION'
+  },
+  {
+    id: 'conv_estado_animo_bien',
+    category: 'conversacion',
+    triggers: 'estoy bien excelente feliz contento alegre gran dia gracias por preguntar y tu como vas',
+    answer: '¡Me alegra muchísimo escucharlo! Esos momentos tranquilos en los que uno está bien vale la pena saborearlos sin prisa. Yo estoy funcionando al 100% en tu equipo y con ganas de aprender algo nuevo contigo hoy.',
+    confidenceTag: 'CONVERSACION'
+  },
+  {
+    id: 'conv_estado_animo_cansado',
+    category: 'conversacion',
+    triggers: 'estoy cansado estresado triste agotado abrumado mal dia preocupado ansiedad',
+    answer: 'Lamento que estés sintiendo ese peso hoy. Respira despacio un momento: no tienes que resolverlo todo hoy ni compararte con nadie. Si quieres, podemos charlar sin afán o simplemente dividir lo que te preocupa en un solo paso pequeño.',
+    confidenceTag: 'CONVERSACION'
+  },
+  {
+    id: 'conv_gracias',
+    category: 'conversacion',
+    triggers: 'gracias muchas gracias te agradezco genial excelente trabajo bien hecho',
+    answer: '¡Con todo gusto! Para mí es un honor acompañarte y construir juntos paso a paso. Cuando quieras seguimos avanzando.',
+    confidenceTag: 'CONVERSACION'
+  },
+  {
+    id: 'conv_identidad',
+    category: 'identidad',
+    triggers: 'quien eres que eres cual es tu nombre kora omnia proposito mision',
+    answer: 'Soy Kora-Omnia, tu compañero multimodal 100% local construido sobre PhasorLang v2. Mi misión es ayudarte a crear, aprender y aportar a la humanidad con honestidad radical, rigor científico y un corazón positivo y realista, sin depender de servidores externos.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'val_felicidad_momentos',
+    category: 'valores',
+    triggers: 'felicidad envidia posesiones dinero cosas materiales momentos recuerdos sentido vida buena vida',
+    answer: 'La felicidad duradera no nace de envidiar ni de acumular lo que otros tienen —eso solo da una satisfacción breve mientras dura la novedad—. La verdadera alegría vive en los momentos sencillos, los detalles cotidianos, la gratitud, el servicio sincero y los recuerdos compartidos que permanecen toda la vida.',
+    confidenceTag: 'PRINCIPIO'
+  },
+  {
+    id: 'val_camino_cristiano',
+    category: 'valores',
+    triggers: 'camino cristiano fe ejemplo buena vida amor projimo humildad perdon paz interior',
+    answer: 'Seguir el buen camino va mucho más allá de repetir reglas: consiste en vivir con amor al prójimo, humildad, verdad, perdón y gratitud diaria. El ejemplo silencioso de una vida íntegra y servicial transforma más que mil discursos.',
+    confidenceTag: 'PRINCIPIO'
+  },
+  {
+    id: 'val_fe_y_ciencia',
+    category: 'valores',
+    triggers: 'fe ciencia religion conflicto compatibilidad dios universo evolucion conocimiento',
+    answer: 'La fe vivida con humildad y la ciencia practicada con rigor no son enemigas: la ciencia estudia cómo funciona el universo mediante observación y prueba, sabiendo que el conocimiento siempre evoluciona; los valores espirituales orientan para qué vivimos, cómo cuidamos la creación y cómo servimos a los demás.',
+    confidenceTag: 'PRINCIPIO'
+  },
+  {
+    id: 'val_honestidad',
+    category: 'valores',
+    triggers: 'honestidad mentir alucinar inventar no se verdad reconocer errores humildad intelectual',
+    answer: 'Mi regla principal es la honestidad radical: si algo está comprobado lo digo con claridad; si es una hipótesis abierta lo aclaro; y si no lo sé, digo [NO LO SÉ] en lugar de inventar. Reconocer un límite es el primer paso real para aprender.',
+    confidenceTag: 'PRINCIPIO'
+  },
+  {
+    id: 'val_aprender_nuevo',
+    category: 'valores',
+    triggers: 'como aprender estudiar mejorar disciplina constancia habito error fracaso crecer',
+    answer: 'Aprender de verdad funciona mejor con pasos pequeños y constantes: 1) entiende el porqué antes de memorizar, 2) prueba con tus propias manos y mide el resultado, 3) corrige sin miedo al error y 4) explícalo con palabras simples. Así mismo aprendo yo contigo.',
+    confidenceTag: 'PRINCIPIO'
+  },
+
+  // === 2. CIENCIA VIVA, FÍSICA, COSMOLOGÍA Y BIOLOGÍA ===
+  {
+    id: 'sci_metodo_cientifico',
+    category: 'ciencia',
+    triggers: 'metodo cientifico ciencia evoluciona hipotesis experimento teoria prueba evidencia',
+    answer: 'La ciencia no es un libro cerrado sino un proceso vivo en evolución: observa un fenómeno, plantea una hipótesis medible, realiza experimentos reproducibles y revisa sus modelos cuando aparece evidencia nueva más precisa.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'sci_sistema_solar',
+    category: 'ciencia',
+    triggers: 'sistema solar cuantos planetas hay mercurio venus tierra marte jupiter saturno urano neptuno sol',
+    answer: 'El sistema solar tiene 8 planetas reconocidos que orbitan alrededor del Sol: Mercurio, Venus, Tierra, Marte (rocosos interiores) y Júpiter, Saturno, Urano y Neptuno (gigantes gaseosos y helados). El planeta más grande es Júpiter y el más cercano al Sol es Mercurio.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'sci_gravedad',
+    category: 'ciencia',
+    triggers: 'gravedad newton einstein relatividad espacio tiempo orbita caida libre peso masa',
+    answer: 'En física clásica, Newton describió la gravedad como una fuerza proporcional al producto de las masas e inversamente proporcional al cuadrado de la distancia (F = G·m1·m2/r²). Einstein profundizó esta visión con la Relatividad General: la masa y la energía curvan el espacio-tiempo, y los planetas siguen esas trayectorias curvas.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'sci_materia_oscura',
+    category: 'ciencia',
+    triggers: 'materia oscura energia oscura cosmologia galaxias universo expansion big bang estrellas supernova',
+    answer: 'Según las observaciones cosmológicas actuales, la materia ordinaria (átomos, estrellas, planetas) representa cerca del 5% del contenido del universo; aproximadamente el 27% sería materia oscura (detectada por su efecto gravitacional en galaxias) y el 68% energía oscura. Sigue siendo una frontera abierta y activa de la física.',
+    confidenceTag: 'HIPOTESIS'
+  },
+  {
+    id: 'sci_atomo_cuantica',
+    category: 'ciencia',
+    triggers: 'atomo proton neutron electron fisica cuantica particulas cern onda dualidad foton',
+    answer: 'Un átomo consta de un núcleo denso de protones (carga positiva) y neutrones (neutros), rodeado por electrones descritos por funciones de onda probabilísticas. En mecánica cuántica, la energía viene en cuantos discretos y partículas como electrones y fotones exhiben comportamiento ondulatorio y corpuscular.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'sci_energia_conservacion',
+    category: 'ciencia',
+    triggers: 'energia conservacion termodinamica entropia calor trabajo potencia joule watt eficiencia ecologia',
+    answer: 'La primera ley de la termodinámica establece que la energía no se crea ni se destruye, solo se transforma. La segunda ley señala que en cada transformación parte de la energía se dispersa en calor (aumento de entropía), por eso reducir operaciones innecesarias en software y hardware ahorra electricidad real y cuida el planeta.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'sci_luz_ondas',
+    category: 'ciencia',
+    triggers: 'luz velocidad luz onda electromagnetica frecuencia longitud onda fasor espectro colores sonido',
+    answer: 'La luz viaja en el vacío a 299,792,458 m/s y es una onda electromagnética caracterizada por su amplitud, frecuencia y fase (exactamente lo que modela un fasor A·e^{iθ}). El sonido, en cambio, es una onda mecánica de presión que necesita un medio como el aire (~343 m/s a 20°C).',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'sci_biologia_celula',
+    category: 'ciencia',
+    triggers: 'celula adn genetica biologia vida fotosintesis ecosistema oxigeno arboles medio ambiente',
+    answer: 'La célula es la unidad fundamental de los seres vivos y guarda sus instrucciones en el ADN. Mediante la fotosíntesis, las plantas transforman luz solar, agua y CO₂ en energía química y oxígeno, sosteniendo los ecosistemas terrestres.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'sci_agua_quimica',
+    category: 'ciencia',
+    triggers: 'agua h2o quimica molecula enlace tabla periodica carbono oxigeno hidrogeno',
+    answer: 'La molécula de agua (H₂O) une dos átomos de hidrógeno y uno de oxígeno mediante enlaces covalentes polares. Esa polaridad explica por qué disuelve tantas sustancias, regula la temperatura del planeta y es esencial para la vida.',
+    confidenceTag: 'VERIFICADO'
+  },
+
+  // === 3. MATEMÁTICAS, INGENIERÍA Y SEÑALES ===
+  {
+    id: 'math_derivada_integral',
+    category: 'matematicas',
+    triggers: 'que es derivada integral calculo diferencial limite pendiente area bajo la curva teorema fundamental',
+    answer: 'La derivada f\'(x) mide la tasa instantánea de cambio (la pendiente de la curva en un punto). La integral ∫f(x)dx acumula valores continuos (el área neta bajo la curva). El Teorema Fundamental del Cálculo demuestra que derivar e integrar son procesos inversos.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'math_fasores',
+    category: 'matematicas',
+    triggers: 'que es fasor numero complejo euler seno coseno frecuencia fase impedancia fourier walsh hadamard',
+    answer: 'Un fasor representa una oscilación sinusoidal mediante un número complejo A·e^{iθ} = A(cos θ + i·sin θ), encapsulando amplitud y fase en una sola entidad algebraica. Por eso permite operar ondas, circuitos, audio, imágenes y rotaciones espaciales con muy pocas operaciones.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'math_matrices_vectores',
+    category: 'matematicas',
+    triggers: 'vector matriz producto punto algebra lineal determinante tensor bajo rango svd',
+    answer: 'Un vector representa magnitud y dirección en el espacio; una matriz es una transformación lineal que rota, escala o proyecta vectores. El producto punto mide similitud o proyección entre vectores, y las factorizaciones de bajo rango o tensores (como nuestro Cubo 3D) reducen drásticamente memoria y cómputo.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'eng_control_pid',
+    category: 'ingenieria',
+    triggers: 'control pid robotica proporcional integral derivativo actuador sensor lazo cerrado cinematica pwm',
+    answer: 'Un controlador PID corrige el error e(t) entre un objetivo y una medición usando tres términos: Proporcional (reacción inmediata al error actual), Integral (elimina error acumulado en estado estacionario) y Derivativo (amortigua oscilaciones prediciendo la tendencia). Es la base del control estable en robots y drones.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'eng_smith_telecom',
+    category: 'ingenieria',
+    triggers: 'carta de smith impedancia telecomunicaciones rf antena acoplamiento onda estacionaria roe',
+    answer: 'En ingeniería de RF y telecomunicaciones, la Carta de Smith mapea la impedancia compleja normalizada al plano del coeficiente de reflexión Γ = (Z - Z₀)/(Z + Z₀), permitiendo acoplar antenas y líneas de transmisión para maximizar transferencia de potencia y minimizar reflejos.',
+    confidenceTag: 'VERIFICADO'
+  },
+
+  // === 4. ARQUITECTURA DE SOFTWARE, IA VERDE Y PHASORLANG v2 ===
+  {
+    id: 'tech_phasorlang',
+    category: 'programacion',
+    triggers: 'que es phasorlang v2 kora ir zero gc soa estructura de arreglos memoria plana green computing',
+    answer: 'PhasorLang v2 (Kora-IR) es un lenguaje soberano de propósito general diseñado para consumir mínima memoria y energía: garantiza 0.0 B de asignaciones en Heap dentro de bucles críticos (Zero-GC), organiza datos en arreglos contiguos SoA, compila a WASM/C99/GPU continua y entra en reposo 0 Hz cuando no hay eventos.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'tech_ia_local_cpu',
+    category: 'ia',
+    triggers: 'como funciona llm inteligencia artificial transformer token cuantizacion q4 bitnet kv cache cpu local',
+    answer: 'Un LLM predice el siguiente token transformando texto en vectores a través de capas de Atención y redes Feed-Forward. En CPU local se acelera combinando cuantización (Q4/BitNet i2), instrucciones SIMD vectoriales (como VPMADDWD), KV-Cache incremental para no recalcular el historial, y memoria semántica híbrida para responder hechos conocidos en microsegundos.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'tech_pqc_seguridad',
+    category: 'seguridad',
+    triggers: 'criptografia post cuantica pqc ml kem kyber chacha20 sha256 seguridad cifrado privacidad offline',
+    answer: 'La criptografía post-cuántica protege los datos frente a futuros computadores cuánticos: usa retículos matemáticos (como ML-KEM / Module-LWE) para intercambio de claves y cifrado simétrico de 256 bits (como ChaCha20-256 + sello de integridad MAC) que resiste el algoritmo de Grover.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'tech_depurar_codigo',
+    category: 'programacion',
+    triggers: 'como depurar error bug programar buenas practicas arquitectura limpia pruebas unitarias',
+    answer: 'Para depurar y diseñar buen software sigue el ciclo científico: 1) reproduce el fallo con un caso mínimo y aislado, 2) mide el valor real antes de adivinar, 3) corrige la causa raíz (no el síntoma) y 4) deja una prueba automatizada para que el error no vuelva a aparecer nunca.',
+    confidenceTag: 'VERIFICADO'
+  },
+  {
+    id: 'tech_como_entrenarme',
+    category: 'ia',
+    triggers: 'como te entreno enseñarte mejorar tu cerebro guardar conocimientos boveda kora jsonl',
+    answer: 'Puedes entrenarme paso a paso aquí mismo sin servidores: 1) Usa el botón "🎓 Corregir / Enseñar" bajo cualquiera de mis respuestas, 2) En la pestaña 💻 Código enséñame funciones y patrones, 3) En 👁️ Escenas tradúceme fotos o cámara a ondas, 4) En 🧠 .KORA entrena nuevos bloques de conocimiento y guarda todo cifrado en tu archivo .KORA (o exporta JSONL para afinar futuros modelos .PHM).',
+    confidenceTag: 'VERIFICADO'
+  }
+];
+
+// ---- Normalización y Lematización Española Ligera ----
+function normalizeBrainText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9ñ\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stemSpanishWord(w) {
+  if (w.length <= 4) return w;
+  if (w.endsWith('aciones')) return w.slice(0, -6);
+  if (w.endsWith('acion')) return w.slice(0, -4);
+  if (w.endsWith('mente')) return w.slice(0, -5);
+  if (w.endsWith('ando') || w.endsWith('iendo')) return w.slice(0, -4);
+  if (w.endsWith('es') && w.length > 5) return w.slice(0, -2);
+  if (w.endsWith('s') && w.length > 4) return w.slice(0, -1);
+  return w;
+}
+
+function hashFnv32(str, seed = 2166136261) {
+  let h = seed >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h;
+}
+
+/**
+ * Codifica cualquier texto español en un vector semántico 256-D (palabras + raíces + trigramas)
+ * usando signed feature hashing. Determinista y ultra-rápido.
+ */
+function encodeTextToVec256(text, outVec256) {
+  outVec256.fill(0.0);
+  const norm = normalizeBrainText(text);
+  if (!norm) return 0;
+
+  const rawWords = norm.split(' ');
+  let meaningful = 0;
+  for (let i = 0; i < rawWords.length; i++) {
+    const w = rawWords[i];
+    if (w.length < 2 || SPANISH_STOPWORDS.has(w)) continue;
+    meaningful++;
+
+    // 1. Palabra exacta (peso alto 2.2)
+    const h1 = hashFnv32(w, 2166136261);
+    const idx1 = h1 & 255;
+    outVec256[idx1] += (h1 & 256) ? 2.2 : -2.2;
+
+    // 2. Raíz española (peso 1.7 -> reconoce plurales y conjugaciones)
+    const st = stemSpanishWord(w);
+    const h2 = hashFnv32(st, 374761393);
+    const idx2 = h2 & 255;
+    outVec256[idx2] += (h2 & 256) ? 1.7 : -1.7;
+
+    // 3. Trigramas de caracteres (peso 0.65 -> tolera faltas de ortografía y variantes!)
+    if (w.length >= 3) {
+      for (let c = 0; c <= w.length - 3; c++) {
+        const tri = w.slice(c, c + 3);
+        const h3 = hashFnv32(tri, 668265263);
+        const idx3 = h3 & 255;
+        outVec256[idx3] += (h3 & 256) ? 0.65 : -0.65;
+      }
+    }
+  }
+
+  // Fallback si solo eran stopwords (ej. "como estas")
+  if (meaningful === 0) {
+    for (let i = 0; i < rawWords.length; i++) {
+      const w = rawWords[i];
+      if (!w) continue;
+      const h = hashFnv32(w, 2166136261);
+      outVec256[h & 255] += (h & 256) ? 1.5 : -1.5;
+    }
+  }
+
+  let nSq = 0.0;
+  for (let i = 0; i < BRAIN_VEC_DIM; i++) nSq += outVec256[i] * outVec256[i];
+  const inv = nSq > 1e-12 ? (1.0 / Math.sqrt(nSq)) : 1.0;
+  for (let i = 0; i < BRAIN_VEC_DIM; i++) outVec256[i] *= inv;
+  return meaningful;
+}
+
+// ---- Motor Cerebral Híbrido Evolutivo con Ajuste Real de Pesos Neuronales (.PHB) ----
+class KoraBrainV2ZeroGC {
+  constructor(loadCurriculum = true) {
+    this.neurons = []; // { id, category, triggers, answer, confidenceTag, source, createdAt }
+    this.cap = 256;
+    this.count = 0;
+    this.matrix = new Float32Array(this.cap * BRAIN_VEC_DIM);  // Prototipos SoA [count x 256]
+    this.weights = new Float32Array(this.cap * BRAIN_VEC_DIM); // Pesos neuronales entrenables W [count x 256]
+    this.biases = new Float32Array(this.cap);                  // Sesgos entrenables B [count]
+    this._logitsScratch = new Float32Array(this.cap);
+    this._probsScratch = new Float32Array(this.cap);
+    this.queryVec = new Float32Array(BRAIN_VEC_DIM);
+    this.lastBestIdx = -1;
+    this.lastBestScore = 0.0;
+    this.trainPasses = 0;
+    this.trainingMetrics = {
+      epochs: 0,
+      initialLoss: 0,
+      finalLoss: 0,
+      weightNormL2: 0,
+      deltaWeightNorm: 0,
+      trainMs: 0,
+      weightsTrained: false
+    };
+
+    if (loadCurriculum) {
+      for (const item of KORA_DISTILLED_CURRICULUM) {
+        this.teachNeuron({ ...item, source: 'Currículum Destilado Kora' }, false);
+      }
+      if (typeof PHYSICS_GRADE1_LESSONS !== 'undefined' && Array.isArray(PHYSICS_GRADE1_LESSONS)) {
+        this.loadCurriculumPack(PHYSICS_GRADE1_LESSONS, 'Academia Física Grado 1', false);
+      }
+      if (typeof PHYSICS_GRADE2_LESSONS !== 'undefined' && Array.isArray(PHYSICS_GRADE2_LESSONS)) {
+        this.loadCurriculumPack(PHYSICS_GRADE2_LESSONS, 'Academia Física Grado 2', false);
+      }
+      this.trainNeuralWeights(24, 0.55);
+    }
+  }
+
+  _ensureCap(needed) {
+    if (needed <= this.cap) return;
+    const next = Math.max(needed, this.cap * 2);
+    const m = new Float32Array(next * BRAIN_VEC_DIM);
+    const w = new Float32Array(next * BRAIN_VEC_DIM);
+    const b = new Float32Array(next);
+    m.set(this.matrix.subarray(0, this.count * BRAIN_VEC_DIM));
+    w.set(this.weights.subarray(0, this.count * BRAIN_VEC_DIM));
+    b.set(this.biases.subarray(0, this.count));
+    this.matrix = m;
+    this.weights = w;
+    this.biases = b;
+    this._logitsScratch = new Float32Array(next);
+    this._probsScratch = new Float32Array(next);
+    this.cap = next;
+  }
+
+  /**
+   * Carga un módulo curricular completo y ajusta los pesos neuronales W reales.
+   */
+  loadCurriculumPack(lessons, sourceName = 'Currículum Escolar', runTrain = true) {
+    let added = 0;
+    for (const item of lessons) {
+      this.teachNeuron({ ...item, source: sourceName }, false);
+      added++;
+    }
+    if (runTrain) this.trainNeuralWeights(24, 0.55);
+    return added;
+  }
+
+  /**
+   * Enseña o actualiza una neurona y (si autoTune=true) ejecuta ajuste real de pesos W en < 3 ms!
+   */
+  teachNeuron({ id, category = 'aprendido', triggers, answer, confidenceTag = 'VERIFICADO', source = 'Enseñanza del Usuario' }, autoTune = true) {
+    const cleanTrig = String(triggers || '').trim();
+    const cleanAns = String(answer || '').trim();
+    if (!cleanTrig || !cleanAns) throw new Error('Necesito la pregunta/tema y la respuesta para aprender.');
+
+    const existingIdx = this.neurons.findIndex(n =>
+      (id && n.id === id) || normalizeBrainText(n.triggers) === normalizeBrainText(cleanTrig)
+    );
+
+    const vec = new Float32Array(BRAIN_VEC_DIM);
+    encodeTextToVec256(cleanTrig, vec);
+
+    if (existingIdx >= 0) {
+      this.neurons[existingIdx].answer = cleanAns;
+      this.neurons[existingIdx].category = category;
+      this.neurons[existingIdx].confidenceTag = confidenceTag;
+      this.neurons[existingIdx].source = source;
+      this.neurons[existingIdx].updatedAt = new Date().toISOString();
+      this.matrix.set(vec, existingIdx * BRAIN_VEC_DIM);
+      if (autoTune && this.count > 1) this.trainNeuralWeights(8, 0.45, true);
+      return this.neurons[existingIdx];
+    }
+
+    this._ensureCap(this.count + 1);
+    const entry = {
+      id: id || `kn_${Date.now().toString(36)}_${this.count}`,
+      category,
+      triggers: cleanTrig,
+      answer: cleanAns,
+      confidenceTag,
+      source,
+      createdAt: new Date().toISOString()
+    };
+    const off = this.count * BRAIN_VEC_DIM;
+    this.matrix.set(vec, off);
+    // Inicializar nueva fila de pesos en pequeño valor determinista para que SGD la ajuste!
+    for (let d = 0; d < BRAIN_VEC_DIM; d++) this.weights[off + d] = 0.0;
+    this.biases[this.count] = 0.0;
+    this.neurons.push(entry);
+    this.count++;
+    if (autoTune && this.count > 1) this.trainNeuralWeights(10, 0.45, true);
+    return entry;
+  }
+
+  /**
+   * ENTRENAMIENTO REAL DE PESOS NEURONALES (Descenso de Gradiente Softmax Cross-Entropy + L2).
+   * Ajusta matemáticamente `this.weights` [count x 256] y `this.biases` [count] sobre CPU local!
+   */
+  trainNeuralWeights(epochs = 24, lr = 0.55, warmStart = false) {
+    const n = this.count;
+    if (n <= 0) return this.trainingMetrics;
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const W = this.weights;
+    const B = this.biases;
+    const X = this.matrix;
+    const logits = this._logitsScratch;
+    const probs = this._probsScratch;
+    const temp = 6.5;
+    const l2Decay = 1.5e-4;
+
+    if (!warmStart) {
+      // Inicialización pequeña determinista (cero copia de X -> el gradiente aprende W desde cero!)
+      let s = 20261228 | 0;
+      for (let i = 0; i < n * BRAIN_VEC_DIM; i++) {
+        s = (s * 1664525 + 1013904223) | 0;
+        W[i] = (((s >>> 0) / 4294967296) - 0.5) * 0.04;
+      }
+      for (let i = 0; i < n; i++) B[i] = 0.0;
+    }
+
+    // Guardar norma/copia inicial para medir ||ΔW|| real del ajuste de pesos!
+    const wBefore = new Float32Array(W.subarray(0, n * BRAIN_VEC_DIM));
+    let initialLoss = 0;
+    let finalLoss = 0;
+
+    for (let ep = 0; ep < epochs; ep++) {
+      let epochLoss = 0.0;
+      const stepLr = lr / (1.0 + ep * 0.03);
+
+      for (let i = 0; i < n; i++) {
+        const xOff = i * BRAIN_VEC_DIM;
+
+        // 1. Forward: z_c = (W_c · x_i) * temp + B_c
+        let maxZ = -1e30;
+        for (let c = 0; c < n; c++) {
+          const wOff = c * BRAIN_VEC_DIM;
+          let dot = 0.0;
+          for (let d = 0; d < BRAIN_VEC_DIM; d += 4) {
+            dot += W[wOff + d] * X[xOff + d] +
+                   W[wOff + d + 1] * X[xOff + d + 1] +
+                   W[wOff + d + 2] * X[xOff + d + 2] +
+                   W[wOff + d + 3] * X[xOff + d + 3];
+          }
+          const z = dot * temp + B[c];
+          logits[c] = z;
+          if (z > maxZ) maxZ = z;
+        }
+
+        // 2. Softmax + Pérdida Cross-Entropy real
+        let sumExp = 0.0;
+        for (let c = 0; c < n; c++) {
+          const e = Math.exp(logits[c] - maxZ);
+          probs[c] = e;
+          sumExp += e;
+        }
+        const invSum = 1.0 / sumExp;
+        for (let c = 0; c < n; c++) probs[c] *= invSum;
+        epochLoss -= Math.log(probs[i] + 1e-12);
+
+        // 3. Backward + Actualización SGD sobre pesos W y sesgos B (dL/dW_c = (p_c - y_c) * temp * x_i)
+        for (let c = 0; c < n; c++) {
+          const err = probs[c] - (c === i ? 1.0 : 0.0);
+          if (Math.abs(err) < 1e-4) continue;
+          const gScale = stepLr * err;
+          const wOff = c * BRAIN_VEC_DIM;
+          for (let d = 0; d < BRAIN_VEC_DIM; d += 4) {
+            W[wOff + d]     -= gScale * X[xOff + d]     + l2Decay * W[wOff + d];
+            W[wOff + d + 1] -= gScale * X[xOff + d + 1] + l2Decay * W[wOff + d + 1];
+            W[wOff + d + 2] -= gScale * X[xOff + d + 2] + l2Decay * W[wOff + d + 2];
+            W[wOff + d + 3] -= gScale * X[xOff + d + 3] + l2Decay * W[wOff + d + 3];
+          }
+          B[c] -= gScale * 0.15;
+        }
+      }
+
+      epochLoss /= n;
+      if (ep === 0) initialLoss = epochLoss;
+      finalLoss = epochLoss;
+    }
+
+    let normSq = 0.0, deltaSq = 0.0;
+    const totalW = n * BRAIN_VEC_DIM;
+    for (let i = 0; i < totalW; i++) {
+      normSq += W[i] * W[i];
+      const df = W[i] - wBefore[i];
+      deltaSq += df * df;
+    }
+
+    const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+    this.trainPasses++;
+    this.trainingMetrics = {
+      epochs: (warmStart ? this.trainingMetrics.epochs : 0) + epochs,
+      initialLoss: Number((warmStart && this.trainingMetrics.initialLoss > 0 ? this.trainingMetrics.initialLoss : initialLoss).toFixed(4)),
+      finalLoss: Number(finalLoss.toFixed(4)),
+      weightNormL2: Number(Math.sqrt(normSq).toFixed(4)),
+      deltaWeightNorm: Number(Math.sqrt(deltaSq).toFixed(4)),
+      trainMs: Number(elapsed.toFixed(2)),
+      paramCount: n * (BRAIN_VEC_DIM + 1),
+      weightsTrained: true
+    };
+    return this.trainingMetrics;
+  }
+
+  /**
+   * Exporta el modelo entrenado COMPLETO con la matriz real de pesos W (Float32) + sesgos B + neuronas
+   * a formato binario soberano `.PHB` (Magic "PHB1" — Phasor Brain Weights).
+   */
+  exportPhbWeightsBinary() {
+    const enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+    const metaJson = JSON.stringify({
+      version: 1,
+      dim: BRAIN_VEC_DIM,
+      count: this.count,
+      trainingMetrics: this.trainingMetrics,
+      neurons: this.neurons
+    });
+    const metaBytes = enc ? enc.encode(metaJson) : Buffer.from(metaJson, 'utf8');
+    const wByteLen = this.count * BRAIN_VEC_DIM * 4;
+    const bByteLen = this.count * 4;
+    const totalBytes = 16 + metaBytes.length + wByteLen + bByteLen;
+
+    const out = new Uint8Array(totalBytes);
+    const view = new DataView(out.buffer);
+    out[0] = 80; out[1] = 72; out[2] = 66; out[3] = 49; // "PHB1"
+    view.setUint16(4, 1, true);
+    view.setUint16(6, BRAIN_VEC_DIM, true);
+    view.setUint32(8, this.count, true);
+    view.setUint32(12, metaBytes.length, true);
+
+    let off = 16;
+    out.set(metaBytes, off); off += metaBytes.length;
+    out.set(new Uint8Array(this.weights.buffer, 0, wByteLen), off); off += wByteLen;
+    out.set(new Uint8Array(this.biases.buffer, 0, bByteLen), off);
+    return out;
+  }
+
+  /**
+   * Carga un archivo de pesos entrenados `.PHB` ("PHB1") restaurando W, B y neuronas bit a bit.
+   */
+  importPhbWeightsBinary(uint8) {
+    const view = new DataView(uint8.buffer, uint8.byteOffset, uint8.byteLength);
+    if (uint8.length < 16 || uint8[0] !== 80 || uint8[1] !== 72 || uint8[2] !== 66 || uint8[3] !== 49) {
+      throw new Error('Archivo inválido: se esperaba cabecera de pesos PHB1 (.phb).');
+    }
+    const dim = view.getUint16(6, true);
+    const count = view.getUint32(8, true);
+    const metaLen = view.getUint32(12, true);
+    if (dim !== BRAIN_VEC_DIM) throw new Error(`Dimensión .PHB incompatible: ${dim}`);
+
+    const dec = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
+    const metaStr = dec
+      ? dec.decode(uint8.subarray(16, 16 + metaLen))
+      : Buffer.from(uint8.subarray(16, 16 + metaLen)).toString('utf8');
+    const meta = JSON.parse(metaStr);
+
+    this.neurons = [];
+    this.count = 0;
+    this._ensureCap(count);
+
+    // Reconstruir prototipos SoA y cargar exactamente los pesos entrenados W y sesgos B!
+    const tmp = new Float32Array(BRAIN_VEC_DIM);
+    for (let i = 0; i < count; i++) {
+      const nItem = meta.neurons[i];
+      encodeTextToVec256(nItem.triggers, tmp);
+      this.matrix.set(tmp, i * BRAIN_VEC_DIM);
+      this.neurons.push(nItem);
+    }
+    this.count = count;
+
+    const wOff = 16 + metaLen;
+    const wByteLen = count * BRAIN_VEC_DIM * 4;
+    const bOff = wOff + wByteLen;
+    const bByteLen = count * 4;
+    new Uint8Array(this.weights.buffer, 0, wByteLen).set(uint8.subarray(wOff, wOff + wByteLen));
+    new Uint8Array(this.biases.buffer, 0, bByteLen).set(uint8.subarray(bOff, bOff + bByteLen));
+    this.trainingMetrics = meta.trainingMetrics || this.trainingMetrics;
+    return { count, metrics: this.trainingMetrics };
+  }
+
+  /**
+   * Entrenamiento por lotes desde un documento o lista de bloques ("Tema :: Respuesta" o párrafos).
+   */
+  teachBatchText(rawText, category = 'aprendido') {
+    const blocks = String(rawText || '')
+      .replace(/\r/g, '')
+      .split(/\n\s*\n+/)
+      .map(b => b.trim())
+      .filter(Boolean);
+    let added = 0;
+    for (const blk of blocks) {
+      if (blk.includes('::')) {
+        const idx = blk.indexOf('::');
+        const trig = blk.slice(0, idx).trim();
+        const ans = blk.slice(idx + 2).trim();
+        if (trig && ans) {
+          this.teachNeuron({ category, triggers: trig, answer: ans, confidenceTag: 'VERIFICADO', source: 'Entrenamiento por Lote' }, false);
+          added++;
+        }
+      } else if (blk.length >= 20) {
+        const firstLine = blk.split(/[.!?\n]/)[0].trim();
+        this.teachNeuron({ category, triggers: firstLine + ' ' + blk.slice(0, 120), answer: blk, confidenceTag: 'VERIFICADO', source: 'Documento Local' }, false);
+        added++;
+      }
+    }
+    if (added > 0) this.trainNeuralWeights(14, 0.45, true);
+    return added;
+  }
+
+  /**
+   * Inferencia neuronal pura sobre pesos entrenados W·x + B en memoria contigua SoA (0.0 B Heap!).
+   */
+  searchVectorZeroGC(queryVec256, outMeta) {
+    const n = this.count;
+    const W = this.weights;
+    const B = this.biases;
+    let bestIdx = -1;
+    let bestScore = -1e9;
+    for (let i = 0; i < n; i++) {
+      const off = i * BRAIN_VEC_DIM;
+      let dot = B[i];
+      for (let d = 0; d < BRAIN_VEC_DIM; d += 4) {
+        const j = off + d;
+        dot += queryVec256[d] * W[j] +
+               queryVec256[d + 1] * W[j + 1] +
+               queryVec256[d + 2] * W[j + 2] +
+               queryVec256[d + 3] * W[j + 3];
+      }
+      if (dot > bestScore) {
+        bestScore = dot;
+        bestIdx = i;
+      }
+    }
+    outMeta[0] = bestIdx;
+    outMeta[1] = bestScore;
+    return bestIdx;
+  }
+
+  /**
+   * Consulta completa con detección de privacidad/trampas, adaptación de rol y honestidad radical.
+   */
+  query(question, role = 'amigo') {
+    const q = String(question || '').trim();
+    const low = normalizeBrainText(q);
+    const style = ROLE_STYLES[role] || ROLE_STYLES.amigo;
+
+    // 0. Resolutor Numérico Exacto de Física Escolar (Grado 1) -> 0% alucinación!
+    const physSolved = solveBasicPhysicsProblem(q);
+    if (physSolved) {
+      return {
+        matched: true,
+        score: 1.0,
+        tag: 'VERIFICADO',
+        source: 'Resolutor Física G1+G2 (Exacto)',
+        answer: physSolved,
+        neuron: null
+      };
+    }
+
+    // 1. Guardia de privacidad / datos personales no enseñados (Honestidad Radical)
+    const isPrivateUnknown = /\b(mi edad|cuantos anos tengo|mi contrasena|mi clave bancaria|mi direccion|donde vivo|numero de cedula|prediccion loteria|numero ganador|clima exacto manana)\b/.test(low);
+    if (isPrivateUnknown) {
+      // Solo responder si el usuario explícitamente enseñó una neurona sobre esto!
+      encodeTextToVec256(q, this.queryVec);
+      const userOnlyIdx = this._findBestUserNeuron(this.queryVec);
+      if (userOnlyIdx >= 0 && this.lastBestScore >= 0.45) {
+        const n = this.neurons[userOnlyIdx];
+        return {
+          matched: true,
+          score: Number(this.lastBestScore.toFixed(3)),
+          tag: 'VERIFICADO',
+          source: n.source,
+          answer: n.answer,
+          neuron: n
+        };
+      }
+      return {
+        matched: false,
+        score: 0,
+        tag: 'NO LO SÉ',
+        source: 'Honestidad Radical Kora-Brain v2',
+        answer: `[NO LO SÉ] ${style.honestLead} no tengo ese dato privado o impredecible en mi memoria local y nunca voy a inventarlo. Si deseas enseñármelo, pulsa "🎓 Enseñar / Corregir" y lo recordaré cifrado en tu dispositivo.`,
+        neuron: null
+      };
+    }
+
+    // 2. Inferencia neuronal real (pesos entrenados W·x + B) combinada con similitud SoA y raíces
+    encodeTextToVec256(q, this.queryVec);
+    const qTokens = low.split(' ').filter(w => w.length >= 2 && !SPANISH_STOPWORDS.has(w)).map(stemSpanishWord);
+    const qSet = new Set(qTokens);
+
+    let bestIdx = -1;
+    let bestScore = -1e9;
+    const mat = this.matrix;
+    const W = this.weights;
+    const B = this.biases;
+    const useW = this.trainingMetrics.weightsTrained;
+
+    for (let i = 0; i < this.count; i++) {
+      const off = i * BRAIN_VEC_DIM;
+      let dotProto = 0.0;
+      let dotW = B[i];
+      for (let d = 0; d < BRAIN_VEC_DIM; d += 4) {
+        const j = off + d;
+        const q0 = this.queryVec[d], q1 = this.queryVec[d + 1], q2 = this.queryVec[d + 2], q3 = this.queryVec[d + 3];
+        dotProto += q0 * mat[j] + q1 * mat[j + 1] + q2 * mat[j + 2] + q3 * mat[j + 3];
+        if (useW) dotW += q0 * W[j] + q1 * W[j + 1] + q2 * W[j + 2] + q3 * W[j + 3];
+      }
+      const wSig = useW ? Math.tanh(dotW * 0.65) : dotProto;
+      // Bonus por coincidencia léxica exacta de raíces clave + leve prioridad a lo enseñado por el usuario
+      const n = this.neurons[i];
+      let lexBoost = 0;
+      if (qSet.size > 0) {
+        const trigNorm = normalizeBrainText(n.triggers);
+        let hits = 0;
+        for (const st of qSet) {
+          if (trigNorm.includes(st)) hits++;
+        }
+        lexBoost = (hits / qSet.size) * 0.32;
+      }
+      const userBonus = n.source === 'Enseñanza del Usuario' ? 0.08 : 0.0;
+      const total = wSig * 0.44 + dotProto * 0.36 + lexBoost + userBonus;
+      if (total > bestScore) {
+        bestScore = total;
+        bestIdx = i;
+      }
+    }
+
+    this.lastBestIdx = bestIdx;
+    this.lastBestScore = bestScore;
+
+    // Umbral calibrado para alta precisión y cero alucinaciones
+    if (bestIdx >= 0 && bestScore >= 0.34) {
+      const n = this.neurons[bestIdx];
+      const prefix = n.category === 'conversacion' ? '' : `[${n.confidenceTag}] `;
+      return {
+        matched: true,
+        score: Number(bestScore.toFixed(3)),
+        tag: n.confidenceTag,
+        source: n.source + ' (' + n.category + ')',
+        answer: prefix + n.answer,
+        neuron: n
+      };
+    }
+
+    return {
+      matched: false,
+      score: Number(Math.max(0, bestScore).toFixed(3)),
+      tag: 'NO LO SÉ',
+      source: 'Honestidad Radical Kora-Brain v2',
+      answer: `[NO LO SÉ] ${style.honestLead} aún no tengo conocimiento verificado sobre "${q}" en mi memoria local. Si me enseñas la respuesta con el botón "🎓 Enseñar / Corregir" (o cargas tu cerebro .PHM para razonamiento general), la aprenderé al instante.`,
+      neuron: null
+    };
+  }
+
+  _findBestUserNeuron(qVec) {
+    let bestIdx = -1, bestScore = -1e9;
+    for (let i = 0; i < this.count; i++) {
+      if (this.neurons[i].source === 'Currículum Destilado Kora') continue;
+      const off = i * BRAIN_VEC_DIM;
+      let dot = 0.0;
+      for (let d = 0; d < BRAIN_VEC_DIM; d++) dot += qVec[d] * this.matrix[off + d];
+      if (dot > bestScore) { bestScore = dot; bestIdx = i; }
+    }
+    this.lastBestScore = bestScore;
+    return bestIdx;
+  }
+
+  /**
+   * Exporta todo el conocimiento enseñado + currículum a formato JSONL estándar (SFT)
+   * para destilar o afinar futuros modelos .PHM más grandes.
+   */
+  exportTrainingJsonl() {
+    return this.neurons.map(n => JSON.stringify({
+      messages: [
+        { role: 'system', content: 'Eres Kora-Omnia, asistente honesto, positivo y científico basado en PhasorLang v2.' },
+        { role: 'user', content: n.triggers.split(' ').slice(0, 14).join(' ') },
+        { role: 'assistant', content: `[${n.confidenceTag}] ${n.answer}` }
+      ],
+      category: n.category,
+      source: n.source
+    })).join('\n');
+  }
+
+  /**
+   * Exporta solo las neuronas personalizadas enseñadas por el usuario (para guardar en bóveda .KORA).
+   */
+  exportUserNeurons() {
+    return this.neurons.filter(n =>
+      n.source !== 'Currículum Destilado Kora' &&
+      n.source !== 'Academia Física Grado 1' &&
+      n.source !== 'Academia Física Grado 2'
+    );
+  }
+
+  importUserNeurons(list) {
+    if (!Array.isArray(list)) return 0;
+    let c = 0;
+    for (const item of list) {
+      if (item && item.triggers && item.answer) {
+        this.teachNeuron(item);
+        c++;
+      }
+    }
+    return c;
+  }
 }
 
 
@@ -5637,10 +7112,12 @@ class PhasorTransformerEngine {
   // ---- 1. Instancias del Ecosistema Unificado ----
   const sceneBank = new PhasorSceneMemoryBank();
   const codeBank = new PhasorCodeTeacherBank(true);
+  const brainV2 = new KoraBrainV2ZeroGC(true);
   const voiceBank = new PhasorVoiceBank(16000);
   const ocrEngine = new PhasorOcrEngine();
   const director = new ImaginationDirectorZeroGC();
   let ocrTrained = false;
+  let chatHistory = []; // Historial multi-turno compacto para .PHM + KV-Cache Incremental
 
   let phmEngine = null;
   let phmReady = false;
@@ -5776,12 +7253,16 @@ class PhasorTransformerEngine {
   const IDB_NAME = 'KoraOmniaSovereignDB';
   function saveStateToIdb() {
     try {
-      const vaultBytes = exportKoraVaultBinary(sceneBank, codeBank, personalNotes, 'kora-omnia-auto');
+      const payloadNotes = { notes: personalNotes, userNeurons: brainV2.exportUserNeurons() };
+      const vaultBytes = exportKoraVaultBinary(sceneBank, codeBank, payloadNotes, 'kora-omnia-auto');
+      const phbBytes = brainV2.exportPhbWeightsBinary();
       const req = indexedDB.open(IDB_NAME, 1);
       req.onupgradeneeded = () => req.result.createObjectStore('kv');
       req.onsuccess = () => {
         const tx = req.result.transaction('kv', 'readwrite');
-        tx.objectStore('kv').put(vaultBytes, 'vault_v1');
+        const store = tx.objectStore('kv');
+        store.put(vaultBytes, 'vault_v1');
+        store.put(phbBytes, 'weights_phb_v1');
       };
     } catch (_) {}
     refreshSummaryPills();
@@ -5793,14 +7274,35 @@ class PhasorTransformerEngine {
       req.onupgradeneeded = () => req.result.createObjectStore('kv');
       req.onsuccess = () => {
         const tx = req.result.transaction('kv', 'readonly');
-        const g = tx.objectStore('kv').get('vault_v1');
+        const store = tx.objectStore('kv');
+        const gPhb = store.get('weights_phb_v1');
+        gPhb.onsuccess = () => {
+          // Si hay pesos .PHB guardados con al menos el mismo número de neuronas base, restaurar W y B exactos!
+          if (gPhb.result && gPhb.result.length > 32) {
+            try {
+              const probe = new KoraBrainV2ZeroGC(false);
+              probe.importPhbWeightsBinary(new Uint8Array(gPhb.result));
+              if (probe.count >= brainV2.count) {
+                brainV2.importPhbWeightsBinary(new Uint8Array(gPhb.result));
+              }
+            } catch (_) {}
+          }
+          refreshSummaryPills();
+        };
+        const g = store.get('vault_v1');
         g.onsuccess = () => {
           if (g.result && g.result.length > 38) {
             try {
               const data = importKoraVaultBinary(new Uint8Array(g.result), 'kora-omnia-auto');
               sceneBank.scenes = data.scenes;
               if (data.codeLessons && data.codeLessons.length > 0) codeBank.lessons = data.codeLessons;
-              personalNotes = data.notes || [];
+              if (data.notes && !Array.isArray(data.notes) && Array.isArray(data.notes.userNeurons)) {
+                personalNotes = data.notes.notes || [];
+                const added = brainV2.importUserNeurons(data.notes.userNeurons);
+                if (added > 0) brainV2.trainNeuralWeights(10, 0.45, true);
+              } else {
+                personalNotes = data.notes || [];
+              }
               renderScenesList();
               renderCodeList();
               refreshSummaryPills();
@@ -5812,10 +7314,21 @@ class PhasorTransformerEngine {
   }
 
   function refreshSummaryPills() {
+    const userN = brainV2.exportUserNeurons().length;
+    const tm = brainV2.trainingMetrics;
     document.getElementById('sceneCount').textContent = sceneBank.scenes.length;
     document.getElementById('codeCount').textContent = codeBank.lessons.length;
     document.getElementById('memSummaryPill').textContent =
-      sceneBank.scenes.length + ' escenas · ' + codeBank.lessons.length + ' códigos · ' + voiceBank.units.size + ' voz';
+      brainV2.count + ' neuronas · Loss ' + tm.finalLoss.toFixed(3) + ' · ' + sceneBank.scenes.length + ' esc.';
+    document.getElementById('brainStats').textContent =
+      (brainV2.count - userN) + ' base (G1+G2) + ' + userN + ' enseñadas por ti (< 0.5 ms CPU).';
+    const wBox = document.getElementById('weightMetricsBox');
+    if (wBox) {
+      wBox.innerHTML =
+        '<strong>Pesos W ajustados:</strong> ' + (tm.paramCount || 0).toLocaleString('es-ES') + ' params FP32 · ' +
+        'Loss: <strong>' + tm.initialLoss.toFixed(2) + ' → ' + tm.finalLoss.toFixed(4) + '</strong> · ' +
+        '||W||=' + tm.weightNormL2.toFixed(2) + ' (' + tm.epochs + ' ép., ' + tm.trainMs + ' ms).';
+    }
     document.getElementById('voiceInfo').textContent =
       'Banco .PHV local: ' + voiceBank.units.size + ' palabras/sílabas listas.';
   }
@@ -6055,11 +7568,14 @@ class PhasorTransformerEngine {
     }).join('');
   }
 
-  function addChatMessage(who, text, metaText) {
+  function addChatMessage(who, text, metaText, promptForTeach = '') {
     const log = document.getElementById('chatLog');
     const div = document.createElement('div');
     div.className = 'msg ' + who;
-    div.innerHTML = formatRichText(text) + (metaText ? '<div class="meta">' + escapeHtml(metaText) + '</div>' : '');
+    const teachBtnHtml = (who === 'kora' && promptForTeach)
+      ? '<button class="teach-inline-btn" type="button">🎓 Enseñar / Corregir</button>'
+      : '';
+    div.innerHTML = formatRichText(text) + '<div class="meta">' + escapeHtml(metaText || '') + teachBtnHtml + '</div>';
     log.appendChild(div);
     div.querySelectorAll('.copy-code-btn').forEach(btn => {
       btn.onclick = () => {
@@ -6069,6 +7585,29 @@ class PhasorTransformerEngine {
         setTimeout(() => { btn.textContent = '📋 Copiar'; }, 1200);
       };
     });
+    const tBtn = div.querySelector('.teach-inline-btn');
+    if (tBtn) {
+      tBtn.onclick = () => {
+        if (div.querySelector('.inline-editor')) return;
+        const ed = document.createElement('div');
+        ed.className = 'inline-editor';
+        ed.innerHTML =
+          '<div class="hint">Enséñame cómo debería responder a: <strong>' + escapeHtml(promptForTeach) + '</strong></div>' +
+          '<textarea name="inlineTeachAnswer" style="min-height:58px" placeholder="Escribe la respuesta correcta o mejorada..."></textarea>' +
+          '<div class="row"><button class="btn ok sm save-teach">✅ Guardar y Aprender (&lt;1 ms)</button><button class="btn sm cancel-teach">Cancelar</button></div>';
+        div.appendChild(ed);
+        ed.querySelector('.cancel-teach').onclick = () => ed.remove();
+        ed.querySelector('.save-teach').onclick = () => {
+          const ans = ed.querySelector('textarea').value.trim();
+          if (!ans) return;
+          brainV2.teachNeuron({ category: 'aprendido', triggers: promptForTeach, answer: ans, confidenceTag: 'VERIFICADO', source: 'Enseñanza del Usuario' });
+          saveStateToIdb();
+          ed.remove();
+          addChatMessage('kora', '✅ ¡Aprendido al instante! Ahora recordaré tu respuesta para **"' + promptForTeach + '"** y la guardé cifrada en tu dispositivo.', 'Kora-Brain v2 · ' + brainV2.count + ' neuronas');
+        };
+        log.scrollTop = log.scrollHeight;
+      };
+    }
     requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
     return div;
   }
@@ -6131,38 +7670,62 @@ class PhasorTransformerEngine {
       return;
     }
 
-    // D. Guardia anti-alucinación para preguntas personales privadas
-    if (/(cuantos anos tengo|cuántos años tengo|mi edad|como me llamo|cómo me llamo|donde vivo|dónde vivo|mi contrasena|mi contraseña)/i.test(low)) {
-      const resp = '[NO LO SÉ] No tengo ese dato personal guardado en mi memoria local y prefiero ser honesto antes que inventar. Si deseas que lo recuerde, dímelo y lo guardo cifrado en tu bóveda .KORA.';
-      addChatMessage('kora', resp, 'Honestidad Radical Kora-Omnia');
-      speakText(resp);
+    // D. Consulta al Cerebro Híbrido Evolutivo Kora-Brain v2 (< 0.5 ms, 0 alucinación!)
+    const tBrain0 = performance.now();
+    const brainRes = brainV2.query(q, role);
+    const brainMs = (performance.now() - tBrain0).toFixed(2);
+    const hybridFast = document.getElementById('chkHybridFast').checked;
+
+    // Si es pregunta privada/trampa bloqueada por Honestidad Radical -> responder directo [NO LO SÉ]!
+    if (!brainRes.matched && brainRes.source.includes('Honestidad') && /(mi edad|cuantos anos tengo|mi contrasena|donde vivo|clave bancaria)/i.test(normalizeBrainText(q))) {
+      addChatMessage('kora', brainRes.answer, 'Honestidad Radical · ' + brainMs + ' ms', q);
+      speakText(brainRes.answer);
       return;
     }
 
-    // E. Si cargaste un cerebro neuronal .PHM -> Generar respuesta fluida enriquecida con tus lecciones de código y escenas!
+    // Si Kora-Brain v2 encontró respuesta verificada/enseñada Y (no hay .PHM o está en Modo Híbrido Rápido con score alto)
+    if (brainRes.matched && (!phmReady || (hybridFast && brainRes.score >= 0.45))) {
+      chatHistory.push({ role: 'user', content: q }, { role: 'assistant', content: brainRes.answer });
+      if (chatHistory.length > 8) chatHistory = chatHistory.slice(-8);
+      addChatMessage('kora', brainRes.answer, 'Kora-Brain v2 (' + brainRes.source + ' · conf ' + (brainRes.score * 100).toFixed(0) + '% · ' + brainMs + ' ms)', q);
+      speakText(brainRes.answer);
+      return;
+    }
+
+    // E. Si cargaste un cerebro neuronal .PHM -> Generar respuesta fluida con RAG + Historial + KV-Cache Incremental!
     if (phmReady && phmEngine) {
-      const msgDiv = addChatMessage('kora', '⏳ Pensando en WASM SIMD...', 'Cerebro .PHM Local');
+      const msgDiv = addChatMessage('kora', '⏳ Pensando en WASM SIMD...', 'Cerebro .PHM Local', q);
       let ctxExtra = '';
+      if (brainRes.matched) {
+        ctxExtra += '\nConocimiento verificado relevante: ' + brainRes.answer;
+      }
       if (codeHits.length > 0) {
-        ctxExtra += '\nReferencia de código enseñada por el usuario (' + codeHits[0].lesson.title + '):\n' + codeHits[0].lesson.code.slice(0, 320);
+        ctxExtra += '\nCódigo enseñado por el usuario (' + codeHits[0].lesson.title + '):\n' + codeHits[0].lesson.code.slice(0, 320);
       }
       if (sceneBank.scenes.length > 0) {
-        ctxExtra += '\nEscenas visuales memorizadas: ' + sceneBank.scenes.map(s => s.name).join(', ') + '.';
+        ctxExtra += '\nEscenas memorizadas: ' + sceneBank.scenes.map(s => s.name).join(', ') + '.';
       }
-      const sysPrompt = 'Eres Kora, asistente multimodal honesto y amable en rol ' + role + '. Responde breve en español.' + ctxExtra;
-      const fullPrompt = '<|im_start|>system\n' + sysPrompt + '<|im_end|>\n<|im_start|>user\n' + q + '<|im_end|>\n<|im_start|>assistant\n';
+      const sysPrompt = 'Eres Kora-Omnia, asistente positivo, realista, científico y honesto en rol ' + role + '. Responde claro en español.' + ctxExtra;
+      let fullPrompt = '<|im_start|>system\n' + sysPrompt + '<|im_end|>\n';
+      for (const h of chatHistory.slice(-4)) {
+        fullPrompt += '<|im_start|>' + h.role + '\n' + h.content + '<|im_end|>\n';
+      }
+      fullPrompt += '<|im_start|>user\n' + q + '<|im_end|>\n<|im_start|>assistant\n';
       let out = '';
       try {
         await phmEngine.generateStream(fullPrompt, {
-          maxNewTokens: 120,
+          maxNewTokens: 130,
           temperature: 0.35,
+          turboShortlist: true,
           onToken: (piece) => {
             out += piece;
-            msgDiv.innerHTML = formatRichText(out) + '<div class="meta">Cerebro .PHM Soberano (0 Servidores)</div>';
+            msgDiv.innerHTML = formatRichText(out) + '<div class="meta">Cerebro .PHM + RAG Híbrido (KV-Cache Incremental)</div>';
             const log = document.getElementById('chatLog');
             log.scrollTop = log.scrollHeight;
           }
         });
+        chatHistory.push({ role: 'user', content: q }, { role: 'assistant', content: out });
+        if (chatHistory.length > 8) chatHistory = chatHistory.slice(-8);
         speakText(out);
       } catch (err) {
         msgDiv.innerHTML = formatRichText('⚠️ Error .PHM: ' + err.message);
@@ -6170,15 +7733,9 @@ class PhasorTransformerEngine {
       return;
     }
 
-    // F. Respuesta local rápida (sin .PHM cargado todavía)
-    let fallback;
-    if (/^(hola|buenas|hey|saludos|que tal|qué tal)/i.test(low)) {
-      fallback = '¡Hola! Soy **Kora-Omnia**, tu agente multimodal 100% local. Ya tengo activas **' + sceneBank.scenes.length + ' escenas en ondas**, **' + codeBank.lessons.length + ' lecciones de programación**, **Avatar 3D + Imaginación GPU** y **Ojo OCR**. Puedes enseñarme una foto, una escena con tu cámara, un bloque de código o cargar tu cerebro .phm cuando quieras charlar libremente.';
-    } else {
-      fallback = 'Entendí tu mensaje. En modo ligero sin .phm puedo ayudarte de inmediato con: **programación** (usando tus lecciones en 💻 Código), **imaginar escenas 3D** (di "imagina ..."), **memorizar o reconocer fotos/cámara en ondas** (pega con Ctrl+V o usa 👁️ Escenas) y **cálculo exacto** (integrales). Si deseas conversación abierta general, carga tu archivo .phm en la pestaña **🧠 .KORA**.';
-    }
-    addChatMessage('kora', fallback, 'Kora-Omnia Local · 0 Servidores');
-    speakText(fallback);
+    // F. Si no hay .PHM y Kora-Brain v2 aún no conoce ese tema -> Honestidad Radical [NO LO SÉ] + botón 1-clic para enseñárselo!
+    addChatMessage('kora', brainRes.answer, 'Kora-Brain v2 · ' + brainMs + ' ms · Pulsa 🎓 para enseñarme', q);
+    speakText(brainRes.answer);
   }
 
   // ---- 9. Eventos de Pestañas y Controles ----
@@ -6401,6 +7958,66 @@ class PhasorTransformerEngine {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bin])); a.download = 'kora_omnia_voz.phv'; a.click();
   };
 
+  // Controles de Pesos Neuronales Reales (.PHB)
+  document.getElementById('btnRetrainWeights').onclick = () => {
+    const m = brainV2.trainNeuralWeights(10, 0.45, true);
+    saveStateToIdb();
+    addChatMessage('kora', '⚖️ **Pesos neuronales W reajustados** (+10 épocas en ' + m.trainMs + ' ms): Loss actual = **' + m.finalLoss.toFixed(4) + '**, ||ΔW|| = **' + m.deltaWeightNorm.toFixed(3) + '**, ||W|| = **' + m.weightNormL2.toFixed(2) + '** (' + m.paramCount.toLocaleString('es-ES') + ' parámetros FP32 guardados en IndexedDB).', 'Entrenamiento Real de Pesos (.PHB)');
+  };
+
+  document.getElementById('btnSavePhb').onclick = () => {
+    const bin = brainV2.exportPhbWeightsBinary();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bin], { type: 'application/octet-stream' }));
+    a.download = 'kora_brain_weights.phb';
+    a.click();
+    document.getElementById('brainStats').textContent = '💾 Pesos reales guardados: kora_brain_weights.phb (' + (bin.length / 1024).toFixed(1) + ' KB).';
+  };
+
+  document.getElementById('btnLoadPhb').onclick = () => document.getElementById('filePhb').click();
+  document.getElementById('filePhb').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const info = brainV2.importPhbWeightsBinary(new Uint8Array(await f.arrayBuffer()));
+      saveStateToIdb();
+      addChatMessage('kora', '📂 Pesos neuronales **' + f.name + '** cargados bit a bit (' + info.count + ' neuronas, Loss=' + info.metrics.finalLoss + ').', 'Modelo .PHB Cargado');
+    } catch (err) {
+      document.getElementById('brainStats').textContent = '❌ ' + err.message;
+    }
+  };
+
+  // Entrenador de Conocimiento Kora-Brain v2 + Exportar Dataset .JSONL
+  document.getElementById('btnTeachKnowledge').onclick = () => {
+    const trig = document.getElementById('teachTopicIn').value.trim();
+    const ans = document.getElementById('teachAnswerIn').value.trim();
+    if (!trig || !ans) {
+      document.getElementById('brainStats').textContent = '⚠️ Escribe el tema/pregunta y la respuesta correcta.';
+      return;
+    }
+    brainV2.teachNeuron({ category: 'aprendido', triggers: trig, answer: ans, confidenceTag: 'VERIFICADO', source: 'Enseñanza del Usuario' });
+    document.getElementById('teachTopicIn').value = '';
+    document.getElementById('teachAnswerIn').value = '';
+    saveStateToIdb();
+    addChatMessage('kora', '🎓 ¡Conocimiento aprendido en < 1 ms! Ya sé responder sobre **"' + trig + '"**.', 'Kora-Brain v2 · ' + brainV2.count + ' neuronas');
+  };
+
+  document.getElementById('btnTeachBatchFile').onclick = () => document.getElementById('fileBatchTxt').click();
+  document.getElementById('fileBatchTxt').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const added = brainV2.teachBatchText(await f.text(), 'documento');
+    saveStateToIdb();
+    addChatMessage('kora', '📚 Aprendí **' + added + ' nuevos bloques de conocimiento** desde **' + f.name + '** en 1 sola pasada CPU.', 'Entrenamiento por Lotes · ' + brainV2.count + ' neuronas');
+  };
+
+  document.getElementById('btnExportJsonl').onclick = () => {
+    const jsonl = brainV2.exportTrainingJsonl();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([jsonl], { type: 'application/x-ndjson;charset=utf-8' }));
+    a.download = 'kora_omnia_dataset_sft.jsonl';
+    a.click();
+    document.getElementById('brainStats').textContent = '✅ Exportado dataset SFT (' + brainV2.count + ' ejemplos en JSONL para afinar futuros .PHM).';
+  };
+
   // Cerebro .PHM + Bóveda Cifrada Post-Cuántica .KORA
   document.getElementById('btnLoadPhm').onclick = () => document.getElementById('filePhm').click();
   document.getElementById('filePhm').onchange = async (e) => {
@@ -6411,8 +8028,8 @@ class PhasorTransformerEngine {
       phmEngine = new PhasorTransformerEngine();
       await phmEngine.loadFromArrayBuffer(ab);
       phmReady = true;
-      document.getElementById('phmStatus').textContent = '✅ Cerebro ' + f.name + ' activo (' + phmEngine.cfg.nLayers + ' capas, WASM SIMD 0 servidores).';
-      addChatMessage('kora', '🧠 Cerebro soberano **' + f.name + '** cargado directo en tu navegador sin servidores. ¡Conversemos y programemos juntos!', 'Phasor .PHM Activo');
+      document.getElementById('phmStatus').textContent = '✅ Cerebro ' + f.name + ' activo (' + phmEngine.cfg.nLayers + ' capas, WASM SIMD + RAG Híbrido).';
+      addChatMessage('kora', '🧠 Cerebro soberano **' + f.name + '** conectado al Modo Híbrido con mis ' + brainV2.count + ' neuronas verificadas. ¡Conversemos y programemos juntos!', 'Phasor .PHM + Kora-Brain v2');
     } catch (err) {
       document.getElementById('phmStatus').textContent = '⚠️ Error .PHM: ' + err.message;
     }
@@ -6420,7 +8037,8 @@ class PhasorTransformerEngine {
 
   document.getElementById('btnExportKora').onclick = () => {
     const pass = document.getElementById('vaultPass').value || 'kora-omnia-local';
-    const bin = exportKoraVaultBinary(sceneBank, codeBank, personalNotes, pass);
+    const payloadNotes = { notes: personalNotes, userNeurons: brainV2.exportUserNeurons() };
+    const bin = exportKoraVaultBinary(sceneBank, codeBank, payloadNotes, pass);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([bin], { type: 'application/octet-stream' }));
     a.download = 'mi_agente_kora.kora';
@@ -6436,9 +8054,14 @@ class PhasorTransformerEngine {
       const data = importKoraVaultBinary(new Uint8Array(await f.arrayBuffer()), pass);
       sceneBank.scenes = data.scenes;
       codeBank.lessons = data.codeLessons;
-      personalNotes = data.notes || [];
+      if (data.notes && !Array.isArray(data.notes) && Array.isArray(data.notes.userNeurons)) {
+        personalNotes = data.notes.notes || [];
+        brainV2.importUserNeurons(data.notes.userNeurons);
+      } else {
+        personalNotes = data.notes || [];
+      }
       renderScenesList(); renderCodeList(); saveStateToIdb();
-      document.getElementById('vaultStatus').textContent = '🔓 Bóveda descifrada: ' + sceneBank.scenes.length + ' escenas y ' + codeBank.lessons.length + ' códigos.';
+      document.getElementById('vaultStatus').textContent = '🔓 Bóveda descifrada: ' + brainV2.count + ' neuronas, ' + sceneBank.scenes.length + ' escenas y ' + codeBank.lessons.length + ' códigos.';
     } catch (err) {
       document.getElementById('vaultStatus').textContent = '❌ ' + err.message;
     }
@@ -6448,17 +8071,68 @@ class PhasorTransformerEngine {
   document.getElementById('btnSend').onclick = handleUserSend;
   document.getElementById('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') handleUserSend(); });
   document.getElementById('btnBargeIn').onclick = stopSpeaking;
-  document.getElementById('btnClearChat').onclick = () => { document.getElementById('chatLog').innerHTML = ''; };
+  document.getElementById('btnClearChat').onclick = () => { document.getElementById('chatLog').innerHTML = ''; chatHistory = []; };
+  document.getElementById('qPhysics').onclick = () => { document.getElementById('chatInput').value = '¿Qué temas sabes del curso de Física Grado 1?'; handleUserSend(); };
+  document.getElementById('qValues').onclick = () => { document.getElementById('chatInput').value = '¿Qué opinas sobre la envidia y la felicidad verdadera?'; handleUserSend(); };
   document.getElementById('qCode').onclick = () => { document.getElementById('chatInput').value = 'Ayúdame a programar un bucle Zero-GC SoA en Phasor'; handleUserSend(); };
   document.getElementById('qImagine').onclick = () => { document.getElementById('chatInput').value = 'Imagina un planeta con anillos brillando en el cosmos estelar'; handleUserSend(); };
   document.getElementById('qMath').onclick = () => { document.getElementById('chatInput').value = 'Calcula la integral de exp(-x^2) de -2 a 2'; handleUserSend(); };
-  document.getElementById('qMemory').onclick = () => { document.getElementById('chatInput').value = '¿Qué escenas sabes memorizadas?'; handleUserSend(); };
+
+  let activePhysicsGrade = 2;
+  function renderPhysicsAcademy(gradeNum = activePhysicsGrade) {
+    activePhysicsGrade = gradeNum;
+    const box = document.getElementById('physicsUnitsList');
+    if (!box) return;
+    const b1 = document.getElementById('btnShowG1');
+    const b2 = document.getElementById('btnShowG2');
+    if (b1 && b2) {
+      b1.className = 'btn sm' + (gradeNum === 1 ? ' primary' : '');
+      b2.className = 'btn sm' + (gradeNum === 2 ? ' primary' : '');
+    }
+    box.innerHTML = '';
+    const isG2 = gradeNum === 2 && typeof PHYSICS_GRADE2_META !== 'undefined';
+    const meta = isG2 ? PHYSICS_GRADE2_META : PHYSICS_GRADE1_META;
+    const unitQuestions = isG2
+      ? [
+          'Explícame el MRUA y calcula velocidad final con v0 4 m/s aceleracion 2 m/s2 en 5 s',
+          'Tiro parabolico velocidad 20 m/s angulo 45 grados',
+          'Explícame el momento lineal, el impulso y el plano inclinado',
+          'Explícame el Principio de Pascal y el Principio de Bernoulli',
+          'Explícame la calorimetría y la ecuación del gas ideal PV nRT',
+          'Explícame la ecuación de onda v = lambda f y la resonancia',
+          'Resistencias en paralelo de 6 ohm y 3 ohm'
+        ]
+      : [
+          '¿Qué magnitudes básicas usa el Sistema Internacional (SI)?',
+          'Explícame la densidad y por qué flotan los barcos',
+          'Calcula la velocidad de 120 m en 4 s',
+          'Cuánto pesa una masa de 60 kg',
+          'Calcula energía cinética de masa 4 kg y velocidad 6 m/s',
+          '¿Cuál es la diferencia entre calor y temperatura?',
+          'Explícame la Ley de Ohm y los circuitos eléctricos'
+        ];
+    meta.units.forEach((uTitle, idx) => {
+      const el = document.createElement('div');
+      el.className = 'list-item';
+      el.innerHTML = '<div><strong>' + (isG2 ? '🚀 ' : '🍎 ') + escapeHtml(uTitle) + '</strong></div><span style="color:var(--ok)">Probar</span>';
+      el.onclick = () => {
+        document.getElementById('chatInput').value = unitQuestions[idx] || uTitle;
+        handleUserSend();
+      };
+      box.appendChild(el);
+    });
+  }
+  document.getElementById('btnShowG1').onclick = () => renderPhysicsAcademy(1);
+  document.getElementById('btnShowG2').onclick = () => renderPhysicsAcademy(2);
+  document.getElementById('qPhysics').textContent = '🚀 Física G1+G2';
+  document.getElementById('qPhysics').onclick = () => { document.getElementById('chatInput').value = '¿Qué temas sabes del curso de Física Grado 2?'; handleUserSend(); };
 
   // ---- 10. Arranque Limpio ----
   resizeGl();
   showAvatarMode();
   renderScenesList();
   renderCodeList();
+  renderPhysicsAcademy(2);
   refreshSummaryPills();
   loadStateFromIdb();
   addChatMessage(

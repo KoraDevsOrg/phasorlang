@@ -23,6 +23,9 @@ const { runExperiment14 } = require('./experiments/exp14_phasor_voice_learning')
 const { runExperiment15 } = require('./experiments/exp15_phasor_ocr');
 const { runExperiment16 } = require('./experiments/exp16_phasor_imagination');
 const { runExperiment17 } = require('./experiments/exp17_kora_omnia_multimodal');
+const { runExperiment18 } = require('./experiments/exp18_kora_brain_evolution');
+const { runExperiment19 } = require('./experiments/exp19_physics_grade1_exam');
+const { runExperiment20 } = require('./experiments/exp20_physics_grade2_and_real_weights');
 
 async function main() {
   if (typeof global.gc !== 'function') {
@@ -50,6 +53,9 @@ async function main() {
   const exp15 = runExperiment15();
   const exp16 = runExperiment16();
   const exp17 = runExperiment17();
+  const exp18 = runExperiment18();
+  const exp19 = runExperiment19();
+  const exp20 = runExperiment20();
 
   const summary = {
     timestamp: new Date().toISOString(),
@@ -73,7 +79,10 @@ async function main() {
       exp14: exp14,
       exp15: exp15,
       exp16: exp16,
-      exp17: exp17
+      exp17: exp17,
+      exp18: exp18,
+      exp19: exp19,
+      exp20: exp20
     },
     allGatesPassed: false
   };
@@ -96,6 +105,9 @@ async function main() {
   for (const [k, v] of Object.entries(exp15.gates)) gateChecks.push([`exp15.${k}`, v]);
   for (const [k, v] of Object.entries(exp16.gates)) gateChecks.push([`exp16.${k}`, v]);
   for (const [k, v] of Object.entries(exp17.gates)) gateChecks.push([`exp17.${k}`, v]);
+  for (const [k, v] of Object.entries(exp18.gates)) gateChecks.push([`exp18.${k}`, v]);
+  for (const [k, v] of Object.entries(exp19.gates)) gateChecks.push([`exp19.${k}`, v]);
+  for (const [k, v] of Object.entries(exp20.gates)) gateChecks.push([`exp20.${k}`, v]);
 
   const failed = gateChecks.filter(([, pass]) => !pass);
   summary.allGatesPassed = failed.length === 0;
@@ -151,7 +163,17 @@ async function main() {
     exp16_directorHeapB: exp16.directorZeroGc.heapB,
     exp17_visualWaveP50Us: exp17.visualWaves.p50Us,
     exp17_visualWaveHeapB: exp17.visualWaves.heapB,
-    exp17_vaultBytes: exp17.vaultBytes
+    exp17_vaultBytes: exp17.vaultBytes,
+    exp18_brainKnownAcc: exp18.knownAccuracy,
+    exp18_brainSearchP50Us: exp18.searchZeroGc.p50Us,
+    exp18_brainSearchHeapB: exp18.searchZeroGc.heapB,
+    exp19_physicsG1Theory: exp19.theoryScore,
+    exp19_physicsG1Numeric: exp19.numericScore,
+    exp19_physicsG1HeapB: exp19.searchZeroGc.heapB,
+    exp20_finalLoss: exp20.trainingMetrics.finalLoss,
+    exp20_deltaWeightNorm: exp20.trainingMetrics.deltaWeightNorm,
+    exp20_g2TheoryScore: exp20.g2TheoryScore,
+    exp20_g2NumScore: exp20.g2NumScore
   });
 
   console.log('\n==============================================================================================');
