@@ -56,14 +56,17 @@ async function runExperiment13() {
   });
 
   // 2. Plano Cartesiano 2D (Doble Memoria: Eje X V[64×1536] + Eje Y U[1536×64])
+  const outCartI32 = new Int32Array(outCart.buffer, 0, 4);
+  const outCubeI32 = new Int32Array(outCube.buffer, 0, 4);
+  const sinkI32 = new Int32Array(1);
   const cartLayer = new CartesianPlaneLayerZeroGC(DIM, DIM, 64, 42);
   const benchCart = runBenchmark({
     name: 'Plano Cartesiano 2D (r=64)',
     fn: () => {
       cartLayer.forwardVoid(x, outCart);
-      sink[0] = outCart[0];
+      sinkI32[0] = outCartI32[0];
     },
-    warmup: 30,
+    warmup: 120,
     iterations: 400
   });
 
@@ -73,9 +76,9 @@ async function runExperiment13() {
     name: 'Cubo 3D Fasores (12x16x8)',
     fn: () => {
       cubeLayer.forwardVoid(x, outCube);
-      sink[0] = outCube[0];
+      sinkI32[0] = outCubeI32[0];
     },
-    warmup: 40,
+    warmup: 120,
     iterations: 500
   });
 

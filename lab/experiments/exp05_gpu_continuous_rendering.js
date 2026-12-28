@@ -61,17 +61,25 @@ function runExperiment5() {
     });
   }
 
-  // Benchmark Zero-GC de empaquetado + actualización de uniforms para GPU
+  // Benchmark Zero-GC de empaquetado + actualización de uniforms para GPU (batch 20 para cancelar jitter V8)
+  const PACK_BATCH = 20;
+  const packSink = new Int32Array(1);
   const benchPack = runBenchmark({
     name: 'Pack f, ∫f, f\' Float32Array -> GPU Uniforms',
-    warmup: 1500,
-    iterations: 5000,
+    warmup: 2000,
+    iterations: 3000,
     batchSize: 50,
     fn: () => {
-      packCurvesForGPU(cF, 18, cInt, 19, cDf, 17, gpuPacked);
+      let s = 0;
+      for (let b = 0; b < PACK_BATCH; b++) {
+        s = packCurvesForGPU(cF, 18, cInt, 19, cDf, 17, gpuPacked);
+      }
+      packSink[0] = s;
     },
-    opsPerIter: 96
+    opsPerIter: 96 * PACK_BATCH
   });
+  benchPack.latencyUs.p50 /= PACK_BATCH;
+  benchPack.memory.heapBytesPerIter /= PACK_BATCH;
 
   // Validar seguridad del parser (debe rechazar inyección JS)
   let injectionBlocked = false;

@@ -20,7 +20,13 @@ function stripModuleBoilerplate(src) {
     .replace(/^'use strict';\s*/m, '')
     .replace(/const\s+fs\s*=\s*require\([^)]+\);?/g, '')
     .replace(/const\s+path\s*=\s*require\([^)]+\);?/g, '')
+    .replace(/const\s+os\s*=\s*require\('os'\);?/g, 'const os = { cpus: () => [] };')
+    .replace(/const\s*\{\s*Worker\s*\}\s*=\s*require\('worker_threads'\);?/g, 'const Worker = self.Worker;')
+    .replace(/const\s*\{\s*parentPort,\s*workerData\s*\}\s*=\s*require\('worker_threads'\);?/g, '')
     .replace(/const\s*\{[^}]*\}\s*=\s*require\('\.\/gguf_to_phasor'\);?/g, '')
+    .replace(/const\s*\{[^}]*\}\s*=\s*require\('\.\/phasor_mt_pool'\);?/g, '')
+    .replace(/const\s+_koraPlanner\s*=\s*require\('\.\/kora_physics_planner'\);?/g, '')
+    .replace(/const\s+_phlDistiller\s*=\s*require\('\.\/phasor_lora_distiller'\);?/g, '')
     .replace(/if\s*\(typeof module\s*!==\s*'undefined'[\s\S]*$/m, '')
     .replace(/module\.exports\s*=[\s\S]*$/m, '');
 }
@@ -33,10 +39,20 @@ function buildKoraOmniaApp() {
   const omniaCoreSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'kora_omnia_core.js'), 'utf8'));
   const physicsG1Src = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'ai', 'curriculum', 'physics_grade1_basic.js'), 'utf8'));
   const physicsG2Src = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'ai', 'curriculum', 'physics_grade2_intermediate.js'), 'utf8'));
+  const physicsG3Src = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'ai', 'curriculum', 'physics_grade3_bachillerato.js'), 'utf8'));
+  const physicsG4Src = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'ai', 'curriculum', 'physics_grade4_modern.js'), 'utf8'));
+  const swArchSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'ai', 'curriculum', 'software_architecture_univ.js'), 'utf8'));
+  const swDesignSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'ai', 'curriculum', 'software_design_univ.js'), 'utf8'));
+  const phMasterSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'ai', 'curriculum', 'phasorlang_mastery_univ.js'), 'utf8'));
+  const uiUxSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'ai', 'curriculum', 'ui_ux_design_univ.js'), 'utf8'));
+  const cliGitSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'ai', 'curriculum', 'terminal_git_ops_univ.js'), 'utf8'));
+  const plannerSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'kora_physics_planner.js'), 'utf8'));
   const brainV2Src = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'kora_brain_v2.js'), 'utf8'));
   const imagSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'phasor_imagination_engine.js'), 'utf8'));
   const voiceSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'phasor_voice_engine.js'), 'utf8'));
   const ocrSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'phasor_ocr_engine.js'), 'utf8'));
+  const mtPoolSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'phasor_mt_pool.js'), 'utf8'));
+  const loraSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'phasor_lora_distiller.js'), 'utf8'));
   const transformerSrc = stripModuleBoilerplate(fs.readFileSync(path.join(rootDir, 'compiler', 'phasor_transformer.js'), 'utf8'));
 
   const ggufHelperSrc = `
@@ -78,7 +94,7 @@ function buildKoraOmniaApp() {
   // Envolver módulos que definen `const exported` dentro de una función o renombrar `const exported` para evitar colisión
   const safeImagSrc = imagSrc.replace(/const exported\s*=/g, 'const _exportedImag =');
   const safeOcrSrc = ocrSrc.replace(/const exported\s*=/g, 'const _exportedOcr =');
-  const safeTransSrc = ggufHelperSrc + '\n' + transformerSrc
+  const safeTransSrc = ggufHelperSrc + '\n' + mtPoolSrc + '\n' + transformerSrc
     .replace(/const exported\s*=/g, 'const _exportedTrans =');
 
   const html = `<!DOCTYPE html>
@@ -333,6 +349,35 @@ function buildKoraOmniaApp() {
           <h4>Lecciones de Código Aprendidas (<span id="codeCount">4</span>)</h4>
           <div class="list-box" id="codeList"></div>
         </div>
+
+        <div class="card">
+          <h4>🛠️ Auto-Dev: Archivos Propios, Terminal y Git/GitHub</h4>
+          <div class="hint">Requiere <code>INICIAR_KORA_OMNIA.bat</code> (localhost:8768). Cada escritura, comando o acción de red solicita tu permiso explícito (Auto-Relock).</div>
+          <div class="row">
+            <input type="text" id="devFilePath" value="compiler/kora_brain_v2.js" placeholder="Ruta relativa (ej. compiler/kora_brain_v2.js)" style="flex:1" />
+            <button class="btn sm" id="btnDevList">📂</button>
+            <button class="btn sm primary" id="btnDevRead">📖 Leer</button>
+          </div>
+          <textarea class="code-in" id="devFileEditor" placeholder="Contenido del archivo propio seleccionado..."></textarea>
+          <div class="row">
+            <button class="btn sm" id="btnDevDiff">📝 Ver Diff</button>
+            <button class="btn ok sm" id="btnDevSave" style="flex:1">🔐 Autorizar y Guardar</button>
+            <button class="btn danger sm" id="btnDevRollback">↩️ Rollback</button>
+          </div>
+          <div class="row">
+            <input type="text" id="devCmdInput" value="git status --short" placeholder="Comando consola (ej. node --expose-gc lab/experiments/exp31...)" style="flex:1" />
+            <button class="btn primary sm" id="btnDevRunCmd">🔐 Ejecutar</button>
+          </div>
+          <div class="row" style="flex-wrap:wrap;gap:4px">
+            <button class="btn sm" id="btnGitStatus">git status</button>
+            <button class="btn sm" id="btnGitDiff">git diff</button>
+            <button class="btn sm" id="btnGitLog">git log</button>
+            <button class="btn sm" id="btnGitPull">🔄 Pull</button>
+            <button class="btn sm" id="btnGitPush">⬆️ Push</button>
+            <button class="btn sm" id="btnGitClone">🐙 Clone/Fork</button>
+          </div>
+          <pre id="devConsoleOut" style="max-height:110px;overflow:auto;background:#070c14;border:1px solid #1e2d42;border-radius:8px;padding:8px;font-size:10px;color:#93c5fd;margin:0;white-space:pre-wrap">Listo (Default-Deny activo: ninguna acción se ejecuta sin tu permiso).</pre>
+        </div>
       </div>
 
       <!-- PESTAÑA 3: APRENDIZAJE DE VOZ .PHV DIRECTO EN EL CHAT -->
@@ -386,10 +431,17 @@ function buildKoraOmniaApp() {
         </div>
 
         <div class="card">
-          <h4>🎓 Academia Kora-Física (Grado 1 ✅ · Grado 2 ✅)</h4>
-          <div class="grid2">
-            <button class="btn sm primary" id="btnShowG1">🍎 Grado 1 (Básico)</button>
-            <button class="btn sm" id="btnShowG2">🚀 Grado 2 (Intermedio)</button>
+          <h4>🎓 Academia Kora (Física · Ing · UX · 🖥️ CLI ✅)</h4>
+          <div class="row" style="gap:4px;flex-wrap:wrap">
+            <button class="btn sm" id="btnShowG1" style="flex:1;min-width:44px">🍎 G1</button>
+            <button class="btn sm" id="btnShowG2" style="flex:1;min-width:44px">🚀 G2</button>
+            <button class="btn sm" id="btnShowG3" style="flex:1;min-width:44px">⚡ G3</button>
+            <button class="btn sm" id="btnShowG4" style="flex:1;min-width:44px">🌌 G4</button>
+            <button class="btn sm" id="btnShowArq" style="flex:1;min-width:48px">🏛️ Arq</button>
+            <button class="btn sm" id="btnShowDis" style="flex:1;min-width:48px">📐 Dis</button>
+            <button class="btn sm" id="btnShowPh" style="flex:1;min-width:48px">⚡ .ph</button>
+            <button class="btn sm" id="btnShowUx" style="flex:1;min-width:48px">🎨 UX</button>
+            <button class="btn sm primary" id="btnShowCli" style="flex:1;min-width:48px">🖥️ CLI</button>
           </div>
           <div class="list-box" id="physicsUnitsList" style="max-height:115px"></div>
         </div>
@@ -408,12 +460,23 @@ function buildKoraOmniaApp() {
         </div>
 
         <div class="card">
-          <h4>Cerebro Neuronal Local (.PHM · WASM SIMD)</h4>
-          <button class="btn primary sm" id="btnLoadPhm">🧠 Cargar kora_mind_0.5b/1.5b_es.phm</button>
+          <h4>🌿 Energía y Hardware Adaptativo (.PHM)</h4>
+          <select id="powerModeSel">
+            <option value="eco">🌿 Ecológico / No Invasivo (≤25% CPU · Recomendado)</option>
+            <option value="balanced">⚖️ Equilibrado (~35-50% CPU)</option>
+            <option value="turbo">⚡ Turbo Máximo (Núcleos físicos)</option>
+            <option value="single">🐢 1-Hilo Mínimo (Ultra-ahorro / PC 1-core)</option>
+          </select>
+          <div class="hint" id="hwProfileInfo">Detectando núcleos y memoria compartida...</div>
+          <div class="row">
+            <button class="btn primary sm" id="btnLoadPhm" style="flex:1">🧠 Cargar .PHM</button>
+            <button class="btn ok sm" id="btnLoadPhl" title="Cargar adaptador destilado soberano kora_sovereign_*.phl">🧬 .PHL LoRA</button>
+          </div>
           <label class="hint" style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text)">
             <input type="checkbox" id="chkHybridFast" checked /> ⚡ Modo Híbrido (hechos en &lt;1 ms + .PHM RAG + KV-Cache)
           </label>
           <input type="file" id="filePhm" accept=".phm" style="display:none" />
+          <input type="file" id="filePhl" accept=".phl" style="display:none" />
           <div class="hint" id="phmStatus">Kora-Brain v2 activo (Conversación, Valores, Ciencia, Código, Matemáticas). Carga un .PHM para charla libre generativa.</div>
         </div>
 
@@ -464,10 +527,19 @@ function buildKoraOmniaApp() {
 ${omniaCoreSrc}
 ${physicsG1Src}
 ${physicsG2Src}
+${physicsG3Src}
+${physicsG4Src}
+${swArchSrc}
+${swDesignSrc}
+${phMasterSrc}
+${uiUxSrc}
+${cliGitSrc}
+${plannerSrc}
 ${brainV2Src}
 ${safeImagSrc}
 ${voiceSrc}
 ${safeOcrSrc}
+${loraSrc}
 ${safeTransSrc}
 
 (function() {
@@ -483,6 +555,7 @@ ${safeTransSrc}
 
   let phmEngine = null;
   let phmReady = false;
+  let activePhmName = '';
   let personalNotes = [];
   let userActivated = false;
   window.addEventListener('pointerdown', () => { userActivated = true; }, { once: true });
@@ -556,7 +629,25 @@ ${safeTransSrc}
   }
   window.addEventListener('resize', resizeGl);
 
+  let lastRenderMs = 0;
   function renderGlLoop(now) {
+    // 0 Hz Green Idle automático cuando trabajas en otra pestaña/ventana (0% GPU/CPU!)
+    if (document.hidden) {
+      lastPerf = now;
+      setTimeout(() => requestAnimationFrame(renderGlLoop), 250);
+      return;
+    }
+
+    // En modo Ecológico, cuando el Avatar descansa sin hablar ni orbitar, baja a ~20 FPS (ahorra ~65% GPU!)
+    const pMode = document.getElementById('powerModeSel') ? document.getElementById('powerModeSel').value : 'eco';
+    const isActiveScene = isSpeaking || dragging || customSceneOverride !== null || currentStageLabel.includes('Imaginación');
+    const minFrameMs = (pMode === 'eco' || pMode === 'single') && !isActiveScene ? 48 : 0;
+    if (minFrameMs > 0 && (now - lastRenderMs) < minFrameMs) {
+      requestAnimationFrame(renderGlLoop);
+      return;
+    }
+    lastRenderMs = now;
+
     const dt = Math.min(0.05, Math.max(0, (now - lastPerf) / 1000));
     lastPerf = now;
     currentT += dt;
@@ -683,7 +774,7 @@ ${safeTransSrc}
     document.getElementById('memSummaryPill').textContent =
       brainV2.count + ' neuronas · Loss ' + tm.finalLoss.toFixed(3) + ' · ' + sceneBank.scenes.length + ' esc.';
     document.getElementById('brainStats').textContent =
-      (brainV2.count - userN) + ' base (G1+G2) + ' + userN + ' enseñadas por ti (< 0.5 ms CPU).';
+      (brainV2.count - userN) + ' base (G1–G4 + Ing + UX + CLI · 512-D) + ' + userN + ' enseñadas (' + brainV2.catCount + ' cat. · Router 2N).';
     const wBox = document.getElementById('weightMetricsBox');
     if (wBox) {
       wBox.innerHTML =
@@ -1067,7 +1158,7 @@ ${safeTransSrc}
       if (sceneBank.scenes.length > 0) {
         ctxExtra += '\\nEscenas memorizadas: ' + sceneBank.scenes.map(s => s.name).join(', ') + '.';
       }
-      const sysPrompt = 'Eres Kora-Omnia, asistente positivo, realista, científico y honesto en rol ' + role + '. Responde claro en español.' + ctxExtra;
+      const sysPrompt = 'Eres Kora-Omnia (modelo local activo: ' + (activePhmName || 'Phasor .PHM') + '), asistente claro, positivo, realista, científico y honesto en rol ' + role + '. Responde breve y coherente en español sin inventar datos.' + ctxExtra;
       let fullPrompt = '<|im_start|>system\\n' + sysPrompt + '<|im_end|>\\n';
       for (const h of chatHistory.slice(-4)) {
         fullPrompt += '<|im_start|>' + h.role + '\\n' + h.content + '<|im_end|>\\n';
@@ -1077,7 +1168,7 @@ ${safeTransSrc}
       try {
         await phmEngine.generateStream(fullPrompt, {
           maxNewTokens: 130,
-          temperature: 0.35,
+          temperature: 0.2,
           turboShortlist: true,
           onToken: (piece) => {
             out += piece;
@@ -1380,18 +1471,79 @@ ${safeTransSrc}
     document.getElementById('brainStats').textContent = '✅ Exportado dataset SFT (' + brainV2.count + ' ejemplos en JSONL para afinar futuros .PHM).';
   };
 
-  // Cerebro .PHM + Bóveda Cifrada Post-Cuántica .KORA
+  // Perfil Dinámico de Hardware y Energía (1-Core hasta 64+ Cores sin errores)
+  function getPowerOpts() {
+    const mode = document.getElementById('powerModeSel').value;
+    if (mode === 'single') return { powerMode: 'eco', forceThreads: 1 };
+    return { powerMode: mode };
+  }
+  function refreshHardwareBadge() {
+    const prof = detectAdaptiveHardwareProfile(getPowerOpts());
+    const extra = prof.canMultiThread
+      ? ' · SharedArrayBuffer activo (1× RAM)'
+      : ' · Modo universal 1-hilo (para multi-hilo abre INICIAR_KORA_OMNIA.bat)';
+    document.getElementById('hwProfileInfo').textContent = prof.modeLabel + extra;
+  }
+  document.getElementById('powerModeSel').onchange = async () => {
+    refreshHardwareBadge();
+    if (phmReady && phmEngine) {
+      const threads = await phmEngine.initMultiThread(getPowerOpts());
+      document.getElementById('phmStatus').textContent =
+        '✅ Perfil actualizado: ' + phmEngine.hardwareProfile.modeLabel + ' (' + threads + ' hilo' + (threads > 1 ? 's' : '') + ').';
+    }
+  };
+  refreshHardwareBadge();
+
+  // Cerebro .PHM + Adaptador Destilado .PHL + Bóveda Cifrada Post-Cuántica .KORA
+  let pendingLoraAdapter = null;
   document.getElementById('btnLoadPhm').onclick = () => document.getElementById('filePhm').click();
+  document.getElementById('btnLoadPhl').onclick = () => document.getElementById('filePhl').click();
+  document.getElementById('filePhl').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const u8 = new Uint8Array(await f.arrayBuffer());
+      const adapter = PhasorLoraAdapterZeroGC.importPhlBinary(u8);
+      pendingLoraAdapter = adapter;
+      if (phmReady && phmEngine) {
+        phmEngine.attachLoraAdapter(adapter);
+        document.getElementById('phmStatus').textContent =
+          '🧬 Adaptador ' + f.name + ' acoplado (r=' + adapter.rank + ', ' + (u8.length / 1024).toFixed(1) + ' KB, 0.0 B Heap).';
+        addChatMessage('kora', '🧬 Adaptador destilado soberano **' + f.name + '** acoplado en vivo al modelo .PHM (rango ' + adapter.rank + ', ' + adapter.vSub + ' tokens de dominio, Zero-GC).', 'Phasor-LoRA .PHL');
+      } else {
+        document.getElementById('phmStatus').textContent =
+          '🧬 Adaptador ' + f.name + ' listo (' + (u8.length / 1024).toFixed(1) + ' KB). Carga ahora tu .PHM compatible (dim=' + adapter.dim + ').';
+      }
+    } catch (err) {
+      document.getElementById('phmStatus').textContent = '⚠️ Error .PHL: ' + err.message;
+    }
+  };
   document.getElementById('filePhm').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     document.getElementById('phmStatus').textContent = '⏳ Cargando cerebro ' + f.name + ' en WASM SIMD Zero-Copy...';
     try {
-      const ab = await f.arrayBuffer();
-      phmEngine = new PhasorTransformerEngine();
-      await phmEngine.loadFromArrayBuffer(ab);
+      const parsed = await loadPhmBlobBrowser(f, (pct) => {
+        document.getElementById('phmStatus').textContent = '⏳ Cargando ' + f.name + ' (' + Math.round(pct * 100) + '%)...';
+      }, { preferShared: true });
+      if (phmEngine && phmEngine.destroyMultiThread) phmEngine.destroyMultiThread();
+      phmEngine = new PhasorTransformerEngine(parsed);
+      const threads = await phmEngine.initMultiThread(getPowerOpts());
+      activePhmName = f.name;
+      let extraNote = '';
+      if (parsed.embeddedPhbBytes) {
+        try {
+          const infoPhb = brainV2.importPhbWeightsBinary(parsed.embeddedPhbBytes);
+          refreshSummaryPills();
+          extraNote += ' + 🧠 ' + infoPhb.count + 'n .PHB';
+        } catch (_) {}
+      }
+      if (pendingLoraAdapter && pendingLoraAdapter.dim === phmEngine.arch.dim && !phmEngine.loraAdapter) {
+        phmEngine.attachLoraAdapter(pendingLoraAdapter);
+      }
+      if (phmEngine.loraAdapter) extraNote += ' + 🧬 .PHL';
       phmReady = true;
-      document.getElementById('phmStatus').textContent = '✅ Cerebro ' + f.name + ' activo (' + phmEngine.cfg.nLayers + ' capas, WASM SIMD + RAG Híbrido).';
-      addChatMessage('kora', '🧠 Cerebro soberano **' + f.name + '** conectado al Modo Híbrido con mis ' + brainV2.count + ' neuronas verificadas. ¡Conversemos y programemos juntos!', 'Phasor .PHM + Kora-Brain v2');
+      document.getElementById('phmStatus').textContent =
+        '✅ ' + f.name + ' activo' + extraNote + ' · ' + phmEngine.hardwareProfile.modeLabel + ' (' + phmEngine.arch.nLayers + ' capas).';
+      addChatMessage('kora', '🧠 Modelo soberano unificado **' + f.name + '** activo' + extraNote + ' en modo **' + phmEngine.hardwareProfile.modeLabel + '** (' + threads + ' hilo' + (threads > 1 ? 's' : '') + ', 1× RAM) con ' + brainV2.count + ' neuronas verificadas.', 'Phasor .PHM Unificado');
     } catch (err) {
       document.getElementById('phmStatus').textContent = '⚠️ Error .PHM: ' + err.message;
     }
@@ -1440,43 +1592,119 @@ ${safeTransSrc}
   document.getElementById('qImagine').onclick = () => { document.getElementById('chatInput').value = 'Imagina un planeta con anillos brillando en el cosmos estelar'; handleUserSend(); };
   document.getElementById('qMath').onclick = () => { document.getElementById('chatInput').value = 'Calcula la integral de exp(-x^2) de -2 a 2'; handleUserSend(); };
 
-  let activePhysicsGrade = 2;
+  let activePhysicsGrade = 'cli';
   function renderPhysicsAcademy(gradeNum = activePhysicsGrade) {
     activePhysicsGrade = gradeNum;
     const box = document.getElementById('physicsUnitsList');
     if (!box) return;
-    const b1 = document.getElementById('btnShowG1');
-    const b2 = document.getElementById('btnShowG2');
-    if (b1 && b2) {
-      b1.className = 'btn sm' + (gradeNum === 1 ? ' primary' : '');
-      b2.className = 'btn sm' + (gradeNum === 2 ? ' primary' : '');
-    }
+    const btnMap = { 1: 'btnShowG1', 2: 'btnShowG2', 3: 'btnShowG3', 4: 'btnShowG4', arq: 'btnShowArq', dis: 'btnShowDis', ph: 'btnShowPh', ux: 'btnShowUx', cli: 'btnShowCli' };
+    Object.keys(btnMap).forEach(k => {
+      const b = document.getElementById(btnMap[k]);
+      if (b) b.className = 'btn sm' + (String(gradeNum) === String(k) ? ' primary' : '');
+    });
     box.innerHTML = '';
+    const isCli = gradeNum === 'cli' && typeof TERMINAL_GIT_META !== 'undefined';
+    const isUx = gradeNum === 'ux' && typeof UI_UX_DESIGN_META !== 'undefined';
+    const isPh = gradeNum === 'ph' && typeof PHASORLANG_MASTERY_META !== 'undefined';
+    const isDis = gradeNum === 'dis' && typeof SOFTWARE_DESIGN_META !== 'undefined';
+    const isArq = gradeNum === 'arq' && typeof SOFTWARE_ARCH_META !== 'undefined';
+    const isG4 = gradeNum === 4 && typeof PHYSICS_GRADE4_META !== 'undefined';
+    const isG3 = gradeNum === 3 && typeof PHYSICS_GRADE3_META !== 'undefined';
     const isG2 = gradeNum === 2 && typeof PHYSICS_GRADE2_META !== 'undefined';
-    const meta = isG2 ? PHYSICS_GRADE2_META : PHYSICS_GRADE1_META;
-    const unitQuestions = isG2
+    const meta = isCli ? TERMINAL_GIT_META : (isUx ? UI_UX_DESIGN_META : (isPh ? PHASORLANG_MASTERY_META : (isDis ? SOFTWARE_DESIGN_META : (isArq ? SOFTWARE_ARCH_META : (isG4 ? PHYSICS_GRADE4_META : (isG3 ? PHYSICS_GRADE3_META : (isG2 ? PHYSICS_GRADE2_META : PHYSICS_GRADE1_META)))))));
+    const icon = isCli ? '🖥️ ' : (isUx ? '🎨 ' : (isPh ? '⚡ ' : (isDis ? '📐 ' : (isArq ? '🏛️ ' : (isG4 ? '🌌 ' : (isG3 ? '⚡ ' : (isG2 ? '🚀 ' : '🍎 ')))))));
+    const unitQuestions = isCli
       ? [
-          'Explícame el MRUA y calcula velocidad final con v0 4 m/s aceleracion 2 m/s2 en 5 s',
-          'Tiro parabolico velocidad 20 m/s angulo 45 grados',
-          'Explícame el momento lineal, el impulso y el plano inclinado',
-          'Explícame el Principio de Pascal y el Principio de Bernoulli',
-          'Explícame la calorimetría y la ecuación del gas ideal PV nRT',
-          'Explícame la ecuación de onda v = lambda f y la resonancia',
-          'Resistencias en paralelo de 6 ohm y 3 ohm'
+          'Explícame los comandos básicos de consola en PowerShell 5.1 vs Bash y $LASTEXITCODE',
+          '¿Cuáles son los comandos clave de PhasorLang y Kora-Omnia en terminal?',
+          'Explícame el flujo Git local seguro: status, diff, branch, commit y restore',
+          '¿Cómo funcionan git clone, gh repo fork, git pull y git push en GitHub con permiso?',
+          '¿Qué comandos destructivos bloquea el puente de consola por seguridad?',
+          '¿Cómo funciona el permiso Default-Deny, token único, Auto-Relock y Rollback?'
         ]
-      : [
-          '¿Qué magnitudes básicas usa el Sistema Internacional (SI)?',
-          'Explícame la densidad y por qué flotan los barcos',
-          'Calcula la velocidad de 120 m en 4 s',
-          'Cuánto pesa una masa de 60 kg',
-          'Calcula energía cinética de masa 4 kg y velocidad 6 m/s',
-          '¿Cuál es la diferencia entre calor y temperatura?',
-          'Explícame la Ley de Ohm y los circuitos eléctricos'
-        ];
+      : (isUx
+      ? [
+          'Explícame la Ley de Fitts, la Ley de Hick y la Ley de Jakob en interfaces',
+          '¿Por qué un botón debe ir en un lugar mejor que en otro (acción primaria vs destructiva)?',
+          'Explícame los principios de Gestalt y la jerarquía visual con espacio en blanco',
+          'Explícame los Design Tokens, la escala 8px, la regla de color 60-30-10 y tipografía',
+          '¿Qué exige la accesibilidad WCAG 2.2 en contraste, teclado y lectores de pantalla?',
+          '¿Cuáles son los 5 estados de interfaz y cómo diseñar microinteracciones con feedback < 100 ms?',
+          'Explícame el diseño responsivo Mobile-First y las Heurísticas de Usabilidad de Nielsen'
+        ]
+      : (isPh
+      ? [
+          'Explícame la sintaxis de archivos .ph, import y la plantilla template_new_project/main.ph',
+          '¿Qué son los registros hardware R250..R255 de la PVM y la memoria plana SoA?',
+          '¿Cómo se mide el invariante Zero-GC y cómo funciona el modo ecológico no invasivo?',
+          'Explícame Kora-IR, compilación dual WASM SIMD + C99 y cálculo continuo en GPU',
+          '¿Para qué sirve cada formato binario .PHM, .PHB, .PHL, .PHV, .PHO, .PHI y .KORA?',
+          '¿Qué archivos dentro de compiler/, tools/, ai/ y lab/ construyen a Kora-Omnia?',
+          '¿Cómo funciona el bundling standalone HTML anti-fuga y la certificación lab/runner.js?'
+        ]
+      : (isDis
+      ? [
+          'Explícame qué es código limpio, nombres significativos y funciones puras',
+          'Explícame el Diseño por Contrato: precondiciones, postcondiciones e invariantes',
+          '¿Qué son Entidades, Value Objects y el Lenguaje Ubicuo en DDD?',
+          '¿Qué es el Principio de Mínima Sorpresa, la idempotencia y SemVer en APIs?',
+          '¿Cómo debe ser el manejo de errores y la degradación elegante?',
+          '¿Qué son los Code Smells y cómo se hace refactorización segura?',
+          'Explícame la notación Big-O, estructuras de datos y el checklist de Code Review'
+        ]
+      : (isArq
+        ? [
+            '¿Qué es la arquitectura de software y qué atributos de calidad mide ISO 25010?',
+            'Explícame los principios SOLID (SRP, OCP, LSP, ISP, DIP) y alta cohesión',
+            'Explícame Clean Architecture, Arquitectura Hexagonal y el estilo Microkernel',
+            'Explícame los patrones de diseño GoF y el patrón Object Pool Zero-GC',
+            'Explícame Data-Oriented Design (SoA vs AoS) y la concurrencia Lock-Free',
+            '¿Qué es la arquitectura Local-First y la seguridad por diseño Default-Deny?',
+            '¿Qué protocolo de pruebas y evolución segura se sigue antes de editar código propio?'
+          ]
+        : (isG4
+          ? [
+              'Calcula el factor de Lorentz y la dilatación del tiempo a 0.8c durante 10 años',
+              'Calcula el efecto fotoeléctrico con un fotón de 500 nm y función trabajo 2 eV',
+              'Calcula la transición de Bohr en hidrógeno de n=3 a n=2',
+              'Explícame las 4 Ecuaciones de Maxwell y cómo unifican la luz',
+              'Una muestra de 80 g tiene vida media de 10 años. ¿Cuánto queda después de 30 años?',
+              'Explícame los semiconductores, el silicio y la superconductividad',
+              'Calcula el radio de Schwarzschild del Sol'
+            ]
+          : (isG3
+            ? [
+                'Una fuerza de 20 N empuja una masa de 4 kg desde el reposo durante 5 s. ¿Cuál es su energía cinética final?',
+                '¿Cuál es la velocidad orbital y periodo de un satélite a radio 7000 km de la Tierra?',
+                'Calcula el periodo de un péndulo simple de longitud 1.6 m',
+                'Una ambulancia con sirena de 700 Hz se acerca a 25 m/s. ¿Qué frecuencia Doppler se escucha?',
+                'Un rayo pasa de aire n1=1 a agua n2=1.33 con ángulo 30 grados. Aplica la Ley de Snell',
+                'Calcula la eficiencia máxima de Carnot entre 600 K y 300 K con 2000 J de calor',
+                'Calcula la fuerza de Coulomb entre dos cargas de 2 uC y -3 uC separadas 0.1 m'
+              ]
+            : (isG2
+              ? [
+                  'Explícame el MRUA y calcula velocidad final con v0 4 m/s aceleracion 2 m/s2 en 5 s',
+                  'Tiro parabolico velocidad 20 m/s angulo 45 grados',
+                  'Explícame el momento lineal, el impulso y el plano inclinado',
+                  'Explícame el Principio de Pascal y el Principio de Bernoulli',
+                  'Explícame la calorimetría y la ecuación del gas ideal PV nRT',
+                  'Explícame la ecuación de onda v = lambda f y la resonancia',
+                  'Resistencias en paralelo de 6 ohm y 3 ohm'
+                ]
+              : [
+                  '¿Qué magnitudes básicas usa el Sistema Internacional (SI)?',
+                  'Explícame la densidad y por qué flotan los barcos',
+                  'Calcula la velocidad de 120 m en 4 s',
+                  'Cuánto pesa una masa de 60 kg',
+                  'Calcula energía cinética de masa 4 kg y velocidad 6 m/s',
+                  '¿Cuál es la diferencia entre calor y temperatura?',
+                  'Explícame la Ley de Ohm y los circuitos eléctricos'
+                ])))))));
     meta.units.forEach((uTitle, idx) => {
       const el = document.createElement('div');
       el.className = 'list-item';
-      el.innerHTML = '<div><strong>' + (isG2 ? '🚀 ' : '🍎 ') + escapeHtml(uTitle) + '</strong></div><span style="color:var(--ok)">Probar</span>';
+      el.innerHTML = '<div><strong>' + icon + escapeHtml(uTitle) + '</strong></div><span style="color:var(--ok)">Probar</span>';
       el.onclick = () => {
         document.getElementById('chatInput').value = unitQuestions[idx] || uTitle;
         handleUserSend();
@@ -1486,15 +1714,97 @@ ${safeTransSrc}
   }
   document.getElementById('btnShowG1').onclick = () => renderPhysicsAcademy(1);
   document.getElementById('btnShowG2').onclick = () => renderPhysicsAcademy(2);
-  document.getElementById('qPhysics').textContent = '🚀 Física G1+G2';
-  document.getElementById('qPhysics').onclick = () => { document.getElementById('chatInput').value = '¿Qué temas sabes del curso de Física Grado 2?'; handleUserSend(); };
+  document.getElementById('btnShowG3').onclick = () => renderPhysicsAcademy(3);
+  document.getElementById('btnShowG4').onclick = () => renderPhysicsAcademy(4);
+  document.getElementById('btnShowArq').onclick = () => renderPhysicsAcademy('arq');
+  document.getElementById('btnShowDis').onclick = () => renderPhysicsAcademy('dis');
+  document.getElementById('btnShowPh').onclick = () => renderPhysicsAcademy('ph');
+  document.getElementById('btnShowUx').onclick = () => renderPhysicsAcademy('ux');
+  document.getElementById('btnShowCli').onclick = () => renderPhysicsAcademy('cli');
+  document.getElementById('qPhysics').textContent = '🌌 Física G4+Plan';
+  document.getElementById('qPhysics').onclick = () => { document.getElementById('chatInput').value = 'Calcula el factor de Lorentz y la dilatación del tiempo a 0.8c durante 10 años'; handleUserSend(); };
+
+  // ---- 9b. Puente Auto-Dev (Archivos Propios + Terminal + Git/GitHub con Permiso Explícito) ----
+  async function callDevApi(endpoint, payload) {
+    const outBox = document.getElementById('devConsoleOut');
+    if (location.protocol === 'file:') {
+      outBox.textContent = '⚠️ En file:// el navegador bloquea el acceso a archivos y consola. Abre INICIAR_KORA_OMNIA.bat (http://localhost:8768) para activar Auto-Dev y Git/GitHub.';
+      return null;
+    }
+    try {
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload || {})
+      });
+      const json = await resp.json();
+      if (!json.ok && json.error) outBox.textContent = '🚫 ' + json.error;
+      return json;
+    } catch (err) {
+      outBox.textContent = '⚠️ Puente local no disponible: ' + err.message;
+      return null;
+    }
+  }
+  document.getElementById('btnDevList').onclick = async () => {
+    const r = await callDevApi('/api/dev/list', { dir: '.' });
+    if (r && r.ok) document.getElementById('devConsoleOut').textContent = r.files.slice(0, 40).map(f => f.path + ' (' + (f.bytes / 1024).toFixed(1) + ' KB)').join('\\n');
+  };
+  document.getElementById('btnDevRead').onclick = async () => {
+    const p = document.getElementById('devFilePath').value.trim();
+    const r = await callDevApi('/api/dev/read', { path: p });
+    if (r && r.ok) {
+      document.getElementById('devFileEditor').value = r.file.content;
+      document.getElementById('devConsoleOut').textContent = '📖 Leído ' + r.file.path + ' (' + r.file.bytes + ' B).';
+    }
+  };
+  document.getElementById('btnDevDiff').onclick = async () => {
+    const p = document.getElementById('devFilePath').value.trim();
+    const c = document.getElementById('devFileEditor').value;
+    const r = await callDevApi('/api/dev/propose-edit', { path: p, content: c });
+    if (r && r.ok) document.getElementById('devConsoleOut').textContent = r.proposal.diffText;
+  };
+  document.getElementById('btnDevSave').onclick = async () => {
+    const p = document.getElementById('devFilePath').value.trim();
+    const c = document.getElementById('devFileEditor').value;
+    if (!confirm('🔐 ¿Autorizas guardar los cambios en "' + p + '"? (Se creará respaldo automático para Rollback)')) return;
+    const r = await callDevApi('/api/dev/apply-edit', { path: p, content: c, confirmedByUser: true });
+    if (r && r.ok) document.getElementById('devConsoleOut').textContent = '✅ Guardado ' + r.path + ' (' + r.bytes + ' B) con respaldo Rollback activo.';
+  };
+  document.getElementById('btnDevRollback').onclick = async () => {
+    const p = document.getElementById('devFilePath').value.trim();
+    const r = await callDevApi('/api/dev/rollback', { path: p });
+    if (r && r.ok) document.getElementById('devConsoleOut').textContent = '↩️ Rollback restaurado para ' + r.path + '.';
+  };
+  document.getElementById('btnDevRunCmd').onclick = async () => {
+    const cmd = document.getElementById('devCmdInput').value.trim();
+    if (!cmd) return;
+    const needsNet = /\\b(git\\s+(clone|pull|push|fetch)|gh\\s+|npm\\s+install)\\b/i.test(cmd);
+    if (!confirm('🔐 ¿Autorizas ejecutar este comando en tu terminal local?\\n\\n' + cmd + (needsNet ? '\\n\\n⚠️ Requiere acceso de RED EXTERNA (GitHub).' : ''))) return;
+    const r = await callDevApi('/api/dev/terminal', { command: cmd, confirmedByUser: true, networkApproved: needsNet });
+    if (r) document.getElementById('devConsoleOut').textContent = '$ ' + cmd + ' [exit=' + r.exitCode + ']\\n' + (r.stdout || r.stderr || '(sin salida)');
+  };
+  const runGitUi = async (op, params, needsConfirm, needsNet) => {
+    if (needsConfirm && !confirm('🔐 ¿Autorizas la operación Git/GitHub "' + op + '"' + (needsNet ? ' (acceso a RED EXTERNA)' : '') + '?')) return;
+    const r = await callDevApi('/api/dev/git', { op, params: params || {}, confirmedByUser: needsConfirm, networkApproved: needsNet });
+    if (r && !r.error) document.getElementById('devConsoleOut').textContent = '$ ' + r.command + ' [exit=' + r.exitCode + ']\\n' + (r.stdout || r.stderr || '(ok)');
+  };
+  document.getElementById('btnGitStatus').onclick = () => runGitUi('status', {}, false, false);
+  document.getElementById('btnGitDiff').onclick = () => runGitUi('diff', {}, false, false);
+  document.getElementById('btnGitLog').onclick = () => runGitUi('log', {}, false, false);
+  document.getElementById('btnGitPull').onclick = () => runGitUi('pull', {}, true, true);
+  document.getElementById('btnGitPush').onclick = () => runGitUi('push', {}, true, true);
+  document.getElementById('btnGitClone').onclick = () => {
+    const url = prompt('URL HTTPS de GitHub para clonar (ej. https://github.com/koradevsorg/phasorlang.git):');
+    if (!url) return;
+    runGitUi('clone', { url, destDir: 'clones/repo_' + Date.now().toString(36) }, true, true);
+  };
 
   // ---- 10. Arranque Limpio ----
   resizeGl();
   showAvatarMode();
   renderScenesList();
   renderCodeList();
-  renderPhysicsAcademy(2);
+  renderPhysicsAcademy('cli');
   refreshSummaryPills();
   loadStateFromIdb();
   addChatMessage(

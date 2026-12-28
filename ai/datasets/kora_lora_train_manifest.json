@@ -1,0 +1,30 @@
+{
+  "schema": "kora_lora_sft_v1",
+  "generatedAt": "2026-12-28T20:30:53.063Z",
+  "targetBaseModel": "ai/models/kora_mind_1.5b_es.phm",
+  "weightsPhbPath": "ai/models/kora_brain_weights.phb",
+  "masterDatasetPath": "ai/datasets/kora_master_sft.jsonl",
+  "totalExamples": 101,
+  "embeddingDim": 512,
+  "categories": 37,
+  "breakdownBySource": {
+    "Currículum Destilado Kora": 29,
+    "Academia Física Grado 1": 24,
+    "Academia Física Grado 2": 16,
+    "Academia Física Grado 3": 16,
+    "Academia Física Grado 4": 16
+  },
+  "recommendedLoraConfig": {
+    "rank": 16,
+    "alpha": 32,
+    "epochs": 3,
+    "batchSize": 4,
+    "lr": 0.0002,
+    "targetModules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj"
+    ]
+  }
+}

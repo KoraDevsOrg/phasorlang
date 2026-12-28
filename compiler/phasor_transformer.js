@@ -21,6 +21,7 @@
 const fs = require('fs');
 const { fp16ToF32, GPT2_B2C, GPT2_C2B } = require('./gguf_to_phasor');
 const { createAdaptiveWasmMemory, PhasorAdaptiveThreadPool, detectAdaptiveHardwareProfile } = require('./phasor_mt_pool');
+const _phlDistiller = require('./phasor_lora_distiller');
 
 // ---- Codificador LEB128 mínimo para emitir WASM SIMD binario sin dependencias ----
 function uleb(v) {
@@ -972,7 +973,18 @@ function parsePhmInWasmMemory(wasmMemory, phmByteLength) {
     }
   }
 
-  return { header, tensorMap, wasmMemory, byteLength: phmByteLength };
+  let embeddedPhlBytes = null;
+  if (header.embeddedPhl && header.embeddedPhl.byteLength > 0) {
+    const phlOff = dataStart + header.embeddedPhl.dataOffset;
+    embeddedPhlBytes = u8.slice(phlOff, phlOff + header.embeddedPhl.byteLength);
+  }
+  let embeddedPhbBytes = null;
+  if (header.embeddedPhb && header.embeddedPhb.byteLength > 0) {
+    const phbOff = dataStart + header.embeddedPhb.dataOffset;
+    embeddedPhbBytes = u8.slice(phbOff, phbOff + header.embeddedPhb.byteLength);
+  }
+
+  return { header, tensorMap, wasmMemory, byteLength: phmByteLength, embeddedPhlBytes, embeddedPhbBytes };
 }
 
 /**
@@ -1133,6 +1145,26 @@ class PhasorTransformerEngine {
     this.pos = 0;
     this.cachedTokenIds = [];
     this.gpu = null; // Instancia opcional de PhasorWebGL2GpuBackend (20.9 GB/s en Radeon!)
+    this.loraAdapter = null; // Adaptador Soberano Phasor-LoRA (.PHL) Zero-GC
+    if (parsedPhm.embeddedPhlBytes) {
+      const PhlCls = (typeof PhasorLoraAdapterZeroGC === 'function')
+        ? PhasorLoraAdapterZeroGC
+        : (typeof _phlDistiller !== 'undefined' && _phlDistiller ? _phlDistiller.PhasorLoraAdapterZeroGC : null);
+      if (PhlCls) {
+        this.attachLoraAdapter(PhlCls.importPhlBinary(parsedPhm.embeddedPhlBytes));
+      }
+    }
+  }
+
+  attachLoraAdapter(adapter) {
+    if (adapter && adapter.dim !== this.arch.dim) {
+      throw new Error(`Adaptador .PHL incompatible: dim=${adapter.dim}, modelo=${this.arch.dim}`);
+    }
+    this.loraAdapter = adapter || null;
+  }
+
+  detachLoraAdapter() {
+    this.loraAdapter = null;
   }
 
   resetCache() {
@@ -1395,6 +1427,9 @@ class PhasorTransformerEngine {
       if (this.arch.eosId >= activeV) this.logits[this.arch.eosId] = this._evalSingleRowQ4(this.outputWeight, this.arch.eosId);
     } else {
       this._matvecQ4InPlace(this.outputWeight, xb, this.logits, false);
+    }
+    if (this.loraAdapter) {
+      this.loraAdapter.applyLogitDeltaZeroGC(xb, this.logits);
     }
     return this._argmaxLogits();
   }

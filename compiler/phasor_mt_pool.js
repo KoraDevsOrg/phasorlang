@@ -54,16 +54,28 @@ function detectAdaptiveHardwareProfile(opts = {}) {
     } catch (_) {}
   }
 
-  // Regla física óptima para MatVec LLM (limitado por ancho de banda de memoria):
-  // - 1 core -> 1 hilo
-  // - 2..3 cores -> 2 hilos
-  // - 4..16 cores -> núcleos físicos (~logical/2, entre 2 y 8)
-  // - 17..128+ cores -> escala suave hasta 32 hilos
+  // Perfiles dinámicos de energía y no-invasividad (por defecto: 'eco' <= 25-35% CPU!):
+  //   - 'eco'      : Máxima eficiencia energética sin congelar el PC (1 core -> 1, 2-4 -> 1-2, 8-16 -> 3-4, 32+ -> 6-8)
+  //   - 'balanced' : ~50% núcleos físicos (ej. 4-6 hilos en Ryzen 7)
+  //   - 'turbo'    : Máximo rendimiento dejando siempre núcleos libres para el SO (hasta 8 en Ryzen 7, 32 en 64+ cores)
+  const powerMode = opts.powerMode || 'eco';
   let recommendedThreads = 1;
   if (supportsSharedWasm && logicalCores >= 2) {
-    if (logicalCores <= 3) recommendedThreads = 2;
-    else if (logicalCores <= 16) recommendedThreads = Math.min(8, Math.max(2, Math.floor(logicalCores / 2)));
-    else recommendedThreads = Math.min(32, Math.floor(logicalCores / 2));
+    if (powerMode === 'eco') {
+      if (logicalCores <= 3) recommendedThreads = 1;
+      else if (logicalCores <= 6) recommendedThreads = 2;
+      else if (logicalCores <= 16) recommendedThreads = Math.min(4, Math.max(2, Math.floor(logicalCores / 4)));
+      else recommendedThreads = Math.min(8, Math.floor(logicalCores / 4));
+    } else if (powerMode === 'balanced') {
+      if (logicalCores <= 3) recommendedThreads = 2;
+      else if (logicalCores <= 16) recommendedThreads = Math.min(6, Math.max(2, Math.floor(logicalCores / 3)));
+      else recommendedThreads = Math.min(16, Math.floor(logicalCores / 3));
+    } else {
+      // turbo: hasta núcleos físicos reales dejando margen al SO
+      if (logicalCores <= 3) recommendedThreads = 2;
+      else if (logicalCores <= 16) recommendedThreads = Math.min(8, Math.max(2, Math.floor(logicalCores / 2)));
+      else recommendedThreads = Math.min(32, Math.floor(logicalCores / 2));
+    }
   }
 
   if (typeof opts.forceThreads === 'number' && opts.forceThreads >= 1) {
@@ -74,10 +86,13 @@ function detectAdaptiveHardwareProfile(opts = {}) {
     }
   }
 
+  const cpuBudgetPct = Math.round((recommendedThreads / Math.max(1, logicalCores)) * 100);
   const canMultiThread = supportsSharedWasm && recommendedThreads > 1;
   return {
     env: isNode ? 'node' : 'browser',
+    powerMode,
     logicalCores,
+    cpuBudgetPct,
     crossOriginIsolated,
     supportsSab,
     supportsSharedWasm,
@@ -86,8 +101,8 @@ function detectAdaptiveHardwareProfile(opts = {}) {
     hasWebGpu,
     hasWebGl2,
     modeLabel: canMultiThread
-      ? `WASM SIMD Multi-Hilo (${recommendedThreads}/${logicalCores} núcleos)`
-      : `WASM SIMD 1-Hilo Adaptativo (${logicalCores} core${logicalCores > 1 ? 's' : ''})`
+      ? `WASM SIMD ${powerMode === 'eco' ? '🌿 Eco' : (powerMode === 'balanced' ? '⚖️ Equilibrado' : '⚡ Turbo')} (${recommendedThreads}/${logicalCores} hilos · ~${cpuBudgetPct}% CPU)`
+      : `WASM SIMD 🌿 1-Hilo (${logicalCores} core${logicalCores > 1 ? 's' : ''})`
   };
 }
 
@@ -149,21 +164,20 @@ function getWorkerLoopSource(isNode) {
     while (true) {
       let curGen = Atomics.load(ctrl, 0);
       if (curGen === lastGen) {
-        // Breve spin caliente (~0.25 ms) para despertar en <1 µs entre MatVecs del mismo token
-        for (let sp = 0; sp < 1600; sp++) {
+        // Micro-spin breve (80 ciclos ~15 µs) y luego sueño inmediato Atomics.wait (0% CPU real!)
+        for (let sp = 0; sp < 80; sp++) {
           curGen = Atomics.load(ctrl, 0);
           if (curGen !== lastGen) break;
         }
       }
       if (curGen === lastGen) {
-        // Green Idle 0% CPU cuando no hay generación activa
         Atomics.wait(ctrl, 0, lastGen);
         continue;
       }
       lastGen = curGen;
       if (Atomics.load(ctrl, 11) === 1) break;
 
-      const totalThreads = ctrl[2];
+      const totalThreads = Atomics.load(ctrl, 2);
       if (slot < totalThreads) {
         const rows = ctrl[3];
         const nBlocks = ctrl[4];
@@ -305,9 +319,9 @@ class PhasorAdaptiveThreadPool {
     ctrl[10] = outOff;
     Atomics.store(ctrl, 1, 0);
 
-    // Despertar workers (lock-free)
+    // Despertar a todos los workers dormidos (evita deadlock cuando totalThreads < activeThreads!)
     Atomics.add(ctrl, 0, 1);
-    Atomics.notify(ctrl, 0, totalThreads - 1);
+    Atomics.notify(ctrl, 0);
 
     // El hilo principal ejecuta el slice 0 al mismo tiempo que los workers!
     const baseRows = (rows / totalThreads) | 0;

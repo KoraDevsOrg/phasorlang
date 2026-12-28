@@ -145,16 +145,17 @@ async function runExperiment12() {
   jsMatvecPhmQ4Ref(scalesU16, quantsU8, xF32, ROWS, COLS, jsOut, lutF32);
   const simdVsJsCos = cosineSim(wasmOutF32, jsOut);
 
-  const sink = new Float64Array(1);
+  const wasmOutI32 = new Int32Array(ab, OFF_OUT, 4);
+  const sink = new Int32Array(1);
   const benchSimd = runBenchmark({
     name: 'WASM SIMD 128b PHM_Q4 (1536x1536)',
     fn: () => {
       quantizeX();
       matvecSimd(ROWS, BLOCKS, OFF_SCALES, OFF_QUANTS, OFF_QX, OFF_XSCALES, OFF_LUT, OFF_OUT);
-      sink[0] = wasmOutF32[0];
+      sink[0] = wasmOutI32[0];
     },
-    warmup: 60,
-    iterations: 600
+    warmup: 500,
+    iterations: 800
   });
 
   const benchJs = runBenchmark({

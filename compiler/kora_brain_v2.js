@@ -13,7 +13,10 @@
 //     datasets JSONL (SFT) para destilar futuros modelos más grandes.
 // ============================================================================
 
-const BRAIN_VEC_DIM = 256;
+const BRAIN_VEC_DIM = 512;
+
+// En Node carga el planificador multi-paso + resolutor G3; en navegador se inyecta arriba
+const _koraPlanner = require('./kora_physics_planner');
 
 // ---- Resolutor Paso a Paso de Problemas Numéricos de Física Grado 1 (0% Alucinación) ----
 function solveBasicPhysicsProblem(question) {
@@ -267,8 +270,8 @@ const KORA_DISTILLED_CURRICULUM = [
   {
     id: 'conv_identidad',
     category: 'identidad',
-    triggers: 'quien eres que eres cual es tu nombre kora omnia proposito mision',
-    answer: 'Soy Kora-Omnia, tu compañero multimodal 100% local construido sobre PhasorLang v2. Mi misión es ayudarte a crear, aprender y aportar a la humanidad con honestidad radical, rigor científico y un corazón positivo y realista, sin depender de servidores externos.',
+    triggers: 'quien eres que eres cual es tu nombre que modelo estas utilizando usando usas arquitectura kora omnia proposito mision',
+    answer: 'Soy Kora-Omnia, tu compañero multimodal 100% local construido sobre PhasorLang v2 (arquitectura híbrida: Kora-Brain v2 512-D + Transformer soberano .PHM en WASM SIMD). Mi misión es ayudarte a crear, aprender y aportar a la humanidad con honestidad radical, rigor científico vivo y valores positivos, sin depender de servidores externos.',
     confidenceTag: 'VERIFICADO'
   },
   {
@@ -479,11 +482,13 @@ function hashFnv32(str, seed = 2166136261) {
 }
 
 /**
- * Codifica cualquier texto español en un vector semántico 256-D (palabras + raíces + trigramas)
- * usando signed feature hashing. Determinista y ultra-rápido.
+ * Codifica cualquier texto español en un vector semántico (512-D por defecto, compatible con 256-D)
+ * usando signed feature hashing (palabras + raíces + trigramas). Determinista y ultra-rápido.
  */
-function encodeTextToVec256(text, outVec256) {
-  outVec256.fill(0.0);
+function encodeTextToVec512(text, outVec) {
+  const dim = outVec.length;
+  const mask = dim - 1;
+  outVec.fill(0.0);
   const norm = normalizeBrainText(text);
   if (!norm) return 0;
 
@@ -496,22 +501,22 @@ function encodeTextToVec256(text, outVec256) {
 
     // 1. Palabra exacta (peso alto 2.2)
     const h1 = hashFnv32(w, 2166136261);
-    const idx1 = h1 & 255;
-    outVec256[idx1] += (h1 & 256) ? 2.2 : -2.2;
+    const idx1 = h1 & mask;
+    outVec[idx1] += (h1 & dim) ? 2.2 : -2.2;
 
     // 2. Raíz española (peso 1.7 -> reconoce plurales y conjugaciones)
     const st = stemSpanishWord(w);
     const h2 = hashFnv32(st, 374761393);
-    const idx2 = h2 & 255;
-    outVec256[idx2] += (h2 & 256) ? 1.7 : -1.7;
+    const idx2 = h2 & mask;
+    outVec[idx2] += (h2 & dim) ? 1.7 : -1.7;
 
     // 3. Trigramas de caracteres (peso 0.65 -> tolera faltas de ortografía y variantes!)
     if (w.length >= 3) {
       for (let c = 0; c <= w.length - 3; c++) {
         const tri = w.slice(c, c + 3);
         const h3 = hashFnv32(tri, 668265263);
-        const idx3 = h3 & 255;
-        outVec256[idx3] += (h3 & 256) ? 0.65 : -0.65;
+        const idx3 = h3 & mask;
+        outVec[idx3] += (h3 & dim) ? 0.65 : -0.65;
       }
     }
   }
@@ -522,15 +527,20 @@ function encodeTextToVec256(text, outVec256) {
       const w = rawWords[i];
       if (!w) continue;
       const h = hashFnv32(w, 2166136261);
-      outVec256[h & 255] += (h & 256) ? 1.5 : -1.5;
+      outVec[h & mask] += (h & dim) ? 1.5 : -1.5;
     }
   }
 
   let nSq = 0.0;
-  for (let i = 0; i < BRAIN_VEC_DIM; i++) nSq += outVec256[i] * outVec256[i];
+  for (let i = 0; i < dim; i++) nSq += outVec[i] * outVec[i];
   const inv = nSq > 1e-12 ? (1.0 / Math.sqrt(nSq)) : 1.0;
-  for (let i = 0; i < BRAIN_VEC_DIM; i++) outVec256[i] *= inv;
+  for (let i = 0; i < dim; i++) outVec[i] *= inv;
   return meaningful;
+}
+
+// Alias retrocompatible para experimentos anteriores (adapta automáticamente a outVec.length)
+function encodeTextToVec256(text, outVec) {
+  return encodeTextToVec512(text, outVec);
 }
 
 // ---- Motor Cerebral Híbrido Evolutivo con Ajuste Real de Pesos Neuronales (.PHB) ----
@@ -545,6 +555,16 @@ class KoraBrainV2ZeroGC {
     this._logitsScratch = new Float32Array(this.cap);
     this._probsScratch = new Float32Array(this.cap);
     this.queryVec = new Float32Array(BRAIN_VEC_DIM);
+    // Índice jerárquico de 2 niveles SoA (Nivel 1: centroides de categoría · Nivel 2: neuronas por categoría)
+    this.catCount = 0;
+    this.catNames = [];
+    this.catCentroids = new Float32Array(0);
+    this.catOffsets = new Int32Array(1);
+    this.catNeuronIdx = new Int32Array(0);
+    this._catScores = new Float32Array(0);
+    this._topCats = new Int32Array(16);
+    this._topScores = new Float32Array(16);
+    this.routerDirty = true;
     this.lastBestIdx = -1;
     this.lastBestScore = 0.0;
     this.trainPasses = 0;
@@ -567,6 +587,27 @@ class KoraBrainV2ZeroGC {
       }
       if (typeof PHYSICS_GRADE2_LESSONS !== 'undefined' && Array.isArray(PHYSICS_GRADE2_LESSONS)) {
         this.loadCurriculumPack(PHYSICS_GRADE2_LESSONS, 'Academia Física Grado 2', false);
+      }
+      if (typeof PHYSICS_GRADE3_LESSONS !== 'undefined' && Array.isArray(PHYSICS_GRADE3_LESSONS)) {
+        this.loadCurriculumPack(PHYSICS_GRADE3_LESSONS, 'Academia Física Grado 3', false);
+      }
+      if (typeof PHYSICS_GRADE4_LESSONS !== 'undefined' && Array.isArray(PHYSICS_GRADE4_LESSONS)) {
+        this.loadCurriculumPack(PHYSICS_GRADE4_LESSONS, 'Academia Física Grado 4', false);
+      }
+      if (typeof SOFTWARE_ARCH_LESSONS !== 'undefined' && Array.isArray(SOFTWARE_ARCH_LESSONS)) {
+        this.loadCurriculumPack(SOFTWARE_ARCH_LESSONS, 'Academia Arquitectura de Software', false);
+      }
+      if (typeof SOFTWARE_DESIGN_LESSONS !== 'undefined' && Array.isArray(SOFTWARE_DESIGN_LESSONS)) {
+        this.loadCurriculumPack(SOFTWARE_DESIGN_LESSONS, 'Academia Diseño de Software', false);
+      }
+      if (typeof PHASORLANG_MASTERY_LESSONS !== 'undefined' && Array.isArray(PHASORLANG_MASTERY_LESSONS)) {
+        this.loadCurriculumPack(PHASORLANG_MASTERY_LESSONS, 'Academia PhasorLang v2', false);
+      }
+      if (typeof UI_UX_DESIGN_LESSONS !== 'undefined' && Array.isArray(UI_UX_DESIGN_LESSONS)) {
+        this.loadCurriculumPack(UI_UX_DESIGN_LESSONS, 'Academia Diseño UI/UX', false);
+      }
+      if (typeof TERMINAL_GIT_LESSONS !== 'undefined' && Array.isArray(TERMINAL_GIT_LESSONS)) {
+        this.loadCurriculumPack(TERMINAL_GIT_LESSONS, 'Academia Consola y Git', false);
       }
       this.trainNeuralWeights(24, 0.55);
     }
@@ -624,6 +665,7 @@ class KoraBrainV2ZeroGC {
       this.neurons[existingIdx].source = source;
       this.neurons[existingIdx].updatedAt = new Date().toISOString();
       this.matrix.set(vec, existingIdx * BRAIN_VEC_DIM);
+      this.routerDirty = true;
       if (autoTune && this.count > 1) this.trainNeuralWeights(8, 0.45, true);
       return this.neurons[existingIdx];
     }
@@ -645,6 +687,7 @@ class KoraBrainV2ZeroGC {
     this.biases[this.count] = 0.0;
     this.neurons.push(entry);
     this.count++;
+    this.routerDirty = true;
     if (autoTune && this.count > 1) this.trainNeuralWeights(10, 0.45, true);
     return entry;
   }
@@ -755,7 +798,144 @@ class KoraBrainV2ZeroGC {
       paramCount: n * (BRAIN_VEC_DIM + 1),
       weightsTrained: true
     };
+    this.buildHierarchicalIndex();
     return this.trainingMetrics;
+  }
+
+  /**
+   * Construye el índice jerárquico de 2 niveles en memoria plana SoA (CSR):
+   *   Nivel 1: centroides normalizados por categoría [catCount x BRAIN_VEC_DIM]
+   *   Nivel 2: índices contiguos de neuronas de cada categoría (catOffsets + catNeuronIdx)
+   * Permite escalar a 10,000+ temas podando >90% del cómputo con 0.0 B Heap en inferencia.
+   */
+  buildHierarchicalIndex() {
+    const n = this.count;
+    const catMap = new Map();
+    for (let i = 0; i < n; i++) {
+      const cat = this.neurons[i].category || 'general';
+      let bucket = catMap.get(cat);
+      if (!bucket) { bucket = []; catMap.set(cat, bucket); }
+      bucket.push(i);
+    }
+    const C = catMap.size;
+    this.catCount = C;
+    this.catNames = new Array(C);
+    this.catCentroids = new Float32Array(C * BRAIN_VEC_DIM);
+    this.catOffsets = new Int32Array(C + 1);
+    this.catNeuronIdx = new Int32Array(n);
+    this._catScores = new Float32Array(C);
+
+    const srcMat = this.trainingMetrics.weightsTrained ? this.weights : this.matrix;
+    let cIdx = 0;
+    let cursor = 0;
+    for (const [catName, list] of catMap.entries()) {
+      this.catNames[cIdx] = catName;
+      this.catOffsets[cIdx] = cursor;
+      const cOff = cIdx * BRAIN_VEC_DIM;
+      for (let k = 0; k < list.length; k++) {
+        const ni = list[k];
+        this.catNeuronIdx[cursor++] = ni;
+        const nOff = ni * BRAIN_VEC_DIM;
+        for (let d = 0; d < BRAIN_VEC_DIM; d++) {
+          this.catCentroids[cOff + d] += srcMat[nOff + d];
+        }
+      }
+      // Normalizar centroide L2 para producto punto equilibrado entre categorías grandes y pequeñas
+      let nSq = 0.0;
+      for (let d = 0; d < BRAIN_VEC_DIM; d++) {
+        const v = this.catCentroids[cOff + d];
+        nSq += v * v;
+      }
+      const inv = nSq > 1e-12 ? (1.0 / Math.sqrt(nSq)) : 1.0;
+      for (let d = 0; d < BRAIN_VEC_DIM; d++) this.catCentroids[cOff + d] *= inv;
+      cIdx++;
+    }
+    this.catOffsets[C] = cursor;
+    this.routerDirty = false;
+    return { categories: C, neurons: n };
+  }
+
+  /**
+   * Inferencia Jerárquica de 2 Niveles Zero-GC (0.0 B Heap!):
+   *   1) Evalúa solo los centroides de categoría (`catCount`) y selecciona los Top-K.
+   *   2) Evalúa `W·x + B` (o `matrix·x`) únicamente en las neuronas de esas Top-K categorías.
+   * Escribe en outMeta: [bestIdx, bestScore, evaluatedCount].
+   */
+  searchHierarchicalZeroGC(queryVec, outMeta, topK = 4) {
+    const C = this.catCount;
+    if (C === 0) {
+      outMeta[0] = -1; outMeta[1] = -1e9;
+      if (outMeta.length > 2) outMeta[2] = 0;
+      return -1;
+    }
+    const K = topK < C ? topK : C;
+    const cent = this.catCentroids;
+    const topC = this._topCats;
+    const topS = this._topScores;
+    for (let k = 0; k < K; k++) { topC[k] = -1; topS[k] = -1e9; }
+
+    // Nivel 1: producto punto contra centroides de categoría (unrolled 4x)
+    for (let c = 0; c < C; c++) {
+      const off = c * BRAIN_VEC_DIM;
+      let dot = 0.0;
+      for (let d = 0; d < BRAIN_VEC_DIM; d += 4) {
+        const j = off + d;
+        dot += queryVec[d] * cent[j] +
+               queryVec[d + 1] * cent[j + 1] +
+               queryVec[d + 2] * cent[j + 2] +
+               queryVec[d + 3] * cent[j + 3];
+      }
+      // Inserción ordenada en Top-K sin asignaciones Heap
+      if (dot > topS[K - 1]) {
+        let pos = K - 1;
+        while (pos > 0 && dot > topS[pos - 1]) {
+          topS[pos] = topS[pos - 1];
+          topC[pos] = topC[pos - 1];
+          pos--;
+        }
+        topS[pos] = dot;
+        topC[pos] = c;
+      }
+    }
+
+    // Nivel 2: evaluar solo las neuronas dentro de las Top-K categorías ganadoras
+    const useW = this.trainingMetrics.weightsTrained;
+    const mat = useW ? this.weights : this.matrix;
+    const B = this.biases;
+    const offs = this.catOffsets;
+    const nIdx = this.catNeuronIdx;
+    let bestIdx = -1;
+    let bestScore = -1e9;
+    let evalCount = C;
+
+    for (let k = 0; k < K; k++) {
+      const c = topC[k];
+      if (c < 0) continue;
+      const start = offs[c];
+      const end = offs[c + 1];
+      for (let p = start; p < end; p++) {
+        const ni = nIdx[p];
+        const off = ni * BRAIN_VEC_DIM;
+        let dot = useW ? B[ni] : 0.0;
+        for (let d = 0; d < BRAIN_VEC_DIM; d += 4) {
+          const j = off + d;
+          dot += queryVec[d] * mat[j] +
+                 queryVec[d + 1] * mat[j + 1] +
+                 queryVec[d + 2] * mat[j + 2] +
+                 queryVec[d + 3] * mat[j + 3];
+        }
+        evalCount++;
+        if (dot > bestScore) {
+          bestScore = dot;
+          bestIdx = ni;
+        }
+      }
+    }
+
+    outMeta[0] = bestIdx;
+    outMeta[1] = bestScore;
+    if (outMeta.length > 2) outMeta[2] = evalCount;
+    return bestIdx;
   }
 
   /**
@@ -831,6 +1011,7 @@ class KoraBrainV2ZeroGC {
     new Uint8Array(this.weights.buffer, 0, wByteLen).set(uint8.subarray(wOff, wOff + wByteLen));
     new Uint8Array(this.biases.buffer, 0, bByteLen).set(uint8.subarray(bOff, bOff + bByteLen));
     this.trainingMetrics = meta.trainingMetrics || this.trainingMetrics;
+    this.buildHierarchicalIndex();
     return { count, metrics: this.trainingMetrics };
   }
 
@@ -900,7 +1081,53 @@ class KoraBrainV2ZeroGC {
     const low = normalizeBrainText(q);
     const style = ROLE_STYLES[role] || ROLE_STYLES.amigo;
 
-    // 0. Resolutor Numérico Exacto de Física Escolar (Grado 1) -> 0% alucinación!
+    // 0. Planificador Multi-Paso + Resolutores Exactos Física G1 + G2 + G3 + G4 (0% alucinación!)
+    const plannerFn = typeof planMultiStepPhysics === 'function'
+      ? planMultiStepPhysics
+      : (typeof _koraPlanner !== 'undefined' && _koraPlanner && _koraPlanner.planMultiStepPhysics);
+    const solveG3Fn = typeof solveGrade3PhysicsProblem === 'function'
+      ? solveGrade3PhysicsProblem
+      : (typeof _koraPlanner !== 'undefined' && _koraPlanner && _koraPlanner.solveGrade3PhysicsProblem);
+    const solveG4Fn = typeof solveGrade4PhysicsProblem === 'function'
+      ? solveGrade4PhysicsProblem
+      : (typeof _koraPlanner !== 'undefined' && _koraPlanner && _koraPlanner.solveGrade4PhysicsProblem);
+
+    const multiPlan = plannerFn ? plannerFn(q) : null;
+    if (multiPlan && multiPlan.ok && multiPlan.steps >= 2) {
+      return {
+        matched: true,
+        score: 1.0,
+        tag: 'VERIFICADO',
+        source: `Planificador Multi-Paso (${multiPlan.steps} fórmulas)`,
+        answer: multiPlan.answer,
+        neuron: null
+      };
+    }
+
+    const g4Solved = solveG4Fn ? solveG4Fn(q) : null;
+    if (g4Solved) {
+      return {
+        matched: true,
+        score: 1.0,
+        tag: 'VERIFICADO',
+        source: 'Resolutor Física G4 Moderna (Exacto)',
+        answer: g4Solved,
+        neuron: null
+      };
+    }
+
+    const g3Solved = solveG3Fn ? solveG3Fn(q) : null;
+    if (g3Solved) {
+      return {
+        matched: true,
+        score: 1.0,
+        tag: 'VERIFICADO',
+        source: 'Resolutor Física G3 Bachillerato (Exacto)',
+        answer: g3Solved,
+        neuron: null
+      };
+    }
+
     const physSolved = solveBasicPhysicsProblem(q);
     if (physSolved) {
       return {
@@ -909,6 +1136,27 @@ class KoraBrainV2ZeroGC {
         tag: 'VERIFICADO',
         source: 'Resolutor Física G1+G2 (Exacto)',
         answer: physSolved,
+        neuron: null
+      };
+    }
+
+    if (multiPlan && multiPlan.ok) {
+      return {
+        matched: true,
+        score: 1.0,
+        tag: 'VERIFICADO',
+        source: 'Planificador Física SI (Exacto)',
+        answer: multiPlan.answer,
+        neuron: null
+      };
+    }
+    if (multiPlan && multiPlan.insufficient) {
+      return {
+        matched: false,
+        score: 0,
+        tag: 'NO LO SÉ',
+        source: 'Planificador Multi-Paso (Honestidad Radical)',
+        answer: multiPlan.answer,
         neuron: null
       };
     }
@@ -1045,7 +1293,14 @@ class KoraBrainV2ZeroGC {
     return this.neurons.filter(n =>
       n.source !== 'Currículum Destilado Kora' &&
       n.source !== 'Academia Física Grado 1' &&
-      n.source !== 'Academia Física Grado 2'
+      n.source !== 'Academia Física Grado 2' &&
+      n.source !== 'Academia Física Grado 3' &&
+      n.source !== 'Academia Física Grado 4' &&
+      n.source !== 'Academia Arquitectura de Software' &&
+      n.source !== 'Academia Diseño de Software' &&
+      n.source !== 'Academia PhasorLang v2' &&
+      n.source !== 'Academia Diseño UI/UX' &&
+      n.source !== 'Academia Consola y Git'
     );
   }
 
@@ -1068,6 +1323,7 @@ if (typeof module !== 'undefined' && module.exports) {
     KORA_DISTILLED_CURRICULUM,
     normalizeBrainText,
     stemSpanishWord,
+    encodeTextToVec512,
     encodeTextToVec256,
     solveBasicPhysicsProblem,
     KoraBrainV2ZeroGC

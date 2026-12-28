@@ -26,6 +26,17 @@ const { runExperiment17 } = require('./experiments/exp17_kora_omnia_multimodal')
 const { runExperiment18 } = require('./experiments/exp18_kora_brain_evolution');
 const { runExperiment19 } = require('./experiments/exp19_physics_grade1_exam');
 const { runExperiment20 } = require('./experiments/exp20_physics_grade2_and_real_weights');
+const { runExperiment21 } = require('./experiments/exp21_adaptive_multithread_green');
+const { runExperiment22 } = require('./experiments/exp22_physics_grade3_planner_router');
+const { runExperiment23 } = require('./experiments/exp23_physics_grade4_and_lora_prep');
+const { runExperiment24 } = require('./experiments/exp24_sovereign_lora_distillation');
+const { runExperiment25 } = require('./experiments/exp25_sovereign_phm_weight_fusion');
+const { runExperiment26 } = require('./experiments/exp26_unified_sovereign_15b');
+const { runExperiment27 } = require('./experiments/exp27_software_architecture_course');
+const { runExperiment28 } = require('./experiments/exp28_software_design_course');
+const { runExperiment29 } = require('./experiments/exp29_phasorlang_mastery_course');
+const { runExperiment30 } = require('./experiments/exp30_ui_ux_design_course');
+const { runExperiment31 } = require('./experiments/exp31_self_dev_terminal_git_bridge');
 
 async function main() {
   if (typeof global.gc !== 'function') {
@@ -56,6 +67,17 @@ async function main() {
   const exp18 = runExperiment18();
   const exp19 = runExperiment19();
   const exp20 = runExperiment20();
+  const exp21 = await runExperiment21();
+  const exp22 = runExperiment22();
+  const exp23 = runExperiment23();
+  const exp24 = await runExperiment24();
+  const exp25 = await runExperiment25();
+  const exp26 = await runExperiment26();
+  const exp27 = runExperiment27();
+  const exp28 = runExperiment28();
+  const exp29 = runExperiment29();
+  const exp30 = runExperiment30();
+  const exp31 = runExperiment31();
 
   const summary = {
     timestamp: new Date().toISOString(),
@@ -82,7 +104,18 @@ async function main() {
       exp17: exp17,
       exp18: exp18,
       exp19: exp19,
-      exp20: exp20
+      exp20: exp20,
+      exp21: exp21,
+      exp22: exp22,
+      exp23: exp23,
+      exp24: exp24,
+      exp25: exp25,
+      exp26: exp26,
+      exp27: exp27,
+      exp28: exp28,
+      exp29: exp29,
+      exp30: exp30,
+      exp31: exp31
     },
     allGatesPassed: false
   };
@@ -108,6 +141,17 @@ async function main() {
   for (const [k, v] of Object.entries(exp18.gates)) gateChecks.push([`exp18.${k}`, v]);
   for (const [k, v] of Object.entries(exp19.gates)) gateChecks.push([`exp19.${k}`, v]);
   for (const [k, v] of Object.entries(exp20.gates)) gateChecks.push([`exp20.${k}`, v]);
+  for (const [k, v] of Object.entries(exp21.gates)) gateChecks.push([`exp21.${k}`, v]);
+  for (const [k, v] of Object.entries(exp22.gates)) gateChecks.push([`exp22.${k}`, v]);
+  for (const [k, v] of Object.entries(exp23.gates)) gateChecks.push([`exp23.${k}`, v]);
+  for (const [k, v] of Object.entries(exp24.gates)) gateChecks.push([`exp24.${k}`, v]);
+  for (const [k, v] of Object.entries(exp25.gates)) gateChecks.push([`exp25.${k}`, v]);
+  for (const [k, v] of Object.entries(exp26.gates)) gateChecks.push([`exp26.${k}`, v]);
+  for (const [k, v] of Object.entries(exp27.gates)) gateChecks.push([`exp27.${k}`, v]);
+  for (const [k, v] of Object.entries(exp28.gates)) gateChecks.push([`exp28.${k}`, v]);
+  for (const [k, v] of Object.entries(exp29.gates)) gateChecks.push([`exp29.${k}`, v]);
+  for (const [k, v] of Object.entries(exp30.gates)) gateChecks.push([`exp30.${k}`, v]);
+  for (const [k, v] of Object.entries(exp31.gates)) gateChecks.push([`exp31.${k}`, v]);
 
   const failed = gateChecks.filter(([, pass]) => !pass);
   summary.allGatesPassed = failed.length === 0;
@@ -173,7 +217,36 @@ async function main() {
     exp20_finalLoss: exp20.trainingMetrics.finalLoss,
     exp20_deltaWeightNorm: exp20.trainingMetrics.deltaWeightNorm,
     exp20_g2TheoryScore: exp20.g2TheoryScore,
-    exp20_g2NumScore: exp20.g2NumScore
+    exp20_g2NumScore: exp20.g2NumScore,
+    exp21_ecoTokPerSec: exp21.ecoTokPerSec,
+    exp21_ecoSpeedup: exp21.speedupEco,
+    exp21_ecoCpuBudgetPct: exp21.ecoCpuBudgetPct,
+    exp22_router10kSpeedup: exp22.router10kSpeedup,
+    exp22_router10kRecall: exp22.router10kRecall,
+    exp22_g3TheoryScore: exp22.g3TheoryScore,
+    exp22_g3NumScore: exp22.g3NumScore,
+    exp23_g4TheoryScore: exp23.g4TheoryScore,
+    exp23_g4NumScore: exp23.g4NumScore,
+    exp23_loraExamples: exp23.loraExamples,
+    exp24_phlKB: exp24.phlKB,
+    exp24_pplDrop: exp24.pplDrop,
+    exp24_top1AfterPct: exp24.top1AfterPct,
+    exp25_strategy: exp25.strategy,
+    exp25_extraBytes: exp25.extraBytes,
+    exp25_ecoTokPerSec: exp25.ecoTokPerSec,
+    exp26_unifiedMB: exp26.unifiedMB,
+    exp26_neuronsEmbedded: exp26.neuronsEmbedded,
+    exp26_ecoTokPerSec: exp26.ecoTokPerSec,
+    exp27_arqScore: exp27.arqScore,
+    exp27_neuronCount: exp27.neuronCount,
+    exp28_disScore: exp28.disScore,
+    exp28_neuronCount: exp28.neuronCount,
+    exp29_phScore: exp29.phScore,
+    exp29_neuronCount: exp29.neuronCount,
+    exp30_uxScore: exp30.uxScore,
+    exp30_neuronCount: exp30.neuronCount,
+    exp31_cliScore: exp31.cliScore,
+    exp31_neuronCount: exp31.neuronCount
   });
 
   console.log('\n==============================================================================================');

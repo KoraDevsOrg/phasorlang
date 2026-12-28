@@ -242,7 +242,11 @@ function encodeAdpcm4ZeroGC(pcmF32, nSamples, outU8) {
   let byteIdx = 0;
 
   for (let i = 0; i < nSamples; i++) {
-    let s = Math.round(Math.max(-1, Math.min(1, pcmF32[i])) * 32767);
+    let v = pcmF32[i];
+    if (v > 1.0) v = 1.0;
+    else if (v < -1.0) v = -1.0;
+    const scaled = v * 32767.0;
+    const s = (scaled >= 0 ? (scaled + 0.5) : (scaled - 0.5)) | 0;
     let diff = s - predictor;
     let code = 0;
     if (diff < 0) { code = 8; diff = -diff; }

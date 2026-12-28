@@ -17,14 +17,27 @@ const {
   emitBitNetWGSLComputeShader
 } = require(path.join(root, 'compiler/wasm_ai_kernels'));
 
-// Base tensorial de Chebyshev 2D (5x5 = 25 features continuas para RLS en 1 sola pasada!)
+// Base tensorial de Chebyshev 2D Zero-GC (5x5 = 25 features continuas para RLS en 1 sola pasada!)
+const _chebTx = new Float64Array(5);
+const _chebTy = new Float64Array(5);
 function fillCheb2DFeatures(x, y, out25) {
-  const tx = [1, x, 2 * x * x - 1, 4 * x * x * x - 3 * x, 8 * x * x * x * x - 8 * x * x + 1];
-  const ty = [1, y, 2 * y * y - 1, 4 * y * y * y - 3 * y, 8 * y * y * y * y - 8 * y * y + 1];
+  const x2 = x * x;
+  _chebTx[0] = 1;
+  _chebTx[1] = x;
+  _chebTx[2] = 2 * x2 - 1;
+  _chebTx[3] = 4 * x2 * x - 3 * x;
+  _chebTx[4] = 8 * x2 * x2 - 8 * x2 + 1;
+  const y2 = y * y;
+  _chebTy[0] = 1;
+  _chebTy[1] = y;
+  _chebTy[2] = 2 * y2 - 1;
+  _chebTy[3] = 4 * y2 * y - 3 * y;
+  _chebTy[4] = 8 * y2 * y2 - 8 * y2 + 1;
   let k = 0;
   for (let i = 0; i < 5; i++) {
+    const txi = _chebTx[i];
     for (let j = 0; j < 5; j++) {
-      out25[k++] = tx[i] * ty[j];
+      out25[k++] = txi * _chebTy[j];
     }
   }
 }
@@ -108,8 +121,27 @@ async function runExperiment11() {
     }
   }
 
-  const rls = new RlsSpectralAdapterZeroGC(25, 1e-4);
+  // Warmup equitativo de JIT para RLS y KAN antes de cronometrar estado estacionario
   const phiBuf = new Float64Array(25);
+  {
+    const rlsWarm = new RlsSpectralAdapterZeroGC(25, 1e-4);
+    for (let w = 0; w < 3; w++) {
+      for (let s = 0; s < N; s++) {
+        fillCheb2DFeatures(xs[s * 2], xs[s * 2 + 1], phiBuf);
+        rlsWarm.updateZeroGC(phiBuf, ys[s]);
+      }
+    }
+    const kanWarm = new ChebyshevKanZeroGC(2, 6, 1, 4, 101);
+    const wIn = new Float32Array(2), wTgt = new Float32Array(1);
+    for (let ep = 0; ep < 5; ep++) {
+      for (let s = 0; s < N; s++) {
+        wIn[0] = xs[s * 2]; wIn[1] = xs[s * 2 + 1]; wTgt[0] = ys[s];
+        kanWarm.trainStep(wIn, wTgt, 0.01);
+      }
+    }
+  }
+
+  const rls = new RlsSpectralAdapterZeroGC(25, 1e-4);
   const tRls0 = process.hrtime.bigint();
   // ¡1 SOLA PASADA sobre los 196 ejemplos (0 épocas iterativas)!
   for (let s = 0; s < N; s++) {

@@ -70,27 +70,30 @@ function runExperiment14() {
   const snrDb = calcSnrDb(clip135, decBuf);
   const compressionRatioF32 = (clip135.length * 4) / adpcmBuf.length;
 
+  const decI32 = new Int32Array(decBuf.buffer, 0, 128);
+  const sinkI32 = new Int32Array(1);
   const benchAdpcm = runBenchmark({
     name: 'ADPCM-4 Encode+Decode (0.25s)',
     fn: () => {
       encodeAdpcm4ZeroGC(clip135, clip135.length, adpcmBuf);
       decodeAdpcm4ZeroGC(adpcmBuf, clip135.length, decBuf);
-      sink[0] = decBuf[100];
+      sinkI32[0] = decI32[100];
     },
-    warmup: 40,
-    iterations: 600
+    warmup: 500,
+    iterations: 1000
   });
 
   // 2. Espectro de Fasores Zero-GC + Estimación exacta de F0 (135 Hz y 240 Hz)
   const magOut = new Float32Array(128);
+  const magI32 = new Int32Array(magOut.buffer, 0, 16);
   const phaseOut = new Float32Array(128);
   const benchPhasorSpec = runBenchmark({
     name: 'Espectro Fasores 256-pt',
     fn: () => {
       analyzer.computePhasorSpectrumZeroGC(clip135, 512, magOut, phaseOut);
-      sink[0] = magOut[4];
+      sinkI32[0] = magI32[4];
     },
-    warmup: 40,
+    warmup: 150,
     iterations: 600
   });
 

@@ -19,8 +19,14 @@ function stripModuleBoilerplate(src) {
     .replace(/'use strict';/, '')
     .replace(/const\s+fs\s*=\s*require\([^)]+\);/g, '')
     .replace(/const\s+path\s*=\s*require\([^)]+\);/g, '')
+    .replace(/const\s+os\s*=\s*require\('os'\);?/g, 'const os = { cpus: () => [] };')
+    .replace(/const\s*\{\s*Worker\s*\}\s*=\s*require\('worker_threads'\);?/g, 'const Worker = self.Worker;')
+    .replace(/const\s*\{\s*parentPort,\s*workerData\s*\}\s*=\s*require\('worker_threads'\);?/g, '')
     .replace(/const\s*\{[^}]*\}\s*=\s*require\('\.\/gguf_to_phasor'\);/g, '')
+    .replace(/const\s*\{[^}]*\}\s*=\s*require\('\.\/phasor_mt_pool'\);/g, '')
+    .replace(/const\s+_phlDistiller\s*=\s*require\('\.\/phasor_lora_distiller'\);?/g, '')
     .replace(/if\s*\(require\.main\s*===\s*module\)\s*\{[\s\S]*?\}/g, '')
+    .replace(/if\s*\(typeof module\s*!==\s*'undefined'[\s\S]*$/m, '')
     .replace(/module\.exports\s*=\s*\{[\s\S]*?\};/g, '');
 }
 
@@ -72,7 +78,13 @@ function buildPhasorLlmApp(outputPath) {
   const { byteToChar: GPT2_B2C, charToByte: GPT2_C2B } = buildGpt2ByteMaps();
   `;
 
-  const transformerSrc = stripModuleBoilerplate(
+  const mtPoolSrc = stripModuleBoilerplate(
+    fs.readFileSync(path.join(__dirname, '../compiler/phasor_mt_pool.js'), 'utf8')
+  );
+  const loraSrc = stripModuleBoilerplate(
+    fs.readFileSync(path.join(__dirname, '../compiler/phasor_lora_distiller.js'), 'utf8')
+  );
+  const transformerSrc = mtPoolSrc + '\n' + loraSrc + '\n' + stripModuleBoilerplate(
     fs.readFileSync(path.join(__dirname, '../compiler/phasor_transformer.js'), 'utf8')
   );
 
