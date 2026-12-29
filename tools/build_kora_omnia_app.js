@@ -84,6 +84,7 @@ function loadInlineModules(rootDir) {
   const roboticsLabSrc = read('compiler', 'phasor_robotics_lab.js');
   const cinemaDirSrc = read('compiler', 'phasor_cinema_director.js');
   const chatDistillerSrc = read('compiler', 'phasor_chat_distiller.js');
+  const selfManipSrc = read('compiler', 'phasor_self_manipulator.js');
   const phbFile = path.join(rootDir, 'ai', 'models', 'kora_brain_weights.phb');
   const pretrainedPhbB64 = fs.existsSync(phbFile) ? fs.readFileSync(phbFile).toString('base64') : '';
   const phsFile = path.join(rootDir, 'ai', 'models', 'kora_species_breeds.phs');
@@ -134,7 +135,7 @@ function loadInlineModules(rootDir) {
 
   return [
     omniaCoreSrc, curricula, plannerSrc, brainV2Src,
-    safeImagSrc, voiceSrc, safeOcrSrc, speciesCompSrc, neuralSynthSrc, bioBrainSrc, visDescSrc, storyTheaterSrc, groomingSrc, funcCurvesSrc, morseIndexSrc, drawAcademySrc, imgTo3dSrc, logicLobesSrc, mathSymbolicLobeSrc, creativityLabSrc, globalWorkspaceSrc, agenticLabSrc, theoremProverSrc, cognitivePipelineSrc, memConsolidatorSrc, roboticsLabSrc, cinemaDirSrc, chatDistillerSrc, pretrainedPhsSrc, loraSrc,
+    safeImagSrc, voiceSrc, safeOcrSrc, speciesCompSrc, neuralSynthSrc, bioBrainSrc, visDescSrc, storyTheaterSrc, groomingSrc, funcCurvesSrc, morseIndexSrc, drawAcademySrc, imgTo3dSrc, logicLobesSrc, mathSymbolicLobeSrc, creativityLabSrc, globalWorkspaceSrc, agenticLabSrc, theoremProverSrc, cognitivePipelineSrc, memConsolidatorSrc, roboticsLabSrc, cinemaDirSrc, chatDistillerSrc, selfManipSrc, pretrainedPhsSrc, loraSrc,
     ggufHelperSrc, mtPoolSrc, transformerSrc
   ].join('\n');
 }

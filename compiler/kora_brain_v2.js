@@ -954,20 +954,58 @@ class KoraBrainV2ZeroGC {
    * Exporta el modelo entrenado COMPLETO con la matriz real de pesos W (Float32) + sesgos B + neuronas
    * a formato binario soberano `.PHB` (Magic "PHB1" — Phasor Brain Weights).
    */
-  exportPhbWeightsBinary() {
+  exportPhbWeightsBinary(quantizeInt8 = true) {
+    const useQ8 = Boolean(quantizeInt8 && this.count > 0);
     const enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
     const metaJson = JSON.stringify({
-      version: 1,
+      version: useQ8 ? 2 : 1,
+      quant: useQ8 ? 'int8_rowwise' : 'f32',
       dim: BRAIN_VEC_DIM,
       count: this.count,
       trainingMetrics: this.trainingMetrics,
       neurons: this.neurons
     });
     const metaBytes = enc ? enc.encode(metaJson) : Buffer.from(metaJson, 'utf8');
-    const wByteLen = this.count * BRAIN_VEC_DIM * 4;
     const bByteLen = this.count * 4;
-    const totalBytes = 16 + metaBytes.length + wByteLen + bByteLen;
 
+    if (useQ8) {
+      const scales = new Float32Array(this.count);
+      const qBytes = new Int8Array(this.count * BRAIN_VEC_DIM);
+      for (let i = 0; i < this.count; i++) {
+        const base = i * BRAIN_VEC_DIM;
+        let maxAbs = 0;
+        for (let d = 0; d < BRAIN_VEC_DIM; d++) {
+          const a = Math.abs(this.weights[base + d]);
+          if (a > maxAbs) maxAbs = a;
+        }
+        const sc = maxAbs > 1e-8 ? (maxAbs / 127.0) : 1.0;
+        scales[i] = sc;
+        const inv = 1.0 / sc;
+        for (let d = 0; d < BRAIN_VEC_DIM; d++) {
+          const qv = Math.round(this.weights[base + d] * inv);
+          qBytes[base + d] = qv > 127 ? 127 : (qv < -127 ? -127 : qv);
+        }
+      }
+      const sByteLen = this.count * 4;
+      const qByteLen = this.count * BRAIN_VEC_DIM;
+      const totalBytes = 16 + metaBytes.length + sByteLen + qByteLen + bByteLen;
+      const out = new Uint8Array(totalBytes);
+      const view = new DataView(out.buffer);
+      out[0] = 80; out[1] = 72; out[2] = 66; out[3] = 49; // "PHB1"
+      view.setUint16(4, 2, true);
+      view.setUint16(6, BRAIN_VEC_DIM, true);
+      view.setUint32(8, this.count, true);
+      view.setUint32(12, metaBytes.length, true);
+      let off = 16;
+      out.set(metaBytes, off); off += metaBytes.length;
+      out.set(new Uint8Array(scales.buffer, 0, sByteLen), off); off += sByteLen;
+      out.set(new Uint8Array(qBytes.buffer, 0, qByteLen), off); off += qByteLen;
+      out.set(new Uint8Array(this.biases.buffer, 0, bByteLen), off);
+      return out;
+    }
+
+    const wByteLen = this.count * BRAIN_VEC_DIM * 4;
+    const totalBytes = 16 + metaBytes.length + wByteLen + bByteLen;
     const out = new Uint8Array(totalBytes);
     const view = new DataView(out.buffer);
     out[0] = 80; out[1] = 72; out[2] = 66; out[3] = 49; // "PHB1"
@@ -984,13 +1022,14 @@ class KoraBrainV2ZeroGC {
   }
 
   /**
-   * Carga un archivo de pesos entrenados `.PHB` ("PHB1") restaurando W, B y neuronas bit a bit.
+   * Carga un archivo de pesos entrenados `.PHB` ("PHB1" v1 Float32 o v2 Int8 Q8) restaurando W, B y neuronas.
    */
   importPhbWeightsBinary(uint8) {
     const view = new DataView(uint8.buffer, uint8.byteOffset, uint8.byteLength);
     if (uint8.length < 16 || uint8[0] !== 80 || uint8[1] !== 72 || uint8[2] !== 66 || uint8[3] !== 49) {
       throw new Error('Archivo inválido: se esperaba cabecera de pesos PHB1 (.phb).');
     }
+    const ver = view.getUint16(4, true);
     const dim = view.getUint16(6, true);
     const count = view.getUint32(8, true);
     const metaLen = view.getUint32(12, true);
@@ -1006,7 +1045,6 @@ class KoraBrainV2ZeroGC {
     this.count = 0;
     this._ensureCap(count);
 
-    // Reconstruir prototipos SoA y cargar exactamente los pesos entrenados W y sesgos B!
     const tmp = new Float32Array(BRAIN_VEC_DIM);
     for (let i = 0; i < count; i++) {
       const nItem = meta.neurons[i];
@@ -1017,11 +1055,30 @@ class KoraBrainV2ZeroGC {
     this.count = count;
 
     const wOff = 16 + metaLen;
-    const wByteLen = count * BRAIN_VEC_DIM * 4;
-    const bOff = wOff + wByteLen;
     const bByteLen = count * 4;
-    new Uint8Array(this.weights.buffer, 0, wByteLen).set(uint8.subarray(wOff, wOff + wByteLen));
-    new Uint8Array(this.biases.buffer, 0, bByteLen).set(uint8.subarray(bOff, bOff + bByteLen));
+    if (ver === 2) {
+      const sByteLen = count * 4;
+      const qByteLen = count * BRAIN_VEC_DIM;
+      const scales = new Float32Array(count);
+      new Uint8Array(scales.buffer).set(uint8.subarray(wOff, wOff + sByteLen));
+      const qOff = wOff + sByteLen;
+      for (let i = 0; i < count; i++) {
+        const sc = scales[i];
+        const base = i * BRAIN_VEC_DIM;
+        for (let d = 0; d < BRAIN_VEC_DIM; d++) {
+          let v = uint8[qOff + base + d];
+          if (v > 127) v -= 256;
+          this.weights[base + d] = v * sc;
+        }
+      }
+      const bOff = qOff + qByteLen;
+      new Uint8Array(this.biases.buffer, 0, bByteLen).set(uint8.subarray(bOff, bOff + bByteLen));
+    } else {
+      const wByteLen = count * BRAIN_VEC_DIM * 4;
+      const bOff = wOff + wByteLen;
+      new Uint8Array(this.weights.buffer, 0, wByteLen).set(uint8.subarray(wOff, wOff + wByteLen));
+      new Uint8Array(this.biases.buffer, 0, bByteLen).set(uint8.subarray(bOff, bOff + bByteLen));
+    }
     this.trainingMetrics = meta.trainingMetrics || this.trainingMetrics;
     this.buildHierarchicalIndex();
     return { count, metrics: this.trainingMetrics };

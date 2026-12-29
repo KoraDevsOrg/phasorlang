@@ -214,6 +214,10 @@ function getOmniaControllerScript() {
   let iRes, iTime, iOrbit, iPan, iZoom, iCompLoc;
   let dragonProg = null, dragonCompiled = false, dragonReady = false;
   let dRes, dTime, dOrbit, dPan, dZoom, dCompLoc;
+  let fastAnimalProg = null, fastAnimalCompiled = false, fastAnimalReady = false;
+  let faRes, faTime, faOrbit, faPan, faZoom, faCompLoc;
+  const selfManipulator = (typeof PhasorSelfManipulatorZeroGC !== 'undefined') ? new PhasorSelfManipulatorZeroGC() : null;
+  const camCtrlBuf = new Float32Array(5);
   let img3dProg = null, img3dTexGl = null, img3dReady = false, activeImage3dMode = false, sculptArmActive = 0.0;
   let m3Res, m3Time, m3Orbit, m3Pan, m3Zoom, m3SculptLoc, m3TexLoc;
   let customBackRgba = null;
@@ -404,6 +408,38 @@ function getOmniaControllerScript() {
     return dragonReady ? dragonProg : null;
   }
 
+  function ensureFastAnimalProg() {
+    if (!gl || typeof emitFastAnimalGlsl300 !== 'function') return null;
+    if (!fastAnimalCompiled) {
+      fastAnimalCompiled = true;
+      try {
+        const vsh = gl.createShader(gl.VERTEX_SHADER);
+        gl.shaderSource(vsh, '#version 300 es\\nconst vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));void main(){gl_Position=vec4(P[gl_VertexID],0,1);}');
+        gl.compileShader(vsh);
+        const fsh = gl.createShader(gl.FRAGMENT_SHADER);
+        gl.shaderSource(fsh, emitFastAnimalGlsl300());
+        gl.compileShader(fsh);
+        fastAnimalProg = gl.createProgram();
+        gl.attachShader(fastAnimalProg, vsh);
+        gl.attachShader(fastAnimalProg, fsh);
+        gl.linkProgram(fastAnimalProg);
+        if (gl.getProgramParameter(fastAnimalProg, gl.LINK_STATUS)) {
+          faRes = gl.getUniformLocation(fastAnimalProg, 'uRes');
+          faTime = gl.getUniformLocation(fastAnimalProg, 'uTime');
+          faOrbit = gl.getUniformLocation(fastAnimalProg, 'uOrbit');
+          faPan = gl.getUniformLocation(fastAnimalProg, 'uPan');
+          faZoom = gl.getUniformLocation(fastAnimalProg, 'uZoom');
+          faCompLoc = gl.getUniformLocation(fastAnimalProg, 'uComp[0]');
+          fastAnimalReady = true;
+        } else {
+          console.warn('fastAnimalProg link:', gl.getProgramInfoLog(fastAnimalProg));
+          fastAnimalProg = null;
+        }
+      } catch (e) { console.warn('fastAnimalProg err:', e); fastAnimalProg = null; }
+    }
+    return fastAnimalReady ? fastAnimalProg : null;
+  }
+
   function ensureImg3dProg() {
     if (img3dReady && img3dProg) return img3dProg;
     if (!gl) return null;
@@ -488,6 +524,7 @@ function getOmniaControllerScript() {
     activeComposedState = speciesBank.lastState;
     if (info.speciesId === SPECIES_IDS.DRAGON) ensureDragonProg();
     else if (info.interactionMode > 0) ensureInteractProg();
+    else if (info.speciesId >= 1 && info.speciesId <= 11 && !hasActiveNeuralTex && !info.propId && !info.breed2Id) ensureFastAnimalProg();
     else ensureCompProg();
     groomCompiler.compileFromPromptZeroGC(promptText, info.speciesId);
     uploadNeuralTextureToGpu(info.breedId);
@@ -551,6 +588,13 @@ function getOmniaControllerScript() {
     const dt = Math.min(0.05, Math.max(0, (now - lastPerf) / 1000));
     lastPerf = now;
     currentT += dt;
+    if (selfManipulator && selfManipulator.camPlan[5] > 0.5) {
+      camCtrlBuf[0] = orbitX; camCtrlBuf[1] = orbitY; camCtrlBuf[2] = panX; camCtrlBuf[3] = panY; camCtrlBuf[4] = zoom;
+      selfManipulator.stepCameraControlZeroGC(camCtrlBuf);
+      orbitX = camCtrlBuf[0]; orbitY = camCtrlBuf[1]; panX = camCtrlBuf[2]; panY = camCtrlBuf[3]; zoom = camCtrlBuf[4];
+      zoomActiveUntil = now + 200;
+      if (typeof updateZoomUi === 'function') updateZoomUi();
+    }
 
     if (isSpeaking) {
       const target = 0.32 + 0.58 * Math.abs(Math.sin(now * 0.016) * Math.cos(now * 0.009));
@@ -583,6 +627,16 @@ function getOmniaControllerScript() {
       if (dPan) gl.uniform2f(dPan, panX, panY);
       gl.uniform1f(dZoom, zoom);
       gl.uniform1fv(dCompLoc, activeComposedState);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } else if (gl && activeComposedState && activeComposedState[1] >= 1.0 && activeComposedState[1] <= 11.5 && !hasActiveNeuralTex && activeComposedState[33] < 0.5 && activeComposedState[35] < 0.5 && fastAnimalReady && fastAnimalProg) {
+      gl.useProgram(fastAnimalProg);
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      gl.uniform2f(faRes, glCanvas.width, glCanvas.height);
+      gl.uniform1f(faTime, currentT);
+      gl.uniform2f(faOrbit, orbitX, orbitY);
+      if (faPan) gl.uniform2f(faPan, panX, panY);
+      gl.uniform1f(faZoom, zoom);
+      gl.uniform1fv(faCompLoc, activeComposedState);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     } else if (gl && activeComposedState && activeComposedState[1] < 12.5 && activeComposedState[47] > 0.5 && interactReady && interactProg) {
       gl.useProgram(interactProg);
@@ -1358,6 +1412,30 @@ function getOmniaControllerScript() {
           return;
         }
       }
+    }
+
+    // A00. Auto-Evaluación Real del Propio Código y Manipulación Robótica del Visor 3D (Exp 77)
+    if (selfManipulator && /^(autoevalua|autoevalúa|auto evalua|audita tu codigo|audita tu código|evalua tu propio codigo|evalúa tu propio código|diagnostico propio)/i.test(low)) {
+      const rep = selfManipulator.auditOwnCode({
+        shaders: {
+          compProg: typeof emitCompositionalGlsl300 === 'function' ? emitCompositionalGlsl300() : '',
+          interactProg: typeof emitInteractionGlsl300 === 'function' ? emitInteractionGlsl300() : '',
+          dragonProg: typeof emitDragonFlightGlsl300 === 'function' ? emitDragonFlightGlsl300() : ''
+        },
+        hotLoopSource: typeof renderGlLoop === 'function' ? renderGlLoop.toString() : '',
+        brain: brainV2,
+        netBlocked: true
+      });
+      addChatMessage('kora', rep.reportText, '🤖 Auto-Evaluador Real de Código · ' + rep.score + '/100 (' + rep.elapsedMs + ' ms)');
+      speakText('Auto-evaluación completada con puntaje ' + rep.score + ' sobre 100 en ' + rep.elapsedMs + ' milisegundos.');
+      return;
+    }
+    if (selfManipulator && /^(manipula|mueve la camara|mueve la cámara|gira la camara|gira la cámara|orbita el visor|acerca la camara|acerca la cámara|centra la camara|centra la cámara)/i.test(low)) {
+      const mCmd = selfManipulator.parseManipulationCommand(q, orbitX, orbitY, panX, panY, zoom);
+      if (mCmd.sceneCmd) showComposedScene(mCmd.sceneCmd);
+      addChatMessage('kora', '🦾 **Manipulación Robótica del Visor 3D Activa (Zero-GC)**: ejecutando trayectoria suave → **' + mCmd.actions.join(' + ') + '**.', 'Control Robótico del Entorno · 0.0 B Heap');
+      speakText('Manipulando el visor 3D: ' + mCmd.actions.join(' y '));
+      return;
     }
 
     // A0. Edición Conversacional Viva de la Escena 3D (NO interceptar experimentos mentales como "Imagina que tienes...")
@@ -2308,8 +2386,22 @@ function getOmniaControllerScript() {
       }
       const bRes = await callDevApi('/api/dev/read', { path: 'tools/build_kora_omnia_app.js' });
       const bLines = bRes && bRes.ok ? bRes.file.content.split('\\n').length : 0;
-      const msg = '🛠️ Auto-Análisis en Vivo (KoraSelfDevBridge):\\n• Módulos en compiler/: ' + listRes.files.length + ' archivos.\\n• Bundler tools/build_kora_omnia_app.js: ' + bLines + ' líneas (modularizado en tools/omnia_ui/).\\n• Cerebro 512-D: ' + brainV2.count + ' neuronas en ' + brainV2.catCount + ' categorías (Router 2N, 0.0 B Heap).\\n• UI/UX: Academia agrupada en 2 selectores (Ley de Hick).';
-      addChatMessage('kora', msg, 'Tool-Calling Local · Auto-Análisis');
+      let auditExtra = '';
+      if (selfManipulator && typeof selfManipulator.auditOwnCode === 'function') {
+        const rep = selfManipulator.auditOwnCode({
+          shaders: {
+            compProg: typeof emitCompositionalGlsl300 === 'function' ? emitCompositionalGlsl300() : '',
+            interactProg: typeof emitInteractionGlsl300 === 'function' ? emitInteractionGlsl300() : '',
+            dragonProg: typeof emitDragonFlightGlsl300 === 'function' ? emitDragonFlightGlsl300() : ''
+          },
+          hotLoopSource: typeof renderGlLoop === 'function' ? renderGlLoop.toString() : '',
+          brain: brainV2,
+          netBlocked: true
+        });
+        auditExtra = '\\n\\n' + rep.reportText;
+      }
+      const msg = '🛠️ Auto-Análisis en Vivo (KoraSelfDevBridge):\\n• Módulos en compiler/: ' + listRes.files.length + ' archivos.\\n• Bundler tools/build_kora_omnia_app.js: ' + bLines + ' líneas (modularizado en tools/omnia_ui/).\\n• Cerebro 512-D: ' + brainV2.count + ' neuronas en ' + brainV2.catCount + ' categorías (Router 2N, 0.0 B Heap).\\n• UI/UX: Academia agrupada en 2 selectores (Ley de Hick).' + auditExtra;
+      addChatMessage('kora', msg, '🤖 Auto-Evaluador Real + KoraSelfDevBridge');
       return true;
     }
     // 2. Leer un archivo propio desde el chat: "lee compiler/kora_brain_v2.js"

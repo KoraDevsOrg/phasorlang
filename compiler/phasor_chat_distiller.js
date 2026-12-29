@@ -89,6 +89,29 @@ function parseJsonConversations(rawText, fileName = 'chat.json') {
       if (p) pairs.push(p);
       continue;
     }
+    // Formato 1b: Google Keep / Conservar JSON ({ title, textContent, isTrashed })
+    if (typeof it.textContent === 'string' && !it.isTrashed) {
+      const lines = it.textContent.split('\n').map(l => l.trim()).filter(Boolean);
+      const q = (it.title && it.title.trim()) || (lines[0] || fileName.replace(/\.json$/i, ''));
+      const a = it.textContent.trim();
+      const p = cleanPair(q, a, 'Google Keep · ' + fileName);
+      if (p) pairs.push(p);
+      continue;
+    }
+    // Formato 1c: Gemini en Workspace ({ conversation_turns: [{ user_turn, system_turn }] })
+    if (Array.isArray(it.conversation_turns)) {
+      let lastU = '';
+      for (const t of it.conversation_turns) {
+        if (t && t.user_turn && typeof t.user_turn.prompt === 'string') lastU = t.user_turn.prompt;
+        else if (lastU && t && t.system_turn) {
+          const ans = t.system_turn.response || t.system_turn.text || (Array.isArray(t.system_turn.model_thoughts) ? t.system_turn.model_thoughts.map(m => m.description || '').join('\n') : '');
+          const p = cleanPair(lastU, ans, 'Gemini Workspace · ' + fileName);
+          if (p) pairs.push(p);
+          lastU = '';
+        }
+      }
+      continue;
+    }
     // Formato 2: Par directo { prompt/question/q, response/answer/a }
     const directQ = it.prompt || it.question || it.q || it.input || it.title;
     const directA = it.response || it.answer || it.a || it.output || it.content || it.text;
@@ -125,7 +148,29 @@ function parseJsonConversations(rawText, fileName = 'chat.json') {
  */
 function parseTakeoutHtml(rawHtml, fileName = 'MyActivity.html') {
   const pairs = [];
-  const blocks = String(rawHtml || '').split(/<div[^>]*class="[^"]*content-cell[^"]*"[^>]*>/i);
+  const src = String(rawHtml || '');
+  // 1. Formato real de NotebookLM Chat History: bloques `USER:` / `MODEL:` (a veces en orden cronológico inverso!)
+  if (/(?:^|\n)\s*(?:USER|MODEL)\s*:/i.test(src)) {
+    const segs = src.split(/(?:^|\n)\s*(USER|MODEL)\s*:/i);
+    const turns = [];
+    for (let i = 1; i + 1 < segs.length; i += 2) {
+      turns.push({ role: segs[i].toUpperCase(), text: stripHtmlClean(segs[i + 1]) });
+    }
+    const isReversed = turns.length >= 2 && turns[0].role === 'MODEL' && turns[1].role === 'USER';
+    if (isReversed) turns.reverse();
+    let pendingU = '';
+    for (const t of turns) {
+      if (t.role === 'USER') pendingU = t.text;
+      else if (t.role === 'MODEL' && pendingU) {
+        const p = cleanPair(pendingU, t.text, 'NotebookLM Chat · ' + fileName);
+        if (p) pairs.push(p);
+        pendingU = '';
+      }
+    }
+    if (pairs.length > 0) return pairs;
+  }
+  // 2. Formato Google Takeout Gemini MyActivity.html (`content-cell`)
+  const blocks = src.split(/<div[^>]*class="[^"]*content-cell[^"]*"[^>]*>/i);
   for (let i = 1; i < blocks.length; i++) {
     const clean = stripHtmlClean(blocks[i]);
     if (clean.length < 30) continue;
