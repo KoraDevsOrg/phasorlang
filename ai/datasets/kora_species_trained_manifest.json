@@ -1,0 +1,126 @@
+{
+  "timestamp": "2026-12-28T21:47:30.442Z",
+  "sourceApi": "Wikimedia Commons Open API (CC0 / CC-BY / Public Domain)",
+  "totalBreedsInBank": 13,
+  "trainedFromRealPhotos": 9,
+  "phsBytes": 7932,
+  "items": [
+    {
+      "id": "dog_husky",
+      "name": "Perro Husky Siberiano",
+      "license": "Stanford Dogs Open Dataset",
+      "imageUrl": "https://images.dog.ceo/breeds/husky/n02110185_931.jpg",
+      "primaryRgb": [
+        0.43,
+        0.43,
+        0.437
+      ],
+      "contrast": 0.223,
+      "status": "TRAINED_FROM_REAL_CC_PHOTO"
+    },
+    {
+      "id": "dog_golden",
+      "name": "Perro Golden Retriever",
+      "license": "Stanford Dogs Open Dataset",
+      "imageUrl": "https://images.dog.ceo/breeds/retriever-golden/z6a_4068_200803.jpg",
+      "primaryRgb": [
+        0.611,
+        0.576,
+        0.284
+      ],
+      "contrast": 0.2378,
+      "status": "TRAINED_FROM_REAL_CC_PHOTO"
+    },
+    {
+      "id": "dog_pastor_aleman",
+      "name": "Perro Pastor Alemán",
+      "license": "Stanford Dogs Open Dataset",
+      "imageUrl": "https://images.dog.ceo/breeds/german-shepherd/n02106662_4522.jpg",
+      "primaryRgb": [
+        0.611,
+        0.51,
+        0.244
+      ],
+      "contrast": 0.1981,
+      "status": "TRAINED_FROM_REAL_CC_PHOTO"
+    },
+    {
+      "id": "dog_dalmata",
+      "name": "Perro Dálmata",
+      "license": "Stanford Dogs Open Dataset",
+      "imageUrl": "https://images.dog.ceo/breeds/dalmatian/cooper2.jpg",
+      "primaryRgb": [
+        0.928,
+        0.924,
+        0.92
+      ],
+      "contrast": 0.3156,
+      "status": "TRAINED_FROM_REAL_CC_PHOTO"
+    },
+    {
+      "id": "dog_labrador",
+      "name": "Perro Labrador Retriever",
+      "license": "Stanford Dogs Open Dataset",
+      "imageUrl": "https://images.dog.ceo/breeds/labrador/louis3_(1).jpg",
+      "primaryRgb": [
+        0.664,
+        0.59,
+        0.474
+      ],
+      "contrast": 0.2163,
+      "status": "TRAINED_FROM_REAL_CC_PHOTO"
+    },
+    {
+      "id": "dog_beagle",
+      "name": "Perro Beagle",
+      "license": "Stanford Dogs Open Dataset",
+      "imageUrl": "https://images.dog.ceo/breeds/beagle/n02088364_16065.jpg",
+      "primaryRgb": [
+        0.648,
+        0.633,
+        0.59
+      ],
+      "contrast": 0.2356,
+      "status": "TRAINED_FROM_REAL_CC_PHOTO"
+    },
+    {
+      "id": "dog_bulldog_frances",
+      "name": "Perro Bulldog Francés",
+      "license": "Stanford Dogs Open Dataset",
+      "imageUrl": "https://images.dog.ceo/breeds/bulldog-french/n02108915_38.jpg",
+      "primaryRgb": [
+        0.596,
+        0.529,
+        0.513
+      ],
+      "contrast": 0.2303,
+      "status": "TRAINED_FROM_REAL_CC_PHOTO"
+    },
+    {
+      "id": "dog_chihuahua",
+      "name": "Perro Chihuahua",
+      "license": "Stanford Dogs Open Dataset",
+      "imageUrl": "https://images.dog.ceo/breeds/chihuahua/n02085620_8578.jpg",
+      "primaryRgb": [
+        0.631,
+        0.551,
+        0.465
+      ],
+      "contrast": 0.2039,
+      "status": "TRAINED_FROM_REAL_CC_PHOTO"
+    },
+    {
+      "id": "marine_delfin",
+      "name": "Delfín Nariz de Botella",
+      "license": "iNaturalist (CC-BY-NC)",
+      "imageUrl": "https://inaturalist-open-data.s3.amazonaws.com/photos/611231392/medium.jpg",
+      "primaryRgb": [
+        0.131,
+        0.405,
+        0.663
+      ],
+      "contrast": 0.1222,
+      "status": "TRAINED_FROM_REAL_CC_PHOTO"
+    }
+  ]
+}

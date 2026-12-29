@@ -30,3 +30,9 @@ libs/
 resources/
 META-INF/
 
+# Motores y pesos neuronales GGUF descargados localmente (grandes binarios)
+ai/bin/
+ai/models/
+ai/knowledge_base.json
+
+

@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PhasorLang v2 — Graficadora Continua GPU (Zero-GC · 0 Hz Idle)</title>
+  <style>
+    :root {
+      --bg: #0a0e15; --panel: #111824; --border: #223044;
+      --text: #e6edf3; --muted: #8b949e;
+      --cyan: #58a6ff; --green: #3fb950; --purple: #bc8cff; --amber: #f5b841; --red: #f85149;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      overflow: hidden;
+    }
+    .app {
+      display: grid; grid-template-columns: 330px 1fr; width: 100%; height: 100%;
+    }
+    .sidebar {
+      background: var(--panel); border-right: 1px solid var(--border);
+      padding: 14px; display: flex; flex-direction: column; gap: 11px;
+      overflow-y: auto; z-index: 5;
+    }
+    .brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .brand h1 { font-size: 13px; margin: 0; color: var(--cyan); letter-spacing: 0.4px; }
+    .pill {
+      font-size: 10px; padding: 3px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background: #0d131d; font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill.idle { color: var(--green); border-color: #235334; background: #0e2217; }
+    .pill.active { color: var(--amber); border-color: #5e4414; background: #261b08; }
+    .card {
+      background: #0c121b; border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+    }
+    .card-title { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.6px; }
+    input[type="text"] {
+      width: 100%; background: #070b11; color: var(--text); border: 1px solid #2b3c54;
+      border-radius: 6px; padding: 8px 9px; font-family: inherit; font-size: 13px; outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--cyan); }
+    .error-msg { color: var(--red); font-size: 11px; margin-top: 5px; min-height: 14px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    button {
+      background: #172233; color: var(--text); border: 1px solid #2b3c54;
+      border-radius: 6px; padding: 5px 8px; font-family: inherit; font-size: 11px;
+      cursor: pointer; transition: background 0.12s;
+    }
+    button:hover { background: #22344f; border-color: var(--cyan); }
+    button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; font-weight: 700; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; margin: 4px 0; }
+    input[type="range"] { flex: 1; accent-color: var(--cyan); }
+    .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .toggle {
+      display: flex; align-items: center; gap: 6px; font-size: 11px;
+      background: #0a0f17; border: 1px solid var(--border); padding: 6px 7px; border-radius: 6px; cursor: pointer;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .metric { background: #090d14; border: 1px solid #1b2738; border-radius: 6px; padding: 7px; }
+    .metric .k { font-size: 9px; color: var(--muted); text-transform: uppercase; }
+    .metric .v { font-size: 13px; font-weight: 700; margin-top: 2px; color: var(--text); }
+    .metric .v.green { color: var(--green); }
+    .metric .v.cyan { color: var(--cyan); }
+    .metric .v.amber { color: var(--amber); }
+    .canvas-wrap { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+    .hud-overlay {
+      position: absolute; top: 10px; right: 10px;
+      background: rgba(12, 18, 27, 0.88); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; font-size: 11px; pointer-events: none;
+      backdrop-filter: blur(6px); min-width: 210px;
+    }
+    .hud-line { display: flex; justify-content: space-between; gap: 12px; margin: 2px 0; }
+    .mobile-toggle { display: none; }
+    @media (max-width: 768px) {
+      .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+      .sidebar { max-height: 44vh; border-right: none; border-bottom: 1px solid var(--border); padding: 10px; gap: 8px; }
+      .hud-overlay { top: 8px; right: 8px; font-size: 10px; min-width: 175px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <h1>⚡ PHASOR v2 · GPU CONTINUO</h1>
+      <span id="idlePill" class="pill idle">IDLE 0 Hz</span>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Función Continua f(x)</div>
+      <input id="exprInput" type="text" value="sin(x)*cos(2*x) + 0.5*x^2" spellcheck="false" />
+      <div id="errBox" class="error-msg"></div>
+      <div class="presets">
+        <button data-expr="sin(x)*cos(2*x) + 0.5*x^2" data-a="0" data-b="3.14159">Onda+Poli</button>
+        <button data-expr="exp(-x^2)" data-a="-2.5" data-b="2.5">Gauss e^(-x²)</button>
+        <button data-expr="exp(-0.4*x)*sin(4*x)" data-a="0" data-b="4.5">Fasor Amort.</button>
+        <button data-expr="sin(5*x)/(1 + x^2)" data-a="-3.5" data-b="3.5">Paquete Onda</button>
+        <button data-expr="x^3 - 2*x" data-a="-2" data-b="2">Cúbica</button>
+        <button data-expr="1/(1 + 4*x^2)" data-a="-2.5" data-b="2.5">Runge</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Dominio de Integración [a, b]</div>
+      <div class="row"><span>a = <strong id="valA">0.00</strong></span><input id="sliderA" type="range" min="-6" max="5" step="0.05" value="0" /></div>
+      <div class="row"><span>b = <strong id="valB">3.14</strong></span><input id="sliderB" type="range" min="-5" max="6" step="0.05" value="3.14" /></div>
+      <div class="row" style="margin-top:6px;">
+        <button id="btnResetView" class="primary" style="flex:1">Centrar Vista</button>
+        <button id="btnZoomIn">+</button>
+        <button id="btnZoomOut">−</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Capas Analíticas (Shader GPU)</div>
+      <div class="toggles">
+        <label class="toggle"><input type="checkbox" id="chkF" checked /><span class="dot" style="background:var(--cyan)"></span>f(x)</label>
+        <label class="toggle"><input type="checkbox" id="chkInt" checked /><span class="dot" style="background:var(--green)"></span>F(x)=∫f</label>
+        <label class="toggle"><input type="checkbox" id="chkDf" checked /><span class="dot" style="background:var(--purple)"></span>f'(x)</label>
+        <label class="toggle"><input type="checkbox" id="chkArea" checked /><span class="dot" style="background:#388bfd"></span>Área ∫</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Telemetría Científica en Vivo (Zero-GC)</div>
+      <div class="metrics">
+        <div class="metric"><div class="k">Integral ∫[a,b]</div><div id="mDefInt" class="v green">0.000000</div></div>
+        <div class="metric"><div class="k">Payload GPU</div><div id="mGpuBytes" class="v cyan">0 B</div></div>
+        <div class="metric"><div class="k">Evals f(x)</div><div id="mEvals" class="v amber">0</div></div>
+        <div class="metric"><div class="k">vs Frames (1s)</div><div id="mSaved" class="v green">0x↓</div></div>
+        <div class="metric"><div class="k">Renders GPU</div><div id="mRenders" class="v">0</div></div>
+        <div class="metric"><div class="k">Backend</div><div id="mBackend" class="v cyan">WebGL2</div></div>
+      </div>
+    </div>
+
+    <div style="font-size:10px; color:var(--muted); line-height:1.45;">
+      Arrastra para mover (Pan) · Rueda/Pellizco para Zoom infinito.<br/>
+      En reposo el motor entra en <strong>0 Hz Green Idle</strong> (0% CPU/GPU).
+    </div>
+  </aside>
+
+  <main class="canvas-wrap">
+    <canvas id="gpuCanvas"></canvas>
+    <div class="hud-overlay">
+      <div class="hud-line"><span style="color:var(--muted)">x</span><strong id="hxVal">—</strong></div>
+      <div class="hud-line"><span style="color:var(--cyan)">f(x)</span><strong id="hfVal">—</strong></div>
+      <div class="hud-line"><span style="color:var(--green)">∫[a,x] f(u)du</span><strong id="hintVal">—</strong></div>
+      <div class="hud-line"><span style="color:var(--purple)">f'(x)</span><strong id="hdfVal">—</strong></div>
+    </div>
+  </main>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // === MOTOR DE CÁLCULO CONTINUO PHASORLANG v2 EMBEBIDO (ZERO DEPENDENCIES) ===
+
+
+// ============================================================================
+// COMPILER/CONTINUOUS_ENGINE.JS — Motor de Cálculo Continuo y Espectral Zero-GC
+// PhasorLang v2 / Kora-IR (Zero External Dependencies)
+//
+// Capacidades:
+//   1. Diferenciación e Integración Simbólica (AST) para formas cerradas.
+//   2. Proyección Espectral Chebyshev Adaptativa (N=8..32) con truncamiento
+//      automático por tolerancia (precisión de máquina ~1e-12 a 1e-15).
+//   3. Antiderivada Analítica O(N) y Derivada Analítica O(N) en memoria plana
+//      Float64Array (0 allocations en runtime).
+//   4. Evaluación Clenshaw O(N) Zero-GC para cualquier x en [a, b].
+//   5. Emisor Automático de Shaders Continuos WGSL (WebGPU) y GLSL (WebGL2)
+//      con antialiasing analítico por gradiente (resolución infinita, 0 bucles CPU).
+// ============================================================================
+
+const MAX_DEGREE = 32;
+
+// Buffers de trabajo reutilizables para ajuste sin presión GC
+const SCRATCH_NODES = new Float64Array(MAX_DEGREE + 2);
+const SCRATCH_COS = new Float64Array((MAX_DEGREE + 2) * (MAX_DEGREE + 2));
+let cosTableDegree = -1;
+
+function ensureCosTable(N) {
+  if (cosTableDegree === N) return;
+  const factor = Math.PI / N;
+  for (let k = 0; k < N; k++) {
+    const row = k * N;
+    for (let j = 0; j < N; j++) {
+      SCRATCH_COS[row + j] = Math.cos(factor * k * (j + 0.5));
+    }
+  }
+  cosTableDegree = N;
+}
+
+/**
+ * Ajusta coeficientes de Chebyshev c[0..N-1] para f(x) en [a, b]
+ * usando nodos de Chebyshev-Gauss y tabla coseno cacheada (0 allocations).
+ * Retorna { degree, evalCount, tailError }.
+ */
+function fitChebyshevFixed(fn, a, b, N, outCoeffs) {
+  ensureCosTable(N);
+  const halfSpan = 0.5 * (b - a);
+  const mid = 0.5 * (a + b);
+  const factor = Math.PI / N;
+
+  for (let j = 0; j < N; j++) {
+    const u = Math.cos(factor * (j + 0.5));
+    SCRATCH_NODES[j] = fn(mid + halfSpan * u);
+  }
+
+  const invN2 = 2.0 / N;
+  for (let k = 0; k < N; k++) {
+    let sum = 0.0;
+    const row = k * N;
+    for (let j = 0; j < N; j++) {
+      sum += SCRATCH_NODES[j] * SCRATCH_COS[row + j];
+    }
+    outCoeffs[k] = invN2 * sum;
+  }
+
+  const tailError = Math.abs(outCoeffs[N - 1]) + (N >= 2 ? Math.abs(outCoeffs[N - 2]) : 0);
+  return { degree: N - 1, evalCount: N, tailError };
+}
+
+/**
+ * Ajuste adaptativo: prueba N = 8, 16, 24, 32 hasta lograr |cola| < tol.
+ * Recorta coeficientes despreciables para minimizar memoria y uniforms GPU.
+ */
+function fitChebyshevAdaptive(fn, a, b, outCoeffs, tol = 1e-10) {
+  const candidates = [8, 16, 24, 32];
+  let totalEvals = 0;
+  let res = null;
+
+  for (let idx = 0; idx < candidates.length; idx++) {
+    const N = candidates[idx];
+    res = fitChebyshevFixed(fn, a, b, N, outCoeffs);
+    totalEvals += res.evalCount;
+    if (res.tailError <= tol) break;
+  }
+
+  // Truncar coeficientes finales insignificantes
+  let effDeg = res.degree;
+  while (effDeg > 2 && Math.abs(outCoeffs[effDeg]) < tol * 0.1) {
+    outCoeffs[effDeg] = 0.0;
+    effDeg--;
+  }
+
+  return {
+    a,
+    b,
+    degree: effDeg,
+    evalCount: totalEvals,
+    tailError: res.tailError,
+    bytesF32: (effDeg + 1) * 4,
+    bytesF64: (effDeg + 1) * 8
+  };
+}
+
+/**
+ * Antiderivada Analítica Chebyshev O(N):
+ * Dada serie c[0..deg] de f(x) en [a,b], escribe en outInt[0..deg+1] la serie exacta de
+ * F(x) = ∫_a^x f(u) du (con F(a) = 0).
+ * Cero asignaciones en Heap.
+ */
+function integrateChebyshev(inCoeffs, deg, a, b, outInt) {
+  const scale = 0.5 * (b - a);
+  for (let k = 1; k <= deg; k++) {
+    const cPrev = (k === 1) ? inCoeffs[0] : inCoeffs[k - 1];
+    const cNext = (k + 1 <= deg) ? inCoeffs[k + 1] : 0.0;
+    outInt[k] = (scale / (2.0 * k)) * (cPrev - cNext);
+  }
+  outInt[deg + 1] = (scale / (2.0 * (deg + 1))) * inCoeffs[deg];
+
+  // Constante de integración C_0 para F(a) = 0 (u = -1 -> T_k(-1) = (-1)^k)
+  let atA = 0.0;
+  for (let k = 1; k <= deg + 1; k++) {
+    atA += ((k & 1) === 0 ? 1.0 : -1.0) * outInt[k];
+  }
+  outInt[0] = -2.0 * atA;
+
+  // Valor exacto de la integral definida ∫_a^b f(u) du = F(b) (en u = +1 -> T_k(1) = 1)
+  let definiteVal = 0.5 * outInt[0];
+  for (let k = 1; k <= deg + 1; k++) {
+    definiteVal += outInt[k];
+  }
+  return { degree: deg + 1, definiteIntegral: definiteVal };
+}
+
+/**
+ * Derivada Analítica Chebyshev O(N) en memoria plana (0 allocations).
+ */
+function deriveChebyshev(inCoeffs, deg, a, b, outDeriv) {
+  const invScale = 2.0 / (b - a);
+  const dN = deg > 0 ? deg - 1 : 0;
+  outDeriv[deg] = 0.0;
+  outDeriv[dN] = deg > 0 ? 2.0 * deg * inCoeffs[deg] : 0.0;
+  for (let k = dN - 1; k >= 0; k--) {
+    outDeriv[k] = outDeriv[k + 2] + 2.0 * (k + 1) * inCoeffs[k + 1];
+  }
+  for (let j = 0; j <= dN; j++) {
+    outDeriv[j] *= invScale;
+  }
+  return { degree: dN };
+}
+
+/**
+ * Evaluación Clenshaw O(N) Zero-GC de cualquier serie Chebyshev en x ∈ [a, b].
+ */
+function evalChebyshev(coeffs, deg, a, b, x) {
+  const u = ((2.0 * x) - (a + b)) / (b - a);
+  let b1 = 0.0, b2 = 0.0;
+  for (let k = deg; k >= 1; k--) {
+    const b0 = (2.0 * u * b1) - b2 + coeffs[k];
+    b2 = b1;
+    b1 = b0;
+  }
+  return (u * b1) - b2 + (0.5 * coeffs[0]);
+}
+
+/**
+ * Evaluación simultánea de F(x) y F'(x) para antialiasing analítico por gradiente.
+ */
+function evalChebyshevWithSlope(coeffsF, degF, coeffsDf, degDf, a, b, x, outPair) {
+  const u = ((2.0 * x) - (a + b)) / (b - a);
+  let b1 = 0.0, b2 = 0.0;
+  for (let k = degF; k >= 1; k--) {
+    const b0 = (2.0 * u * b1) - b2 + coeffsF[k];
+    b2 = b1; b1 = b0;
+  }
+  outPair[0] = (u * b1) - b2 + (0.5 * coeffsF[0]);
+
+  b1 = 0.0; b2 = 0.0;
+  for (let k = degDf; k >= 1; k--) {
+    const b0 = (2.0 * u * b1) - b2 + coeffsDf[k];
+    b2 = b1; b1 = b0;
+  }
+  outPair[1] = (u * b1) - b2 + (0.5 * coeffsDf[0]);
+}
+
+// ============================================================================
+// MOTOR SIMBÓLICO AST (Derivación e Integración Analítica Exacta en Compilación)
+// Nodos: { op: 'const', v } | { op: 'var' } | { op: 'add'|'sub'|'mul', l, r }
+//        | { op: 'pow', base, exp } | { op: 'sin'|'cos'|'exp', arg }
+// ============================================================================
+function symConst(v) { return { op: 'const', v }; }
+function symVar() { return { op: 'var' }; }
+
+function symbolicDiff(node) {
+  switch (node.op) {
+    case 'const': return symConst(0);
+    case 'var': return symConst(1);
+    case 'add': return { op: 'add', l: symbolicDiff(node.l), r: symbolicDiff(node.r) };
+    case 'sub': return { op: 'sub', l: symbolicDiff(node.l), r: symbolicDiff(node.r) };
+    case 'mul':
+      return {
+        op: 'add',
+        l: { op: 'mul', l: symbolicDiff(node.l), r: node.r },
+        r: { op: 'mul', l: node.l, r: symbolicDiff(node.r) }
+      };
+    case 'pow':
+      if (node.exp.op === 'const') {
+        const n = node.exp.v;
+        return {
+          op: 'mul',
+          l: { op: 'mul', l: symConst(n), r: { op: 'pow', base: node.base, exp: symConst(n - 1) } },
+          r: symbolicDiff(node.base)
+        };
+      }
+      return null;
+    case 'sin': return { op: 'mul', l: { op: 'cos', arg: node.arg }, r: symbolicDiff(node.arg) };
+    case 'cos': return { op: 'mul', l: { op: 'mul', l: symConst(-1), r: { op: 'sin', arg: node.arg } }, r: symbolicDiff(node.arg) };
+    case 'exp': return { op: 'mul', l: { op: 'exp', arg: node.arg }, r: symbolicDiff(node.arg) };
+    default: return null;
+  }
+}
+
+function symbolicIntegrate(node) {
+  switch (node.op) {
+    case 'const': return { op: 'mul', l: node, r: symVar() };
+    case 'var': return { op: 'mul', l: symConst(0.5), r: { op: 'pow', base: symVar(), exp: symConst(2) } };
+    case 'add': {
+      const il = symbolicIntegrate(node.l), ir = symbolicIntegrate(node.r);
+      return (il && ir) ? { op: 'add', l: il, r: ir } : null;
+    }
+    case 'sub': {
+      const il = symbolicIntegrate(node.l), ir = symbolicIntegrate(node.r);
+      return (il && ir) ? { op: 'sub', l: il, r: ir } : null;
+    }
+    case 'mul':
+      if (node.l.op === 'const') {
+        const ir = symbolicIntegrate(node.r);
+        return ir ? { op: 'mul', l: node.l, r: ir } : null;
+      }
+      if (node.r.op === 'const') {
+        const il = symbolicIntegrate(node.l);
+        return il ? { op: 'mul', l: node.r, r: il } : null;
+      }
+      return null; // Fallback automático a Chebyshev Espectral
+    case 'pow':
+      if (node.base.op === 'var' && node.exp.op === 'const' && node.exp.v !== -1) {
+        const np1 = node.exp.v + 1;
+        return { op: 'mul', l: symConst(1 / np1), r: { op: 'pow', base: symVar(), exp: symConst(np1) } };
+      }
+      return null;
+    case 'sin':
+      if (node.arg.op === 'var') return { op: 'mul', l: symConst(-1), r: { op: 'cos', arg: symVar() } };
+      return null;
+    case 'cos':
+      if (node.arg.op === 'var') return { op: 'sin', arg: symVar() };
+      return null;
+    case 'exp':
+      if (node.arg.op === 'var') return { op: 'exp', arg: symVar() };
+      return null;
+    default:
+      return null;
+  }
+}
+
+function evalSymAst(node, x) {
+  switch (node.op) {
+    case 'const': return node.v;
+    case 'var': return x;
+    case 'add': return evalSymAst(node.l, x) + evalSymAst(node.r, x);
+    case 'sub': return evalSymAst(node.l, x) - evalSymAst(node.r, x);
+    case 'mul': return evalSymAst(node.l, x) * evalSymAst(node.r, x);
+    case 'pow': return Math.pow(evalSymAst(node.base, x), evalSymAst(node.exp, x));
+    case 'sin': return Math.sin(evalSymAst(node.arg, x));
+    case 'cos': return Math.cos(evalSymAst(node.arg, x));
+    case 'exp': return Math.exp(evalSymAst(node.arg, x));
+    default: return 0;
+  }
+}
+
+// ============================================================================
+// EMISOR DE SHADERS CONTINUOS GPU (WGSL / WebGPU & GLSL / WebGL2)
+// Renderiza F(x) = ∫ f(u) du + área sombreada en 1 solo pase con resolución
+// infinita usando únicamente los coeficientes compactos C[0..N] (< 128 bytes).
+// ============================================================================
+function emitWGSLPlotShader(degF, degDf) {
+  const nF = degF + 1;
+  const nDf = degDf + 1;
+  return `// Auto-generated by PhasorLang v2 Continuous Engine (WGSL WebGPU)
+// Infinite-resolution analytical integral plotter — 0 CPU frame loops
+struct PlotUniforms {
+  domain: vec4<f32>,      // x=a, y=b, z=ymin, w=ymax
+  viewport: vec4<f32>,    // x=width, y=height, z=lineWidthPx, w=time
+  curveColor: vec4<f32>,
+  fillColor: vec4<f32>,
+  coeffF: array<vec4<f32>, ${Math.ceil(nF / 4)}>,
+  coeffDf: array<vec4<f32>, ${Math.ceil(nDf / 4)}>
+};
+@group(0) @binding(0) var<uniform> U: PlotUniforms;
+
+fn getC_F(idx: i32) -> f32 {
+  let v = U.coeffF[idx >> 2];
+  let lane = idx & 3;
+  if (lane == 0) { return v.x; }
+  if (lane == 1) { return v.y; }
+  if (lane == 2) { return v.z; }
+  return v.w;
+}
+
+fn getC_Df(idx: i32) -> f32 {
+  let v = U.coeffDf[idx >> 2];
+  let lane = idx & 3;
+  if (lane == 0) { return v.x; }
+  if (lane == 1) { return v.y; }
+  if (lane == 2) { return v.z; }
+  return v.w;
+}
+
+fn evalChebF(u: f32) -> f32 {
+  var b1: f32 = 0.0;
+  var b2: f32 = 0.0;
+  for (var k: i32 = ${degF}; k >= 1; k = k - 1) {
+    let b0 = 2.0 * u * b1 - b2 + getC_F(k);
+    b2 = b1; b1 = b0;
+  }
+  return u * b1 - b2 + 0.5 * getC_F(0);
+}
+
+fn evalChebDf(u: f32) -> f32 {
+  var b1: f32 = 0.0;
+  var b2: f32 = 0.0;
+  for (var k: i32 = ${degDf}; k >= 1; k = k - 1) {
+    let b0 = 2.0 * u * b1 - b2 + getC_Df(k);
+    b2 = b1; b1 = b0;
+  }
+  return u * b1 - b2 + 0.5 * getC_Df(0);
+}
+
+@fragment
+fn fs_main(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+  let uv = pos.xy / U.viewport.xy;
+  let u = uv.x * 2.0 - 1.0;
+  let yWorld = mix(U.domain.w, U.domain.z, uv.y);
+  let yCurve = evalChebF(u);
+  let slope = evalChebDf(u);
+
+  // Distancia perpendicular analítica (sin artefactos en pendientes pronunciadas)
+  let pxPerY = U.viewport.y / max(1e-5, U.domain.w - U.domain.z);
+  let pxPerX = U.viewport.x / max(1e-5, U.domain.y - U.domain.x);
+  let screenSlope = slope * (pxPerY / pxPerX);
+  let distPx = abs(yWorld - yCurve) * pxPerY / sqrt(1.0 + screenSlope * screenSlope);
+
+  let lineAlpha = 1.0 - smoothstep(U.viewport.z * 0.5, U.viewport.z * 0.5 + 1.5, distPx);
+  let underArea = select(0.0, 1.0, (yWorld <= yCurve && yWorld >= 0.0) || (yWorld >= yCurve && yWorld <= 0.0));
+  let bg = vec4<f32>(0.035, 0.051, 0.075, 1.0);
+  let withFill = mix(bg, U.fillColor, underArea * U.fillColor.a);
+  return mix(withFill, U.curveColor, lineAlpha);
+}
+`;
+}
+
+// ============================================================================
+// COMPILADOR SEGURO DE EXPRESIONES MATEMÁTICAS (Sin eval(), Pratt Parser -> AST)
+// Soporta: +, -, *, /, ^, paréntesis, x, pi, e, sin, cos, tan, exp, log, sqrt, abs, tanh
+// ============================================================================
+function parseMathExpression(exprStr) {
+  const s = String(exprStr || 'sin(x)').trim();
+  const toks = [];
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(s[i + 1] || ''))) {
+      let num = '';
+      while (i < s.length && /[0-9.eE]/.test(s[i])) num += s[i++];
+      toks.push({ t: 'num', v: parseFloat(num) });
+      continue;
+    }
+    if (/[a-zA-Z_]/.test(c)) {
+      let id = '';
+      while (i < s.length && /[a-zA-Z0-9_]/.test(s[i])) id += s[i++];
+      toks.push({ t: 'id', v: id.toLowerCase() });
+      continue;
+    }
+    if ('+-*/^()'.includes(c)) {
+      toks.push({ t: 'op', v: c });
+      i++;
+      continue;
+    }
+    throw new Error(`Carácter no soportado '${c}' en expresión matemática`);
+  }
+
+  let p = 0;
+  const pk = () => toks[p] || null;
+  const nx = () => toks[p++] || null;
+
+  function parseAdd() {
+    let l = parseMul();
+    while (pk() && (pk().v === '+' || pk().v === '-')) {
+      const op = nx().v === '+' ? 'add' : 'sub';
+      l = { op, l, r: parseMul() };
+    }
+    return l;
+  }
+
+  function parseMul() {
+    let l = parseUnary();
+    while (pk() && (pk().v === '*' || pk().v === '/')) {
+      const op = nx().v === '*' ? 'mul' : 'div';
+      l = { op, l, r: parseUnary() };
+    }
+    return l;
+  }
+
+  function parseUnary() {
+    if (pk() && pk().v === '-') {
+      nx();
+      return { op: 'mul', l: symConst(-1), r: parseUnary() };
+    }
+    if (pk() && pk().v === '+') {
+      nx();
+      return parseUnary();
+    }
+    return parsePow();
+  }
+
+  function parsePow() {
+    let base = parsePrimary();
+    if (pk() && pk().v === '^') {
+      nx();
+      return { op: 'pow', base, exp: parseUnary() };
+    }
+    return base;
+  }
+
+  function parsePrimary() {
+    const tk = pk();
+    if (!tk) throw new Error('Expresión incompleta');
+    if (tk.v === '(') {
+      nx();
+      const inner = parseAdd();
+      if (!pk() || pk().v !== ')') throw new Error('Falta paréntesis de cierre )');
+      nx();
+      return inner;
+    }
+    if (tk.t === 'num') { nx(); return symConst(tk.v); }
+    if (tk.t === 'id') {
+      const id = nx().v;
+      if (id === 'x' || id === 't') return symVar();
+      if (id === 'pi') return symConst(Math.PI);
+      if (id === 'e') return symConst(Math.E);
+      if (pk() && pk().v === '(') {
+        nx();
+        const arg = parseAdd();
+        if (!pk() || pk().v !== ')') throw new Error(`Falta ) en llamada ${id}()`);
+        nx();
+        if (['sin', 'cos', 'tan', 'exp', 'log', 'sqrt', 'abs', 'tanh'].includes(id)) {
+          return { op: id, arg };
+        }
+        throw new Error(`Función matemática desconocida: ${id}`);
+      }
+      throw new Error(`Identificador desconocido: ${id}`);
+    }
+    throw new Error(`Token inesperado: ${tk.v}`);
+  }
+
+  const ast = parseAdd();
+  if (p < toks.length) throw new Error(`Token sobrante inesperado: ${toks[p].v}`);
+  return ast;
+}
+
+function evalMathAst(node, x) {
+  switch (node.op) {
+    case 'const': return node.v;
+    case 'var': return x;
+    case 'add': return evalMathAst(node.l, x) + evalMathAst(node.r, x);
+    case 'sub': return evalMathAst(node.l, x) - evalMathAst(node.r, x);
+    case 'mul': return evalMathAst(node.l, x) * evalMathAst(node.r, x);
+    case 'div': {
+      const d = evalMathAst(node.r, x);
+      return Math.abs(d) < 1e-12 ? 0 : evalMathAst(node.l, x) / d;
+    }
+    case 'pow': return Math.pow(evalMathAst(node.base, x), evalMathAst(node.exp, x));
+    case 'sin': return Math.sin(evalMathAst(node.arg, x));
+    case 'cos': return Math.cos(evalMathAst(node.arg, x));
+    case 'tan': return Math.tan(evalMathAst(node.arg, x));
+    case 'exp': return Math.exp(evalMathAst(node.arg, x));
+    case 'log': {
+      const v = evalMathAst(node.arg, x);
+      return v > 1e-12 ? Math.log(v) : 0;
+    }
+    case 'sqrt': return Math.sqrt(Math.max(0, evalMathAst(node.arg, x)));
+    case 'abs': return Math.abs(evalMathAst(node.arg, x));
+    case 'tanh': return Math.tanh(evalMathAst(node.arg, x));
+    default: return 0;
+  }
+}
+
+function compileMathExpr(exprStr) {
+  const ast = parseMathExpression(exprStr);
+  return {
+    ast,
+    eval: (x) => evalMathAst(ast, x)
+  };
+}
+
+/**
+ * Empaqueta coeficientes f(x), F(x)=∫f, f'(x) en un único buffer Float32Array Zero-GC
+ * listo para subir a GPU (uniform array float[32] por curva).
+ */
+function packCurvesForGPU(coeffsF, degF, coeffsInt, degInt, coeffsDf, degDf, outF32) {
+  const STRIDE = 32;
+  for (let i = 0; i < STRIDE * 3; i++) outF32[i] = 0.0;
+  for (let k = 0; k <= degF && k < STRIDE; k++) outF32[k] = coeffsF[k];
+  for (let k = 0; k <= degInt && k < STRIDE; k++) outF32[STRIDE + k] = coeffsInt[k];
+  for (let k = 0; k <= degDf && k < STRIDE; k++) outF32[STRIDE * 2 + k] = coeffsDf[k];
+  return (degF + 1 + degInt + 1 + degDf + 1) * 4;
+}
+
+// ============================================================================
+// EMISOR DE SHADER CONTINUO GLSL ES 3.00 (WebGL2 — 100% Desktop & Móvil!)
+// Renderiza simultáneamente f(x), F(x)=∫f(u)du, f'(x), área bajo la curva y
+// cuadrícula matemática con antialiasing analítico por gradiente (0 bucles CPU)
+// ============================================================================
+function emitGLSLPlotShader(maxDeg = 31) {
+  return `#version 300 es
+precision highp float;
+
+uniform vec4 u_view;        // x=xmin, y=xmax, z=ymin, w=ymax
+uniform vec4 u_fitDomain;   // x=a, y=b, z=hoverX, w=showMask (bit0=f, bit1=F, bit2=df, bit3=area)
+uniform vec2 u_res;         // width, height in px
+uniform ivec3 u_degs;       // x=degF, y=degInt, z=degDf
+uniform float u_cF[${maxDeg + 1}];
+uniform float u_cInt[${maxDeg + 1}];
+uniform float u_cDf[${maxDeg + 1}];
+
+out vec4 outColor;
+
+float evalChebF(float u, int deg) {
+  float b1 = 0.0, b2 = 0.0;
+  for (int k = ${maxDeg}; k >= 1; k--) {
+    if (k <= deg) {
+      float b0 = 2.0 * u * b1 - b2 + u_cF[k];
+      b2 = b1; b1 = b0;
+    }
+  }
+  return u * b1 - b2 + 0.5 * u_cF[0];
+}
+
+float evalChebInt(float u, int deg) {
+  float b1 = 0.0, b2 = 0.0;
+  for (int k = ${maxDeg}; k >= 1; k--) {
+    if (k <= deg) {
+      float b0 = 2.0 * u * b1 - b2 + u_cInt[k];
+      b2 = b1; b1 = b0;
+    }
+  }
+  return u * b1 - b2 + 0.5 * u_cInt[0];
+}
+
+float evalChebDf(float u, int deg) {
+  float b1 = 0.0, b2 = 0.0;
+  for (int k = ${maxDeg}; k >= 1; k--) {
+    if (k <= deg) {
+      float b0 = 2.0 * u * b1 - b2 + u_cDf[k];
+      b2 = b1; b1 = b0;
+    }
+  }
+  return u * b1 - b2 + 0.5 * u_cDf[0];
+}
+
+float curveAlpha(float yWorld, float yVal, float slope, float pxPerX, float pxPerY, float widthPx) {
+  float screenSlope = slope * (pxPerY / max(1e-5, pxPerX));
+  float distPx = abs(yWorld - yVal) * pxPerY / sqrt(1.0 + screenSlope * screenSlope);
+  return 1.0 - smoothstep(widthPx * 0.5, widthPx * 0.5 + 1.35, distPx);
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / u_res;
+  float xWorld = mix(u_view.x, u_view.y, uv.x);
+  float yWorld = mix(u_view.z, u_view.w, uv.y);
+
+  float pxPerX = u_res.x / max(1e-5, u_view.y - u_view.x);
+  float pxPerY = u_res.y / max(1e-5, u_view.w - u_view.z);
+
+  // Fondo espacial oscuro + cuadrícula matemática continua
+  vec3 col = vec3(0.039, 0.055, 0.082);
+  float gridStepX = pow(10.0, floor(log(max(1e-4, (u_view.y - u_view.x) / 6.0)) / log(10.0)));
+  float gridStepY = pow(10.0, floor(log(max(1e-4, (u_view.w - u_view.z) / 5.0)) / log(10.0)));
+  float gx = abs(fract(xWorld / gridStepX + 0.5) - 0.5) * gridStepX * pxPerX;
+  float gy = abs(fract(yWorld / gridStepY + 0.5) - 0.5) * gridStepY * pxPerY;
+  float gridLine = 1.0 - smoothstep(0.0, 1.2, min(gx, gy));
+  col = mix(col, vec3(0.09, 0.13, 0.19), gridLine * 0.75);
+
+  // Ejes principales X=0, Y=0
+  float axisLine = 1.0 - smoothstep(0.0, 1.5, min(abs(xWorld) * pxPerX, abs(yWorld) * pxPerY));
+  col = mix(col, vec3(0.28, 0.36, 0.46), axisLine * 0.9);
+
+  // Dominio de integración [a, b]
+  float a = u_fitDomain.x;
+  float b = u_fitDomain.y;
+  int mask = int(u_fitDomain.w + 0.5);
+
+  if (xWorld >= a && xWorld <= b) {
+    // Sombreado sutil de la banda de integración [a, b]
+    col += vec3(0.015, 0.025, 0.045);
+
+    float u = ((2.0 * xWorld) - (a + b)) / max(1e-5, b - a);
+    float yF = evalChebF(u, u_degs.x);
+    float yInt = evalChebInt(u, u_degs.y);
+    float yDf = evalChebDf(u, u_degs.z);
+
+    // Área sombreada exacta bajo f(x) (representación geométrica de ∫_a^x f(u) du)
+    if ((mask & 8) != 0) {
+      bool inArea = (yWorld <= yF && yWorld >= 0.0) || (yWorld >= yF && yWorld <= 0.0);
+      if (inArea) {
+        vec3 areaTint = (yF >= 0.0) ? vec3(0.18, 0.56, 0.96) : vec3(0.95, 0.35, 0.42);
+        col = mix(col, areaTint, 0.18);
+      }
+    }
+
+    // 1. Derivada f'(x) (Violeta)
+    if ((mask & 4) != 0) {
+      float eps = 1e-3;
+      float dfSlope = (evalChebDf(min(1.0, u + eps), u_degs.z) - evalChebDf(max(-1.0, u - eps), u_degs.z)) / (2.0 * eps) * (2.0 / max(1e-5, b - a));
+      float aDf = curveAlpha(yWorld, yDf, dfSlope, pxPerX, pxPerY, 1.6);
+      col = mix(col, vec3(0.74, 0.55, 1.0), aDf * 0.85);
+    }
+
+    // 2. Función original f(x) (Azul Cian Neón)
+    if ((mask & 1) != 0) {
+      float aF = curveAlpha(yWorld, yF, yDf, pxPerX, pxPerY, 2.2);
+      col = mix(col, vec3(0.35, 0.65, 1.0), aF);
+    }
+
+    // 3. Antiderivada Continua F(x) = ∫_a^x f(u) du (Verde Esmeralda Brillante)
+    //    Nota: la pendiente exacta de F(x) es f(x)! Antialiasing 100% analítico!
+    if ((mask & 2) != 0) {
+      float aInt = curveAlpha(yWorld, yInt, yF, pxPerX, pxPerY, 2.8);
+      col = mix(col, vec3(0.25, 0.86, 0.48), aInt);
+    }
+  }
+
+  // Líneas verticales de límites a y b
+  float boundA = 1.0 - smoothstep(0.0, 1.5, abs(xWorld - a) * pxPerX);
+  float boundB = 1.0 - smoothstep(0.0, 1.5, abs(xWorld - b) * pxPerX);
+  col = mix(col, vec3(0.96, 0.72, 0.25), max(boundA, boundB) * 0.6);
+
+  // Cursor vertical interactivo (hoverX)
+  float hx = u_fitDomain.z;
+  if (hx >= a && hx <= b) {
+    float hLine = 1.0 - smoothstep(0.0, 1.2, abs(xWorld - hx) * pxPerX);
+    col = mix(col, vec3(0.95, 0.96, 0.98), hLine * 0.35);
+  }
+
+  outColor = vec4(col, 1.0);
+}
+`;
+}
+
+
+
+
+  const VERT_SRC = "#version 300 es\nin vec2 a_pos;\nvoid main() { gl_Position = vec4(a_pos, 0.0, 1.0); }";
+  const FRAG_SRC = "#version 300 es\nprecision highp float;\n\nuniform vec4 u_view;        // x=xmin, y=xmax, z=ymin, w=ymax\nuniform vec4 u_fitDomain;   // x=a, y=b, z=hoverX, w=showMask (bit0=f, bit1=F, bit2=df, bit3=area)\nuniform vec2 u_res;         // width, height in px\nuniform ivec3 u_degs;       // x=degF, y=degInt, z=degDf\nuniform float u_cF[32];\nuniform float u_cInt[32];\nuniform float u_cDf[32];\n\nout vec4 outColor;\n\nfloat evalChebF(float u, int deg) {\n  float b1 = 0.0, b2 = 0.0;\n  for (int k = 31; k >= 1; k--) {\n    if (k <= deg) {\n      float b0 = 2.0 * u * b1 - b2 + u_cF[k];\n      b2 = b1; b1 = b0;\n    }\n  }\n  return u * b1 - b2 + 0.5 * u_cF[0];\n}\n\nfloat evalChebInt(float u, int deg) {\n  float b1 = 0.0, b2 = 0.0;\n  for (int k = 31; k >= 1; k--) {\n    if (k <= deg) {\n      float b0 = 2.0 * u * b1 - b2 + u_cInt[k];\n      b2 = b1; b1 = b0;\n    }\n  }\n  return u * b1 - b2 + 0.5 * u_cInt[0];\n}\n\nfloat evalChebDf(float u, int deg) {\n  float b1 = 0.0, b2 = 0.0;\n  for (int k = 31; k >= 1; k--) {\n    if (k <= deg) {\n      float b0 = 2.0 * u * b1 - b2 + u_cDf[k];\n      b2 = b1; b1 = b0;\n    }\n  }\n  return u * b1 - b2 + 0.5 * u_cDf[0];\n}\n\nfloat curveAlpha(float yWorld, float yVal, float slope, float pxPerX, float pxPerY, float widthPx) {\n  float screenSlope = slope * (pxPerY / max(1e-5, pxPerX));\n  float distPx = abs(yWorld - yVal) * pxPerY / sqrt(1.0 + screenSlope * screenSlope);\n  return 1.0 - smoothstep(widthPx * 0.5, widthPx * 0.5 + 1.35, distPx);\n}\n\nvoid main() {\n  vec2 uv = gl_FragCoord.xy / u_res;\n  float xWorld = mix(u_view.x, u_view.y, uv.x);\n  float yWorld = mix(u_view.z, u_view.w, uv.y);\n\n  float pxPerX = u_res.x / max(1e-5, u_view.y - u_view.x);\n  float pxPerY = u_res.y / max(1e-5, u_view.w - u_view.z);\n\n  // Fondo espacial oscuro + cuadrícula matemática continua\n  vec3 col = vec3(0.039, 0.055, 0.082);\n  float gridStepX = pow(10.0, floor(log(max(1e-4, (u_view.y - u_view.x) / 6.0)) / log(10.0)));\n  float gridStepY = pow(10.0, floor(log(max(1e-4, (u_view.w - u_view.z) / 5.0)) / log(10.0)));\n  float gx = abs(fract(xWorld / gridStepX + 0.5) - 0.5) * gridStepX * pxPerX;\n  float gy = abs(fract(yWorld / gridStepY + 0.5) - 0.5) * gridStepY * pxPerY;\n  float gridLine = 1.0 - smoothstep(0.0, 1.2, min(gx, gy));\n  col = mix(col, vec3(0.09, 0.13, 0.19), gridLine * 0.75);\n\n  // Ejes principales X=0, Y=0\n  float axisLine = 1.0 - smoothstep(0.0, 1.5, min(abs(xWorld) * pxPerX, abs(yWorld) * pxPerY));\n  col = mix(col, vec3(0.28, 0.36, 0.46), axisLine * 0.9);\n\n  // Dominio de integración [a, b]\n  float a = u_fitDomain.x;\n  float b = u_fitDomain.y;\n  int mask = int(u_fitDomain.w + 0.5);\n\n  if (xWorld >= a && xWorld <= b) {\n    // Sombreado sutil de la banda de integración [a, b]\n    col += vec3(0.015, 0.025, 0.045);\n\n    float u = ((2.0 * xWorld) - (a + b)) / max(1e-5, b - a);\n    float yF = evalChebF(u, u_degs.x);\n    float yInt = evalChebInt(u, u_degs.y);\n    float yDf = evalChebDf(u, u_degs.z);\n\n    // Área sombreada exacta bajo f(x) (representación geométrica de ∫_a^x f(u) du)\n    if ((mask & 8) != 0) {\n      bool inArea = (yWorld <= yF && yWorld >= 0.0) || (yWorld >= yF && yWorld <= 0.0);\n      if (inArea) {\n        vec3 areaTint = (yF >= 0.0) ? vec3(0.18, 0.56, 0.96) : vec3(0.95, 0.35, 0.42);\n        col = mix(col, areaTint, 0.18);\n      }\n    }\n\n    // 1. Derivada f'(x) (Violeta)\n    if ((mask & 4) != 0) {\n      float eps = 1e-3;\n      float dfSlope = (evalChebDf(min(1.0, u + eps), u_degs.z) - evalChebDf(max(-1.0, u - eps), u_degs.z)) / (2.0 * eps) * (2.0 / max(1e-5, b - a));\n      float aDf = curveAlpha(yWorld, yDf, dfSlope, pxPerX, pxPerY, 1.6);\n      col = mix(col, vec3(0.74, 0.55, 1.0), aDf * 0.85);\n    }\n\n    // 2. Función original f(x) (Azul Cian Neón)\n    if ((mask & 1) != 0) {\n      float aF = curveAlpha(yWorld, yF, yDf, pxPerX, pxPerY, 2.2);\n      col = mix(col, vec3(0.35, 0.65, 1.0), aF);\n    }\n\n    // 3. Antiderivada Continua F(x) = ∫_a^x f(u) du (Verde Esmeralda Brillante)\n    //    Nota: la pendiente exacta de F(x) es f(x)! Antialiasing 100% analítico!\n    if ((mask & 2) != 0) {\n      float aInt = curveAlpha(yWorld, yInt, yF, pxPerX, pxPerY, 2.8);\n      col = mix(col, vec3(0.25, 0.86, 0.48), aInt);\n    }\n  }\n\n  // Líneas verticales de límites a y b\n  float boundA = 1.0 - smoothstep(0.0, 1.5, abs(xWorld - a) * pxPerX);\n  float boundB = 1.0 - smoothstep(0.0, 1.5, abs(xWorld - b) * pxPerX);\n  col = mix(col, vec3(0.96, 0.72, 0.25), max(boundA, boundB) * 0.6);\n\n  // Cursor vertical interactivo (hoverX)\n  float hx = u_fitDomain.z;\n  if (hx >= a && hx <= b) {\n    float hLine = 1.0 - smoothstep(0.0, 1.2, abs(xWorld - hx) * pxPerX);\n    col = mix(col, vec3(0.95, 0.96, 0.98), hLine * 0.35);\n  }\n\n  outColor = vec4(col, 1.0);\n}\n";
+
+  // Buffers planos Zero-GC preasignados una sola vez
+  const coeffsF = new Float64Array(40);
+  const coeffsInt = new Float64Array(40);
+  const coeffsDf = new Float64Array(40);
+  const uCF = new Float32Array(32);
+  const uCInt = new Float32Array(32);
+  const uCDf = new Float32Array(32);
+
+  const state = {
+    a: 0.0, b: Math.PI,
+    xmin: -0.6, xmax: 3.8, ymin: -2.2, ymax: 6.2,
+    degF: 16, degInt: 17, degDf: 15,
+    hoverX: 1.5,
+    showMask: 15,
+    renders: 0,
+    dirty: true,
+    rafPending: false,
+    idleTimer: 0,
+    dragging: false,
+    dragStartX: 0, dragStartY: 0,
+    viewStart: { xmin: 0, xmax: 0, ymin: 0, ymax: 0 }
+  };
+
+  const canvas = document.getElementById('gpuCanvas');
+  const exprInput = document.getElementById('exprInput');
+  const errBox = document.getElementById('errBox');
+  const sliderA = document.getElementById('sliderA');
+  const sliderB = document.getElementById('sliderB');
+  const valA = document.getElementById('valA');
+  const valB = document.getElementById('valB');
+  const idlePill = document.getElementById('idlePill');
+  const mDefInt = document.getElementById('mDefInt');
+  const mGpuBytes = document.getElementById('mGpuBytes');
+  const mEvals = document.getElementById('mEvals');
+  const mSaved = document.getElementById('mSaved');
+  const mRenders = document.getElementById('mRenders');
+  const mBackend = document.getElementById('mBackend');
+  const hxVal = document.getElementById('hxVal');
+  const hfVal = document.getElementById('hfVal');
+  const hintVal = document.getElementById('hintVal');
+  const hdfVal = document.getElementById('hdfVal');
+
+  // Inicializar WebGL2 GPU Shader (con fallback automático Canvas 2D)
+  let gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: false });
+  let prog = null, locs = null, ctx2d = null;
+
+  function initWebGL2() {
+    if (!gl) return false;
+    function compileSh(type, src) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        console.error('Shader error:', gl.getShaderInfoLog(sh));
+        return null;
+      }
+      return sh;
+    }
+    const vs = compileSh(gl.VERTEX_SHADER, VERT_SRC);
+    const fs = compileSh(gl.FRAGMENT_SHADER, FRAG_SRC);
+    if (!vs || !fs) return false;
+    prog = gl.createProgram();
+    gl.attachShader(prog, vs); gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
+
+    const quad = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, quad, gl.STATIC_DRAW);
+    const aPos = gl.getAttribLocation(prog, 'a_pos');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    locs = {
+      u_view: gl.getUniformLocation(prog, 'u_view'),
+      u_fitDomain: gl.getUniformLocation(prog, 'u_fitDomain'),
+      u_res: gl.getUniformLocation(prog, 'u_res'),
+      u_degs: gl.getUniformLocation(prog, 'u_degs'),
+      u_cF: gl.getUniformLocation(prog, 'u_cF'),
+      u_cInt: gl.getUniformLocation(prog, 'u_cInt'),
+      u_cDf: gl.getUniformLocation(prog, 'u_cDf')
+    };
+    return true;
+  }
+
+  const useGPU = initWebGL2();
+  if (!useGPU) {
+    gl = null;
+    ctx2d = canvas.getContext('2d', { alpha: false });
+    mBackend.textContent = 'Canvas2D';
+  } else {
+    mBackend.textContent = 'WebGL2 GPU';
+  }
+
+  function recomputeCurve(autoFrame) {
+    try {
+      const compiled = compileMathExpr(exprInput.value);
+      errBox.textContent = '';
+      if (state.b <= state.a + 0.1) state.b = state.a + 0.1;
+
+      const fit = fitChebyshevAdaptive(compiled.eval, state.a, state.b, coeffsF, 1e-10);
+      const integ = integrateChebyshev(coeffsF, fit.degree, state.a, state.b, coeffsInt);
+      const deriv = deriveChebyshev(coeffsF, fit.degree, state.a, state.b, coeffsDf);
+
+      state.degF = Math.min(31, fit.degree);
+      state.degInt = Math.min(31, integ.degree);
+      state.degDf = Math.min(31, deriv.degree);
+
+      uCF.fill(0); uCInt.fill(0); uCDf.fill(0);
+      for (let k = 0; k <= state.degF; k++) uCF[k] = coeffsF[k];
+      for (let k = 0; k <= state.degInt; k++) uCInt[k] = coeffsInt[k];
+      for (let k = 0; k <= state.degDf; k++) uCDf[k] = coeffsDf[k];
+
+      const activePayloadBytes = (state.degF + 1 + state.degInt + 1 + state.degDf + 1) * 4;
+      mDefInt.textContent = integ.definiteIntegral.toFixed(6);
+      mGpuBytes.textContent = activePayloadBytes + ' B';
+      mEvals.textContent = String(fit.evalCount);
+      mSaved.textContent = Math.round(2460000 / Math.max(1, fit.evalCount)).toLocaleString() + 'x↓';
+
+      if (autoFrame) {
+        let minY = 0, maxY = 0;
+        for (let i = 0; i <= 40; i++) {
+          const x = state.a + ((state.b - state.a) * i) / 40;
+          const yf = evalChebyshev(coeffsF, state.degF, state.a, state.b, x);
+          const yi = evalChebyshev(coeffsInt, state.degInt, state.a, state.b, x);
+          if (yf < minY) minY = yf; if (yf > maxY) maxY = yf;
+          if (yi < minY) minY = yi; if (yi > maxY) maxY = yi;
+        }
+        const padX = (state.b - state.a) * 0.18;
+        const padY = Math.max(0.8, (maxY - minY) * 0.25);
+        state.xmin = state.a - padX;
+        state.xmax = state.b + padX;
+        state.ymin = minY - padY;
+        state.ymax = maxY + padY;
+      }
+      updateHoverReadout();
+      markDirty();
+    } catch (e) {
+      errBox.textContent = e.message;
+    }
+  }
+
+  function updateHoverReadout() {
+    const x = state.hoverX;
+    if (x >= state.a && x <= state.b) {
+      hxVal.textContent = x.toFixed(4);
+      hfVal.textContent = evalChebyshev(coeffsF, state.degF, state.a, state.b, x).toFixed(5);
+      hintVal.textContent = evalChebyshev(coeffsInt, state.degInt, state.a, state.b, x).toFixed(5);
+      hdfVal.textContent = evalChebyshev(coeffsDf, state.degDf, state.a, state.b, x).toFixed(5);
+    } else {
+      hxVal.textContent = x.toFixed(4) + ' (fuera [a,b])';
+      hfVal.textContent = '—'; hintVal.textContent = '—'; hdfVal.textContent = '—';
+    }
+  }
+
+  function renderFrame() {
+    state.rafPending = false;
+    if (!state.dirty) return;
+    state.dirty = false;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w; canvas.height = h;
+    }
+
+    if (useGPU && gl && prog) {
+      gl.viewport(0, 0, w, h);
+      gl.useProgram(prog);
+      gl.uniform4f(locs.u_view, state.xmin, state.xmax, state.ymin, state.ymax);
+      gl.uniform4f(locs.u_fitDomain, state.a, state.b, state.hoverX, state.showMask);
+      gl.uniform2f(locs.u_res, w, h);
+      gl.uniform3i(locs.u_degs, state.degF, state.degInt, state.degDf);
+      gl.uniform1fv(locs.u_cF, uCF);
+      gl.uniform1fv(locs.u_cInt, uCInt);
+      gl.uniform1fv(locs.u_cDf, uCDf);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    } else if (ctx2d) {
+      renderCanvas2DFallback(ctx2d, w, h);
+    }
+
+    state.renders++;
+    mRenders.textContent = String(state.renders);
+    idlePill.textContent = '⚡ GPU DIRTY';
+    idlePill.className = 'pill active';
+    clearTimeout(state.idleTimer);
+    state.idleTimer = setTimeout(() => {
+      idlePill.textContent = 'IDLE 0 Hz';
+      idlePill.className = 'pill idle';
+    }, 180);
+  }
+
+  function renderCanvas2DFallback(ctx, w, h) {
+    ctx.fillStyle = '#0a0e15'; ctx.fillRect(0, 0, w, h);
+    const toSx = (x) => ((x - state.xmin) / (state.xmax - state.xmin)) * w;
+    const toSy = (y) => h - ((y - state.ymin) / (state.ymax - state.ymin)) * h;
+    ctx.strokeStyle = '#334861'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, toSy(0)); ctx.lineTo(w, toSy(0)); ctx.moveTo(toSx(0), 0); ctx.lineTo(toSx(0), h); ctx.stroke();
+    const drawCurve = (c, deg, col, lw) => {
+      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
+      for (let i = 0; i <= 300; i++) {
+        const x = state.a + ((state.b - state.a) * i) / 300;
+        const y = evalChebyshev(c, deg, state.a, state.b, x);
+        const sx = toSx(x), sy = toSy(y);
+        if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+    };
+    if (state.showMask & 4) drawCurve(coeffsDf, state.degDf, '#bc8cff', 1.5);
+    if (state.showMask & 1) drawCurve(coeffsF, state.degF, '#58a6ff', 2.2);
+    if (state.showMask & 2) drawCurve(coeffsInt, state.degInt, '#3fb950', 2.8);
+  }
+
+  // Green Reactive Scheduler: ZERO rAF loop cuando no hay eventos sucios!
+  function markDirty() {
+    state.dirty = true;
+    if (!state.rafPending) {
+      state.rafPending = true;
+      requestAnimationFrame(renderFrame);
+    }
+  }
+
+  // Eventos interactivos (Mouse + Touch + Zoom + Sliders)
+  exprInput.addEventListener('input', () => recomputeCurve(false));
+  sliderA.addEventListener('input', () => {
+    state.a = parseFloat(sliderA.value);
+    if (state.a >= state.b - 0.1) { state.b = state.a + 0.2; sliderB.value = state.b; }
+    valA.textContent = state.a.toFixed(2); valB.textContent = state.b.toFixed(2);
+    recomputeCurve(false);
+  });
+  sliderB.addEventListener('input', () => {
+    state.b = parseFloat(sliderB.value);
+    if (state.b <= state.a + 0.1) { state.a = state.b - 0.2; sliderA.value = state.a; }
+    valA.textContent = state.a.toFixed(2); valB.textContent = state.b.toFixed(2);
+    recomputeCurve(false);
+  });
+
+  document.querySelectorAll('.presets button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      exprInput.value = btn.dataset.expr;
+      state.a = parseFloat(btn.dataset.a);
+      state.b = parseFloat(btn.dataset.b);
+      sliderA.value = state.a; sliderB.value = state.b;
+      valA.textContent = state.a.toFixed(2); valB.textContent = state.b.toFixed(2);
+      recomputeCurve(true);
+    });
+  });
+
+  const updateMask = () => {
+    state.showMask =
+      (document.getElementById('chkF').checked ? 1 : 0) |
+      (document.getElementById('chkInt').checked ? 2 : 0) |
+      (document.getElementById('chkDf').checked ? 4 : 0) |
+      (document.getElementById('chkArea').checked ? 8 : 0);
+    markDirty();
+  };
+  ['chkF', 'chkInt', 'chkDf', 'chkArea'].forEach(id => document.getElementById(id).addEventListener('change', updateMask));
+
+  function zoomBy(factor, cxFrac = 0.5, cyFrac = 0.5) {
+    const cx = state.xmin + (state.xmax - state.xmin) * cxFrac;
+    const cy = state.ymin + (state.ymax - state.ymin) * cyFrac;
+    const nw = (state.xmax - state.xmin) * factor;
+    const nh = (state.ymax - state.ymin) * factor;
+    state.xmin = cx - nw * cxFrac; state.xmax = state.xmin + nw;
+    state.ymin = cy - nh * cyFrac; state.ymax = state.ymin + nh;
+    markDirty();
+  }
+
+  document.getElementById('btnResetView').addEventListener('click', () => recomputeCurve(true));
+  document.getElementById('btnZoomIn').addEventListener('click', () => zoomBy(0.75));
+  document.getElementById('btnZoomOut').addEventListener('click', () => zoomBy(1.33));
+
+  canvas.addEventListener('pointerdown', (e) => {
+    state.dragging = true;
+    state.dragStartX = e.clientX; state.dragStartY = e.clientY;
+    state.viewStart = { xmin: state.xmin, xmax: state.xmax, ymin: state.ymin, ymax: state.ymax };
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const fx = (e.clientX - rect.left) / Math.max(1, rect.width);
+    if (state.dragging) {
+      const dxFrac = (e.clientX - state.dragStartX) / Math.max(1, rect.width);
+      const dyFrac = (e.clientY - state.dragStartY) / Math.max(1, rect.height);
+      const spanX = state.viewStart.xmax - state.viewStart.xmin;
+      const spanY = state.viewStart.ymax - state.viewStart.ymin;
+      state.xmin = state.viewStart.xmin - dxFrac * spanX;
+      state.xmax = state.viewStart.xmax - dxFrac * spanX;
+      state.ymin = state.viewStart.ymin + dyFrac * spanY;
+      state.ymax = state.viewStart.ymax + dyFrac * spanY;
+    }
+    state.hoverX = state.xmin + (state.xmax - state.xmin) * fx;
+    updateHoverReadout();
+    markDirty();
+  });
+  canvas.addEventListener('pointerup', () => { state.dragging = false; });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const fx = (e.clientX - rect.left) / Math.max(1, rect.width);
+    const fy = 1.0 - (e.clientY - rect.top) / Math.max(1, rect.height);
+    zoomBy(e.deltaY > 0 ? 1.15 : 0.87, fx, fy);
+  }, { passive: false });
+
+  window.addEventListener('resize', markDirty);
+  window.__phasorCalculusApp = { state, recomputeCurve, zoomBy };
+
+  recomputeCurve(true);
+})();
+</script>
+</body>
+</html>

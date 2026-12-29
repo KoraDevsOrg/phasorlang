@@ -1,5 +1,8 @@
 const fs = require('fs');
 const path = require('path');
+const { parseToKoraIR, optimizeKoraIR, emitPVMv2Bytecode } = require('../compiler/kora_ir');
+const { emitWasmBinary } = require('../compiler/wasm_emitter');
+const { emitC99 } = require('../compiler/c99_emitter');
 
 // =============================================================================
 // 1. RESOLUCIÓN RECURSIVA DE IMPORTS (.ph) CON SOPORTE -nuevo / -reutilizar
@@ -786,13 +789,47 @@ ${runtimeCode}
   console.log(`✔ Compilado AOT + Empaquetado: ${outputPath} (${compiled.bytecode.length} instrucciones PVM, ${(Buffer.byteLength(htmlContent) / 1024).toFixed(1)} KB)`);
 }
 
+function compileKoraTarget(inputPath, outputPath, target = 'wasm') {
+  if (!fs.existsSync(inputPath)) {
+    console.error(`Error: Archivo de entrada no encontrado: ${inputPath}`);
+    process.exit(1);
+  }
+  const combinedSource = resolveImports(inputPath);
+  const ir = optimizeKoraIR(parseToKoraIR(combinedSource));
+  const outDir = path.dirname(outputPath);
+  if (outDir && !fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
+
+  if (target === 'wasm') {
+    const { binary, byteLength, exportedFunctions } = emitWasmBinary(ir);
+    fs.writeFileSync(outputPath, binary);
+    console.log(`✔ Kora-IR -> WASM nativo: ${outputPath} (${byteLength} bytes, exports=[${exportedFunctions.join(', ')}])`);
+    return { ir, byteLength };
+  }
+  if (target === 'c99') {
+    const cSrc = emitC99(ir);
+    fs.writeFileSync(outputPath, cSrc, 'utf8');
+    console.log(`✔ Kora-IR -> C99 Zero-Heap: ${outputPath} (${Buffer.byteLength(cSrc)} bytes)`);
+    return { ir, byteLength: Buffer.byteLength(cSrc) };
+  }
+  const pvm = emitPVMv2Bytecode(ir);
+  fs.writeFileSync(outputPath, JSON.stringify(pvm), 'utf8');
+  console.log(`✔ Kora-IR -> PVM v2 Bytecode: ${outputPath} (${pvm.bytecode.length} instrucciones)`);
+  return { ir, pvm };
+}
+
 if (require.main === module) {
   const args = process.argv.slice(2);
   if (args.length < 2) {
-    console.log('Uso: node tools/phasor_bundler.js <entrada.ph> <salida.html>');
+    console.log('Uso: node tools/phasor_bundler.js <entrada.ph> <salida.(html|wasm|c)> [--target=html|wasm|c99|pvm]');
     process.exit(1);
   }
-  bundlePhasor(args[0], args[1]);
+  const targetFlag = args.find(a => a.startsWith('--target='));
+  const target = targetFlag ? targetFlag.split('=')[1] : (args[1].endsWith('.wasm') ? 'wasm' : (args[1].endsWith('.c') ? 'c99' : 'html'));
+  if (target === 'html') {
+    bundlePhasor(args[0], args[1]);
+  } else {
+    compileKoraTarget(args[0], args[1], target);
+  }
 }
 
-module.exports = { bundlePhasor, resolveImports, compilePhasorToBytecode };
+module.exports = { bundlePhasor, compileKoraTarget, resolveImports, compilePhasorToBytecode };

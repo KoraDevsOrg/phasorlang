@@ -1,0 +1,2559 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Phasor Imaginación (.PHI) — Texto a Imagen HD y Video 3D Continuo en GPU</title>
+<style>
+  :root {
+    --bg: #080c14;
+    --panel: #101724;
+    --card: #151f30;
+    --border: #25344d;
+    --text: #e8eef8;
+    --muted: #93a4be;
+    --accent: #38bdf8;
+    --accent2: #a78bfa;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --danger: #f87171;
+  }
+  * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #334155 #080c14; }
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: #080c14; }
+  ::-webkit-scrollbar-thumb { background: #334155; border-radius: 6px; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  }
+  .app { display: grid; grid-template-columns: 350px 1fr; height: 100vh; overflow: hidden; }
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; height: auto; overflow: auto; }
+    .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+  }
+  .sidebar {
+    background: var(--panel); border-right: 1px solid var(--border);
+    padding: 13px; overflow-y: auto; display: flex; flex-direction: column; gap: 11px;
+  }
+  .brand { font-size: 15px; font-weight: 800; color: var(--accent); letter-spacing: 0.3px; }
+  .badge {
+    display: inline-block; margin-top: 5px; font-size: 11px; padding: 3px 9px; border-radius: 999px;
+    background: rgba(52,211,153,0.14); color: var(--ok); border: 1px solid rgba(52,211,153,0.35); font-weight: 600;
+  }
+  .section {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .section h3 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); }
+  textarea#storyInput {
+    width: 100%; min-height: 122px; resize: vertical; background: #0a101b; color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 9px;
+    font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; line-height: 1.45;
+  }
+  textarea#storyInput:focus { outline: none; border-color: var(--accent); }
+  select {
+    width: 100%; background: #0a101b; color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 7px 8px; font-size: 12.5px;
+  }
+  .btn {
+    background: #1e293b; color: var(--text); border: 1px solid #334155; border-radius: 8px;
+    padding: 8px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .btn:hover { background: #29364d; border-color: #475569; }
+  .btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  .btn.primary:hover { background: #0369a1; }
+  .btn.ok { background: #059669; border-color: #34d399; color: #fff; }
+  .btn.ok:hover { background: #047857; }
+  .btn.purple { background: #6d28d9; border-color: #a78bfa; color: #fff; }
+  .btn.danger { background: #991b1b; border-color: #f87171; color: #fff; }
+  .btn.sm { padding: 5px 8px; font-size: 11.5px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .hint { font-size: 11.5px; color: var(--muted); line-height: 1.38; }
+  .stat { background: #0b111e; border: 1px solid #1e293b; border-radius: 8px; padding: 6px 8px; }
+  .stat .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+  .stat .val { font-size: 13.5px; font-weight: 700; color: var(--accent); margin-top: 2px; font-family: ui-monospace, Consolas, monospace; }
+  .stat .val.ok { color: var(--ok); }
+
+  .stage {
+    display: grid; grid-template-rows: auto 1fr auto; height: 100vh; min-width: 0; overflow: hidden; background: #04070d;
+  }
+  @media (max-width: 860px) {
+    .stage { height: auto; grid-template-rows: auto 420px auto; }
+  }
+  .topbar {
+    background: #0d1421; border-bottom: 1px solid var(--border); padding: 8px 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .canvas-box { position: relative; width: 100%; height: 100%; min-width: 0; overflow: hidden; background: #000; }
+  canvas#glCanvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  canvas#glCanvas:active { cursor: grabbing; }
+  .subtitle-overlay {
+    position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+    max-width: min(92%, 720px); background: rgba(7, 11, 19, 0.68);
+    backdrop-filter: blur(6px); border: 1px solid rgba(56, 189, 248, 0.30);
+    border-radius: 10px; padding: 6px 13px; text-align: center; pointer-events: none;
+  }
+  .subtitle-text { font-size: 13.5px; font-weight: 600; color: #f8fafc; line-height: 1.32; }
+  .subtitle-tags { margin-top: 3px; font-size: 10.5px; color: var(--accent); font-family: ui-monospace, Consolas, monospace; }
+  .hud-corner {
+    position: absolute; top: 12px; right: 12px; background: rgba(7, 11, 19, 0.72);
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 6px 10px;
+    font-size: 11px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; pointer-events: none;
+  }
+
+  .timeline-bar {
+    background: var(--panel); border-top: 1px solid var(--border); padding: 10px 14px;
+    display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 100%; overflow: hidden;
+  }
+  .scrubber-row { display: flex; align-items: center; gap: 10px; }
+  input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+  .scenes-strip {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;
+  }
+  .scene-chip {
+    flex: 0 0 auto; max-width: 210px; background: #141d2e; border: 1px solid #263550;
+    border-radius: 8px; padding: 6px 9px; cursor: pointer; font-size: 11.5px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .scene-chip:hover { border-color: var(--accent); }
+  .scene-chip.active { background: #132b46; border-color: var(--accent); box-shadow: 0 0 0 1px rgba(56,189,248,0.35); }
+  .scene-chip .stitle { font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .scene-chip .smeta { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div>
+      <div class="brand">✨ PHASOR IMAGINACIÓN (.PHI)</div>
+      <span class="badge" id="gpuBadge">⚡ WebGL2 GPU · 128 B/frame</span>
+    </div>
+
+    <div class="section">
+      <h3>1. Guión, Idea o Documento OCR</h3>
+      <textarea id="storyInput">Amanecer dorado sobre las montañas con nieve y un bosque tranquilo junto a un faro cálido.
+
+En una ciudad futurista de ciencia, un átomo cuántico gira con chispas de energía limpia.
+
+Más allá del cielo nocturno, un planeta con anillos brilla bajo la aurora del cosmos infinito.
+
+Hola amigo, soy tu avatar Kora y estoy feliz de imaginar y crear mundos contigo en tiempo real.</textarea>
+      <div class="row">
+        <button class="btn primary" id="btnImagine" style="flex:1">✨ Imaginar y Reproducir</button>
+        <button class="btn sm" id="btnLoadTxt" title="Cargar archivo .txt o .md">📄 .TXT</button>
+        <input type="file" id="fileTxt" accept=".txt,.md" style="display:none" />
+      </div>
+      <div class="grid2">
+        <button class="btn sm" id="preStory">📖 Película (4 esc.)</button>
+        <button class="btn sm" id="preOcean">🌅 Océano + Faro</button>
+        <button class="btn sm" id="preScience">⚛️ Átomo CERN</button>
+        <button class="btn sm" id="prePeace">🕊️ Templo Luz</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>2. Narración y Voz Sincronizada</h3>
+      <select id="voiceMode">
+        <option value="tts">🗣️ Voz del Sistema (Español fluido)</option>
+        <option value="phv">🎙️ Mi Voz Aprendida (.PHV)</option>
+        <option value="silent">🔇 Solo Visual 3D + Subtítulos</option>
+      </select>
+      <div class="row">
+        <button class="btn sm" id="btnLoadPhv" style="flex:1">📂 Cargar mi_voz.phv</button>
+        <button class="btn danger sm" id="btnBargeIn">✋ Callar</button>
+        <input type="file" id="filePhv" accept=".phv" style="display:none" />
+      </div>
+      <div class="hint" id="voiceStatus">El Avatar mueve los labios y parpadea sincronizado con la narración.</div>
+    </div>
+
+    <div class="section">
+      <h3>3. Exportar Imagen HD, Video y .PHI</h3>
+      <div class="grid2">
+        <button class="btn ok sm" id="btnSnapHd">📸 Foto 1080p PNG</button>
+        <button class="btn purple sm" id="btnRecWebm">🎥 Grabar Video</button>
+        <button class="btn sm" id="btnExportPhi">💾 Guardar .PHI</button>
+        <button class="btn sm" id="btnImportPhi">📂 Abrir .PHI</button>
+      </div>
+      <input type="file" id="filePhi" accept=".phi" style="display:none" />
+      <div class="hint" id="exportHint">Sin archivos MP4 pesados: toda la película en .PHI pesa ~1 KB.</div>
+    </div>
+
+    <div class="section">
+      <h3>4. Telemetría Zero-Storage (GPU)</h3>
+      <div class="grid2">
+        <div class="stat"><div class="lbl">FPS GPU</div><div class="val ok" id="stFps">—</div></div>
+        <div class="stat"><div class="lbl">Peso .PHI</div><div class="val" id="stPhi">—</div></div>
+        <div class="stat"><div class="lbl">Payload GPU</div><div class="val">128 B</div></div>
+        <div class="stat"><div class="lbl">vs MP4 1080p</div><div class="val ok" id="stRatio">—</div></div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <div class="topbar">
+      <div class="row">
+        <button class="btn primary sm" id="btnPlayPause">⏸ Pausar</button>
+        <button class="btn sm" id="btnRestart">⏮ Reiniciar</button>
+        <button class="btn sm" id="btnResetCam">🎯 Centrar Cámara</button>
+      </div>
+      <div class="hint">Arrastra para orbitar el mundo 3D · Rueda para zoom · En pausa entra en <strong>0 Hz Green Idle</strong></div>
+    </div>
+
+    <div class="canvas-box">
+      <canvas id="glCanvas"></canvas>
+      <div class="hud-corner" id="hudCorner">Escena 1/4 · 0.0s / 24.0s</div>
+      <div class="subtitle-overlay">
+        <div class="subtitle-text" id="subText">Inicializando motor continuo GPU...</div>
+        <div class="subtitle-tags" id="subTags">—</div>
+      </div>
+    </div>
+
+    <div class="timeline-bar">
+      <div class="scrubber-row">
+        <span style="font-size:12px;font-family:ui-monospace,Consolas,monospace;color:var(--accent)" id="lblTime">00.0s</span>
+        <input type="range" id="timeSlider" min="0" max="1000" value="0" />
+        <span style="font-size:12px;font-family:ui-monospace,Consolas,monospace;color:var(--muted)" id="lblTotal">00.0s</span>
+      </div>
+      <div class="scenes-strip" id="scenesStrip"></div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ============================================================================
+// COMPILER/PHASOR_IMAGINATION_ENGINE.JS — Fase 14: Phasor Imaginación (.PHI)
+// Reinterpretación Semántica Texto / Documento -> Escenas 3D Continuas + Video
+// Narrado + Imágenes HD en GPU (WebGL2 SDF+PBR), 100% Offline y Zero-Storage.
+//
+// Invariantes:
+//   - Vector continuo de escena de 32 floats (128 bytes/frame hacia la GPU)
+//   - Interpolación Hermite continua entre escenas en 0.0 B Heap (Zero-GC)
+//   - Compositor GPU multi-elemento (5 entornos × 6 sujetos 3D × clima × hora)
+//   - Formato binario soberano `.PHI` ("PHI1") ~1-3 KB para una película completa
+// ============================================================================
+
+const PHI_STATE_DIM = 32;
+
+// Mapa explícito de índices del vector de escena uState[0..31]:
+//  0: terrainType     (0=Océano, 1=Montañas, 2=Desierto, 3=Ciudad Futurista, 4=Cosmos)
+//  1: subjectType     (0=Paisaje, 1=Avatar 3D, 2=Planeta+Anillos, 3=Átomo Cuántico, 4=Cristal/Templo, 5=Bosque/Faro)
+//  2: timeOfDay       (0=Amanecer, 0.28=Día, 0.62=Atardecer, 0.92=Noche/Cosmos)
+//  3: weatherType     (0=Despejado, 1=Lluvia, 2=Nieve/Luciérnagas, 3=Chispas Cuánticas)
+//  4: weatherAmount   (0..1)
+//  5: emotion         (-1=Reflexivo/Dramático, 0=Sereno, +1=Alegre/Luminoso)
+//  6: fogDensity      (0..1)
+//  7: cloudDensity    (0..1)
+//  8: sunElev         (-0.3..1.0)
+//  9: sunAzim         (-3.14..3.14)
+// 10: skyR            (0..1)
+// 11: skyG            (0..1)
+// 12: skyB            (0..1)
+// 13: horizonR        (0..1)
+// 14: horizonG        (0..1)
+// 15: horizonB        (0..1)
+// 16: accentR         (0..1)
+// 17: accentG         (0..1)
+// 18: accentB         (0..1)
+// 19: groundR         (0..1)
+// 20: groundG         (0..1)
+// 21: groundB         (0..1)
+// 22: camMode         (0=Órbita, 1=Vuelo/Travelling, 2=Primer Plano, 3=Grúa Ascendente)
+// 23: camDist         (2.2..9.5)
+// 24: camHeight       (0.4..4.2)
+// 25: camSpeed        (0.05..0.6)
+// 26: subjectScale    (0.6..1.5)
+// 27: waveAmp         (0.05..1.0)
+// 28: auroraAmount    (0..1)
+// 29: starDensity     (0..1)
+// 30: bloomGlow       (0.1..1.2)
+// 31: sceneProgress   (0..1, actualizado en tiempo real)
+
+function normalizeEs(str) {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function hasAny(normText, words) {
+  const padded = ' ' + normText.replace(/[^a-z0-9]+/g, ' ') + ' ';
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (w.length <= 3) {
+      if (padded.includes(' ' + w + ' ')) return true;
+    } else if (normText.includes(w)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Compila una oración o párrafo a un vector semántico continuo de 32 floats (128 B).
+ */
+function analyzeSceneSemantics(text, sceneIndex = 0) {
+  const norm = normalizeEs(text);
+  const padded = ' ' + norm.replace(/[^a-z0-9]+/g, ' ') + ' ';
+  const v = new Float32Array(PHI_STATE_DIM);
+
+  // ---- 1. Entorno / Terreno (terrainType: 0..4) por puntuación semántica ponderada ----
+  const tScores = [0, 0, 0, 0, 0]; // 0=Océano, 1=Montañas, 2=Desierto, 3=Ciudad, 4=Cosmos
+  const addScore = (idx, words, w = 2) => {
+    for (let i = 0; i < words.length; i++) {
+      const kw = words[i];
+      const hit = kw.length <= 3 ? padded.includes(' ' + kw + ' ') : norm.includes(kw);
+      if (hit) tScores[idx] += w;
+    }
+  };
+  addScore(0, ['oceano', 'mar', 'olas', 'ola', 'playa', 'isla', 'barco', 'navegar', 'costa', 'lago', 'horizonte marino'], 3);
+  addScore(0, ['agua', 'rio', 'faro'], 1);
+  addScore(1, ['montana', 'valle', 'cordillera', 'bosque', 'pradera', 'nieve', 'cumbre', 'naturaleza', 'sendero', 'camino'], 3);
+  addScore(1, ['arbol', 'campo', 'tierra'], 1);
+  addScore(2, ['desierto', 'duna', 'arena', 'sahara', 'oasis', 'piramide', 'caminante'], 3);
+  addScore(3, ['ciudad', 'edificio', 'torre', 'futurista', 'laboratorio', 'robot', 'metropolis', 'arquitectura', 'puente'], 3);
+  addScore(3, ['futuro', 'tecnologia', 'cyber', 'ingenieria', 'ciencia'], 1);
+  addScore(4, ['espacio', 'cosmos', 'universo', 'galaxia', 'planeta', 'saturno', 'supernova', 'nebulosa', 'astron'], 3);
+  addScore(4, ['estrella', 'orbita', 'gravedad', 'luna', 'avatar', 'kora'], 2);
+
+  let terrain = 1; // Montañas por defecto si no hay pista fuerte
+  let bestTScore = 0;
+  for (let i = 0; i < 5; i++) {
+    if (tScores[i] > bestTScore) { bestTScore = tScores[i]; terrain = i; }
+  }
+  if (bestTScore === 0 && hasAny(norm, ['hola', 'amigo', 'familia', 'habla', 'conversa', 'asistente', 'voz'])) {
+    terrain = 4;
+  }
+
+  // ---- 2. Sujeto Focal 3D (subjectType: 0..5) ----
+  let subject = 0; // Paisaje puro
+  if (hasAny(norm, ['avatar', 'asistente', 'kora', 'habla', 'conversa', 'rostro', 'mirada', 'sonrisa', 'companero', 'amigo', 'hermano', 'hija', 'persona', 'explica', 'saluda'])) {
+    subject = 1; // Avatar 3D expresivo
+  } else if (hasAny(norm, ['planeta', 'saturno', 'tierra', 'jupiter', 'marte', 'sistema solar', 'cosmos', 'luna', 'orbita celeste', 'mundo'])) {
+    subject = 2; // Planeta con anillos + luna
+  } else if (hasAny(norm, ['atomo', 'cuantic', 'particula', 'cern', 'energia', 'fisica', 'fasor', 'electr', 'proton', 'onda', 'ciencia', 'molecula', 'integral', 'matematica'])) {
+    subject = 3; // Átomo / Núcleo cuántico
+  } else if (hasAny(norm, ['cristal', 'templo', 'monumento', 'luz divina', 'esperanza', 'fe', 'paz', 'sabiduria', 'piramide', 'santuario', 'faro de luz', 'corazon', 'espiritu'])) {
+    subject = 4; // Templo / Cristal de luz
+  } else if (hasAny(norm, ['bosque', 'arbol', 'faro', 'torre', 'cabana', 'pinos', 'jardin', 'vida', 'semilla', 'hogar'])) {
+    subject = 5; // Bosque / Faro cálido
+  }
+
+  // ---- 3. Hora del día y Atmósfera (timeOfDay: 0..1) ----
+  let timeOfDay = 0.28; // Día claro por defecto
+  if (hasAny(norm, ['noche', 'nocturn', 'estrella', 'luna', 'oscuro', 'cosmos', 'espacio', 'galaxia', 'nebulosa', 'cuantic', 'misterio', 'sueno']) || terrain === 4) {
+    timeOfDay = 0.92;
+  } else if (hasAny(norm, ['amanecer', 'alba', 'manana', 'despertar', 'nuevo dia'])) {
+    timeOfDay = 0.06;
+  } else if (hasAny(norm, ['atardecer', 'ocaso', 'dorado', 'crepusculo', 'tarde', 'puesta de sol', 'calido'])) {
+    timeOfDay = 0.62;
+  } else if (terrain === 3) {
+    timeOfDay = 0.80; // Noche neón en ciudad futurista
+  }
+
+  // ---- 4. Clima y Partículas (weatherType: 0..3) ----
+  let weather = 0;
+  let weatherAmt = 0.15;
+  if (hasAny(norm, ['lluvia', 'tormenta', 'aguacero', 'gotas', 'tempestad', 'lloviendo'])) {
+    weather = 1; weatherAmt = 0.85;
+  } else if (hasAny(norm, ['nieve', 'nevando', 'invierno', 'frio', 'luciernaga', 'copos', 'brisa suave', 'magico'])) {
+    weather = 2; weatherAmt = 0.78;
+  } else if (hasAny(norm, ['cuantic', 'energia', 'chispas', 'particula', 'cosmos', 'estelar', 'fasor', 'estrella', 'avatar', 'cristal'])) {
+    weather = 3; weatherAmt = 0.72;
+  }
+
+  // ---- 5. Emoción (-1..+1) ----
+  let emotion = 0.25;
+  if (hasAny(norm, ['feliz', 'alegre', 'sonri', 'gratitud', 'amor', 'paz', 'esperanza', 'luz', 'hermoso', 'maravill', 'buen vivir', 'familia', 'recuerdo'])) {
+    emotion = 0.85;
+  } else if (hasAny(norm, ['triste', 'tormenta', 'miedo', 'peligro', 'sombra', 'guerra', 'problema', 'alerta', 'duda', 'crisis'])) {
+    emotion = -0.65;
+  } else if (hasAny(norm, ['ciencia', 'estudio', 'analisis', 'fisica', 'sereno', 'calma', 'reflexion'])) {
+    emotion = 0.15;
+  }
+
+  // ---- 6. Paleta Cromática Derivada Físicamente (Cielo, Horizonte, Acento, Suelo) ----
+  let skyR = 0.12, skyG = 0.34, skyB = 0.68;
+  let horR = 0.62, horG = 0.80, horB = 0.95;
+  let accR = 0.25, accG = 0.78, accB = 1.00;
+  let gndR = 0.18, gndG = 0.36, gndB = 0.24;
+  let sunElev = 0.48;
+  let aurora = 0.0;
+  let stars = 0.05;
+  let fog = 0.24;
+  let clouds = 0.45;
+
+  if (timeOfDay < 0.18) {
+    // Amanecer rosado-dorado
+    skyR = 0.22; skyG = 0.26; skyB = 0.56;
+    horR = 0.98; horG = 0.64; horB = 0.48;
+    accR = 1.00; accG = 0.76; accB = 0.42;
+    sunElev = 0.14; stars = 0.18; fog = 0.34;
+  } else if (timeOfDay < 0.48) {
+    // Mediodía cristalino
+    skyR = 0.10; skyG = 0.38; skyB = 0.78;
+    horR = 0.68; horG = 0.86; horB = 0.98;
+    accR = 0.30; accG = 0.82; accB = 1.00;
+    sunElev = 0.62; stars = 0.0; fog = 0.20;
+  } else if (timeOfDay < 0.76) {
+    // Atardecer dorado-carmín
+    skyR = 0.18; skyG = 0.14; skyB = 0.38;
+    horR = 1.00; horG = 0.48; horB = 0.22;
+    accR = 1.00; accG = 0.68; accB = 0.26;
+    sunElev = 0.10; stars = 0.22; fog = 0.32;
+  } else {
+    // Noche estrellada / cosmos / aurora
+    skyR = 0.02; skyG = 0.04; skyB = 0.11;
+    horR = 0.08; horG = 0.14; horB = 0.28;
+    accR = 0.36; accG = 0.84; accB = 1.00;
+    sunElev = -0.15; stars = 0.95; fog = 0.18; clouds = 0.22;
+    aurora = hasAny(norm, ['aurora', 'cuantic', 'avatar', 'cosmos', 'energia', 'noche', 'magico', 'esperanza']) ? 0.75 : 0.25;
+  }
+
+  // Personalización por terreno
+  if (terrain === 0) { gndR = 0.03; gndG = 0.20; gndB = 0.34; }      // Océano profundo
+  else if (terrain === 1) { gndR = 0.16; gndG = 0.30; gndB = 0.18; } // Montañas/Valle
+  else if (terrain === 2) { gndR = 0.76; gndG = 0.56; gndB = 0.30; } // Dunas doradas
+  else if (terrain === 3) { gndR = 0.10; gndG = 0.13; gndB = 0.20; accR = 0.20; accG = 0.88; accB = 1.0; } // Ciudad futurista
+  else if (terrain === 4) { gndR = 0.02; gndG = 0.03; gndB = 0.08; stars = 1.0; }
+
+  // Acentos cromáticos semánticos explícitos
+  if (hasAny(norm, ['rojo', 'fuego', 'pasion', 'lava', 'supernova', 'marte', 'corazon'])) {
+    accR = 1.0; accG = 0.34; accB = 0.26;
+  } else if (hasAny(norm, ['verde', 'bosque', 'esmeralda', 'ecolog', 'vida', 'planta', 'sostenible'])) {
+    accR = 0.25; accG = 0.92; accB = 0.55;
+  } else if (hasAny(norm, ['dorado', 'oro', 'sol', 'luz', 'alegria', 'calido'])) {
+    accR = 1.0; accG = 0.80; accB = 0.30;
+  } else if (hasAny(norm, ['violeta', 'morado', 'cuantic', 'nebulosa', 'cosmos', 'misterio'])) {
+    accR = 0.68; accG = 0.45; accB = 1.0;
+  }
+
+  if (weather === 1) { fog = Math.max(fog, 0.52); clouds = 0.85; skyR *= 0.65; skyG *= 0.70; skyB *= 0.78; }
+
+  // ---- 7. Cámara Cinematográfica (encuadre amplio sin recortar bordes ni tapar boca) ----
+  let camMode = sceneIndex % 4;
+  let camDist = 6.2;
+  let camHeight = 1.6;
+  let camSpeed = 0.20;
+  let subjScale = 1.0;
+  if (subject === 1) { camMode = 2; camDist = 4.35; camHeight = 0.35; camSpeed = 0.14; }      // Retrato Avatar bien encuadrado
+  else if (subject === 2) { camMode = 0; camDist = 6.1; camHeight = 1.1; camSpeed = 0.18; }  // Planeta + anillos completos
+  else if (subject === 3) { camMode = 0; camDist = 5.1; camHeight = 0.8; camSpeed = 0.26; }  // Átomo cuántico completo
+  else if (subject === 4) { camMode = 3; camDist = 6.0; camHeight = 1.1; camSpeed = 0.20; }  // Cristal/Templo completo
+  else if (subject === 5) { camMode = 0; camDist = 5.6; camHeight = 1.2; camSpeed = 0.16; }  // Bosque / Faro completo
+  else if (terrain === 0 || terrain === 1 || terrain === 2) { camMode = 1; camDist = 6.2; camHeight = 1.9; }
+
+  v[0] = terrain;
+  v[1] = subject;
+  v[2] = timeOfDay;
+  v[3] = weather;
+  v[4] = weatherAmt;
+  v[5] = emotion;
+  v[6] = fog;
+  v[7] = clouds;
+  v[8] = sunElev;
+  v[9] = -0.65 + (sceneIndex % 3) * 0.45;
+  v[10] = skyR; v[11] = skyG; v[12] = skyB;
+  v[13] = horR; v[14] = horG; v[15] = horB;
+  v[16] = accR; v[17] = accG; v[18] = accB;
+  v[19] = gndR; v[20] = gndG; v[21] = gndB;
+  v[22] = camMode;
+  v[23] = camDist;
+  v[24] = camHeight;
+  v[25] = camSpeed;
+  v[26] = subjScale;
+  v[27] = terrain === 0 ? (weather === 1 ? 0.75 : 0.38) : 0.15;
+  v[28] = aurora;
+  v[29] = stars;
+  v[30] = (subject === 3 || subject === 4 || terrain === 3) ? 0.92 : 0.48;
+  v[31] = 0.0;
+
+  const TERRAIN_NAMES = ['Océano PBR', 'Montañas FBM', 'Desierto Dunas', 'Ciudad Futurista', 'Cosmos Estelar'];
+  const SUBJECT_NAMES = ['Paisaje Puro', 'Avatar 3D Vivo', 'Planeta + Anillos', 'Átomo Cuántico', 'Cristal de Luz', 'Bosque / Faro'];
+  const TIME_NAME = timeOfDay < 0.18 ? 'Amanecer' : (timeOfDay < 0.48 ? 'Día' : (timeOfDay < 0.76 ? 'Atardecer' : 'Noche'));
+  const WEATHER_NAMES = ['Despejado', 'Lluvia', 'Nieve / Luciérnagas', 'Chispas Cuánticas'];
+
+  return {
+    vector: v,
+    tags: {
+      terrain: TERRAIN_NAMES[terrain],
+      subject: SUBJECT_NAMES[subject],
+      timeOfDay: TIME_NAME,
+      weather: WEATHER_NAMES[weather],
+      emotion: emotion > 0.4 ? 'Luminoso / Alegre' : (emotion < -0.2 ? 'Dramático / Reflexivo' : 'Sereno / Científico')
+    }
+  };
+}
+
+/**
+ * Divide un guión, cuento o documento OCR en una línea de tiempo continua multi-escena.
+ */
+function compileStoryToTimeline(rawText, title = 'Historia Phasor') {
+  const clean = String(rawText || '').replace(/\r/g, '').trim();
+  if (!clean) {
+    return compileStoryToTimeline('Avatar futurista saludando con alegría bajo una aurora estelar.', title);
+  }
+
+  // Dividir primero por saltos de párrafo o separador "---"; si es un bloque largo, dividir por frases
+  let chunks = clean
+    .split(/\n\s*\n+|\n---+\n|\n+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  if (chunks.length === 1 && chunks[0].length > 135) {
+    const sentences = chunks[0].match(/[^.!?]+[.!?]+|[^.!?]+$/g);
+    if (sentences && sentences.length > 1) {
+      chunks = sentences.map(s => s.trim()).filter(Boolean);
+    }
+  }
+
+  // Limitar a 16 escenas para ultra-compacidad y claridad
+  if (chunks.length > 16) chunks = chunks.slice(0, 16);
+
+  const scenes = [];
+  let cursorSec = 0;
+  for (let i = 0; i < chunks.length; i++) {
+    const text = chunks[i];
+    const words = text.split(/\s+/).filter(Boolean).length;
+    const durationSec = Number(Math.max(3.8, Math.min(10.5, 1.8 + words * 0.42)).toFixed(2));
+    const sem = analyzeSceneSemantics(text, i);
+    scenes.push({
+      index: i,
+      text,
+      startSec: Number(cursorSec.toFixed(2)),
+      durationSec,
+      vector: sem.vector,
+      tags: sem.tags
+    });
+    cursorSec += durationSec;
+  }
+
+  return {
+    title,
+    totalDurationSec: Number(cursorSec.toFixed(2)),
+    scenes
+  };
+}
+
+/**
+ * Director Continuo Zero-GC: evalúa el estado de 32 floats en cualquier instante `t`
+ * con transiciones Hermite suaves (0.0 B Heap por frame!).
+ */
+class ImaginationDirectorZeroGC {
+  constructor() {
+    this.timeline = null;
+    this.sceneVectors = null; // Float32Array plano contiguo [numScenes * 32]
+    this.sceneStarts = null;  // Float32Array [numScenes]
+    this.sceneDurs = null;    // Float32Array [numScenes]
+    this.numScenes = 0;
+    this.totalDuration = 1.0;
+    this.currentState = new Float32Array(PHI_STATE_DIM);
+    this.meta = new Float32Array(2); // [0]=activeSceneIdx, [1]=blendWeight (0 B Heap!)
+    this.activeSceneIdx = 0;
+  }
+
+  get blendWeight() {
+    return this.meta[1];
+  }
+
+  loadTimeline(timeline) {
+    this.timeline = timeline;
+    const n = timeline.scenes.length;
+    this.numScenes = n;
+    this.totalDuration = Math.max(0.5, timeline.totalDurationSec);
+    this.sceneVectors = new Float32Array(n * PHI_STATE_DIM);
+    this.sceneStarts = new Float32Array(n);
+    this.sceneDurs = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const sc = timeline.scenes[i];
+      this.sceneVectors.set(sc.vector, i * PHI_STATE_DIM);
+      this.sceneStarts[i] = sc.startSec;
+      this.sceneDurs[i] = sc.durationSec;
+    }
+    this.evaluateAtTimeZeroGC(0.0);
+  }
+
+  /**
+   * Evalúa el estado continuo de 32 floats en el instante `tSec` (segundos continuos).
+   */
+  evaluateAtTimeZeroGC(tSec) {
+    return this.evaluateAtMsZeroGC((tSec * 1000.0) | 0);
+  }
+
+  /**
+   * Evalúa el estado continuo de 32 floats en el instante `tMs` (entero SMI en ms -> 0.0 B Heap!).
+   * Hace morphing continuo de colores, luz, cámara, clima y emoción entre escenas.
+   */
+  evaluateAtMsZeroGC(tMs) {
+    const n = this.numScenes;
+    if (n <= 0) return 0;
+    let t = (tMs | 0) * 0.001;
+    if (t < 0) t = 0;
+    if (t >= this.totalDuration) t = this.totalDuration - 1e-4;
+
+    // Encontrar escena activa
+    let idx = 0;
+    for (let i = 0; i < n; i++) {
+      if (t >= this.sceneStarts[i]) idx = i;
+      else break;
+    }
+    this.activeSceneIdx = idx;
+
+    const start = this.sceneStarts[idx];
+    const dur = Math.max(0.5, this.sceneDurs[idx]);
+    const localT = t - start;
+    const progress = localT / dur;
+
+    // Ventana de transición cinematográfica suave (último 0.9s hacia la siguiente escena)
+    const fadeSec = Math.min(0.95, dur * 0.25);
+    const out = this.currentState;
+    const vecs = this.sceneVectors;
+    const offA = idx * PHI_STATE_DIM;
+
+    if (idx + 1 < n && localT > dur - fadeSec) {
+      const u = (localT - (dur - fadeSec)) / fadeSec;
+      const w = u * u * (3.0 - 2.0 * u); // Hermite smoothstep
+      this.meta[0] = idx;
+      this.meta[1] = w;
+      const offB = (idx + 1) * PHI_STATE_DIM;
+      for (let k = 0; k < PHI_STATE_DIM; k++) {
+        // Los selectores discretos (terreno 0, sujeto 1, clima 3, camMode 22) hacen switch limpio en w>=0.5
+        if (k === 0 || k === 1 || k === 3 || k === 22) {
+          out[k] = w < 0.5 ? vecs[offA + k] : vecs[offB + k];
+        } else {
+          out[k] = vecs[offA + k] * (1.0 - w) + vecs[offB + k] * w;
+        }
+      }
+      // Suavizar fog/bloom durante el corte de escena (campana parabólica sin trig -> 0.0 B Heap)
+      const transitionMist = 4.0 * w * (1.0 - w);
+      out[6] = Math.min(1.0, out[6] + transitionMist * 0.42);
+      out[30] = out[30] + transitionMist * 0.35;
+    } else {
+      this.meta[0] = idx;
+      this.meta[1] = 0.0;
+      for (let k = 0; k < PHI_STATE_DIM; k++) out[k] = vecs[offA + k];
+    }
+    out[31] = progress;
+    return idx;
+  }
+}
+
+// ---- Serialización Binaria Soberana `.PHI` ("PHI1") ----
+function exportPhiBinary(timeline) {
+  const enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+  const toBytes = (s) => enc ? enc.encode(s) : Buffer.from(s, 'utf8');
+
+  const titleBytes = toBytes(timeline.title || 'Historia');
+  const sceneTextBytes = timeline.scenes.map(sc => toBytes(sc.text));
+
+  let totalBytes = 12 + 2 + titleBytes.length; // Magic(4)+Ver(2)+Dim(2)+Count(4) + titleLen(2)+title
+  for (let i = 0; i < timeline.scenes.length; i++) {
+    // duration(f32=4) + vector(32 * int16 = 64 B!) + textLen(u16=2) + textBytes
+    totalBytes += 4 + PHI_STATE_DIM * 2 + 2 + sceneTextBytes[i].length;
+  }
+
+  const buf = new Uint8Array(totalBytes);
+  const view = new DataView(buf.buffer);
+  buf[0] = 80; buf[1] = 72; buf[2] = 73; buf[3] = 49; // "PHI1"
+  view.setUint16(4, 1, true);
+  view.setUint16(6, PHI_STATE_DIM, true);
+  view.setUint32(8, timeline.scenes.length, true);
+
+  let off = 12;
+  view.setUint16(off, titleBytes.length, true); off += 2;
+  buf.set(titleBytes, off); off += titleBytes.length;
+
+  for (let i = 0; i < timeline.scenes.length; i++) {
+    const sc = timeline.scenes[i];
+    view.setFloat32(off, sc.durationSec, true); off += 4;
+    for (let k = 0; k < PHI_STATE_DIM; k++) {
+      // Escala fija 1000x en Int16 (precisión 0.001, rango [-32.7, +32.7])
+      const q = Math.max(-32767, Math.min(32767, Math.round(sc.vector[k] * 1000)));
+      view.setInt16(off, q, true); off += 2;
+    }
+    const tb = sceneTextBytes[i];
+    view.setUint16(off, tb.length, true); off += 2;
+    buf.set(tb, off); off += tb.length;
+  }
+  return buf;
+}
+
+function importPhiBinary(uint8) {
+  const dec = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
+  const fromBytes = (arr) => dec ? dec.decode(arr) : Buffer.from(arr).toString('utf8');
+
+  const view = new DataView(uint8.buffer, uint8.byteOffset, uint8.byteLength);
+  if (uint8[0] !== 80 || uint8[1] !== 72 || uint8[2] !== 73 || uint8[3] !== 49) {
+    throw new Error('Archivo inválido: se esperaba cabecera soberana PHI1 (.phi)');
+  }
+  const dim = view.getUint16(6, true);
+  const count = view.getUint32(8, true);
+  if (dim !== PHI_STATE_DIM) throw new Error(`Dimensión incompatible: ${dim}`);
+
+  let off = 12;
+  const titleLen = view.getUint16(off, true); off += 2;
+  const title = fromBytes(uint8.subarray(off, off + titleLen)); off += titleLen;
+
+  const TERRAIN_NAMES = ['Océano PBR', 'Montañas FBM', 'Desierto Dunas', 'Ciudad Futurista', 'Cosmos Estelar'];
+  const SUBJECT_NAMES = ['Paisaje Puro', 'Avatar 3D Vivo', 'Planeta + Anillos', 'Átomo Cuántico', 'Cristal de Luz', 'Bosque / Faro'];
+  const WEATHER_NAMES = ['Despejado', 'Lluvia', 'Nieve / Luciérnagas', 'Chispas Cuánticas'];
+
+  const scenes = [];
+  let cursor = 0;
+  for (let i = 0; i < count; i++) {
+    const durationSec = Number(view.getFloat32(off, true).toFixed(2)); off += 4;
+    const vec = new Float32Array(PHI_STATE_DIM);
+    for (let k = 0; k < PHI_STATE_DIM; k++) {
+      vec[k] = view.getInt16(off, true) / 1000.0; off += 2;
+    }
+    const tLen = view.getUint16(off, true); off += 2;
+    const text = fromBytes(uint8.subarray(off, off + tLen)); off += tLen;
+    const td = vec[2];
+    scenes.push({
+      index: i,
+      text,
+      startSec: Number(cursor.toFixed(2)),
+      durationSec,
+      vector: vec,
+      tags: {
+        terrain: TERRAIN_NAMES[Math.round(vec[0])] || 'Escena',
+        subject: SUBJECT_NAMES[Math.round(vec[1])] || 'Sujeto',
+        timeOfDay: td < 0.18 ? 'Amanecer' : (td < 0.48 ? 'Día' : (td < 0.76 ? 'Atardecer' : 'Noche')),
+        weather: WEATHER_NAMES[Math.round(vec[3])] || 'Despejado',
+        emotion: vec[5] > 0.4 ? 'Luminoso / Alegre' : (vec[5] < -0.2 ? 'Dramático' : 'Sereno')
+      }
+    });
+    cursor += durationSec;
+  }
+
+  return { title, totalDurationSec: Number(cursor.toFixed(2)), scenes };
+}
+
+// ---- Shader Composicional WebGL2 (GLSL ES 3.00) — Mundos 3D SDF + PBR ----
+function emitImaginationGlsl300() {
+  return `#version 300 es
+precision highp float;
+
+out vec4 fragColor;
+uniform vec2 uRes;
+uniform float uTime;
+uniform vec2 uOrbit;      // (yaw, pitch) interactivo del usuario
+uniform float uZoom;
+uniform float uVoiceAmp;  // 0..1 amplitud de voz viva
+uniform float uMouthOpen; // 0..1 apertura labial sincronizada
+uniform float uState[32]; // 128 B exactos de estado continuo Phasor!
+
+// ---- Utilidades Matemáticas y Ruido Continuo ----
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float noise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i);
+  float b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0));
+  float d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float fbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+  for (int i = 0; i < 4; i++) {
+    v += a * noise2(p);
+    p = rot * p * 2.02 + vec2(17.3, 9.2);
+    a *= 0.5;
+  }
+  return v;
+}
+
+mat2 rot2(float a) {
+  float c = cos(a), s = sin(a);
+  return mat2(c, -s, s, c);
+}
+
+float smin(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+float sdSphere(vec3 p, float r) { return length(p) - r; }
+float sdBox(vec3 p, vec3 b) {
+  vec3 q = abs(p) - b;
+  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+}
+float sdTorus(vec3 p, vec2 t) {
+  vec2 q = vec2(length(p.xz) - t.x, p.y);
+  return length(q) - t.y;
+}
+float sdCapsule(vec3 p, vec3 a, vec3 b, float r) {
+  vec3 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+float sdOctahedron(vec3 p, float s) {
+  p = abs(p);
+  return (p.x + p.y + p.z - s) * 0.57735027;
+}
+
+// ---- Terreno Continuo (0=Océano, 1=Montañas, 2=Desierto, 3=Ciudad, 4=Cosmos) ----
+float terrainHeight(vec2 xz, int terrainType) {
+  if (terrainType == 0) {
+    // Océano con olas suaves multicapa
+    float amp = uState[27];
+    float w1 = sin(xz.x * 1.1 + uTime * 1.35) * cos(xz.y * 0.9 - uTime * 1.05);
+    float w2 = sin((xz.x + xz.y) * 2.1 - uTime * 2.0) * 0.35;
+    float w3 = (noise2(xz * 1.6 + uTime * 0.45) - 0.5) * 0.5;
+    return -0.65 + (w1 + w2 + w3) * amp * 0.24;
+  } else if (terrainType == 1) {
+    // Montañas alpinas + valle central despejado
+    float valley = smoothstep(0.6, 5.5, abs(xz.x));
+    float h = fbm(xz * 0.24) * 3.1 + fbm(xz * 0.72) * 0.45;
+    return -1.15 + h * (0.28 + 0.85 * valley);
+  } else if (terrainType == 2) {
+    // Dunas doradas esculpidas por el viento
+    float d1 = sin(xz.x * 0.55 + sin(xz.y * 0.35) * 1.5) * 0.55;
+    float d2 = fbm(xz * 0.28) * 1.15;
+    return -1.0 + d1 + d2;
+  } else if (terrainType == 3) {
+    // Piso reflectante urbano + bloques de edificios SDF
+    vec2 cell = floor(xz * 0.42);
+    vec2 local = fract(xz * 0.42) - 0.5;
+    float rnd = hash21(cell);
+    float road = smoothstep(0.30, 0.36, max(abs(local.x), abs(local.y)));
+    float centerClear = smoothstep(2.2, 4.2, length(xz));
+    float bH = (0.8 + rnd * 3.2) * (1.0 - road) * centerClear;
+    return -1.05 + bH;
+  }
+  return -100.0; // Cosmos sin suelo
+}
+
+// ---- Sujeto Focal 3D Compuesto (devuelve vec2(dist, matId)) ----
+// matId: 1=Terreno, 2=Piel/Cuerpo Avatar, 3=Ojos/Emisivo, 4=Planeta, 5=Anillos, 6=Cristal/Acento, 7=Faro/Madera
+vec2 mapSubject(vec3 p, int subjType) {
+  vec2 res = vec2(1e5, 0.0);
+  if (subjType == 0) return res;
+
+  float sc = max(0.5, uState[26]);
+  vec3 q = p / sc;
+
+  if (subjType == 1) {
+    // AVATAR 3D EXPRESIVO (cabeza orgánica, cuello, hombros, cejas, ojos con parpadeo, boca labial, halo)
+    vec3 hp = q - vec3(0.0, 0.35 + sin(uTime * 1.6) * 0.03, 0.0);
+    float headYaw = sin(uTime * 0.75) * 0.16;
+    float headPitch = sin(uTime * 1.1) * 0.06 + uVoiceAmp * 0.06;
+    hp.xz *= rot2(headYaw);
+    hp.yz *= rot2(headPitch);
+
+    // Cabeza + mentón estilizado + cuello + hombros
+    float skull = sdSphere(hp * vec3(1.06, 0.92, 1.02), 0.72);
+    float jaw = sdSphere((hp - vec3(0.0, -0.22, 0.12)) * vec3(1.18, 1.05, 1.1), 0.48);
+    float head = smin(skull, jaw, 0.22);
+    float neck = sdCapsule(q, vec3(0.0, -0.58, -0.02), vec3(0.0, -0.15, 0.0), 0.21);
+    float shoulders = sdCapsule(q, vec3(-0.78, -0.88, -0.04), vec3(0.78, -0.88, -0.04), 0.34);
+    float body = smin(head, smin(neck, shoulders, 0.18), 0.14);
+
+    // Boca reactiva a uMouthOpen y emoción
+    float emo = uState[5];
+    float mouthH = 0.025 + uMouthOpen * 0.095;
+    vec3 mp = hp - vec3(0.0, -0.25 - emo * 0.02, 0.62);
+    mp.y += emo * 0.12 * mp.x * mp.x; // Sonrisa cuando emoción > 0!
+    float mouthCut = sdBox(mp, vec3(0.16, mouthH, 0.12)) - 0.02;
+    body = max(body, -mouthCut);
+
+    // Ojos luminosos con parpadeo periódico suave
+    float blinkCycle = fract(uTime * 0.26);
+    float blink = 1.0 - smoothstep(0.93, 0.96, blinkCycle) * (1.0 - smoothstep(0.96, 0.99, blinkCycle));
+    vec3 ep = vec3(abs(hp.x) - 0.23, hp.y - 0.06, hp.z - 0.61);
+    float eye = sdSphere(ep * vec3(1.0, 1.0 / max(0.18, blink), 1.6), 0.095);
+
+    // Cejas expresivas (arco amigable/alegre cuando emo > 0!)
+    vec3 bp = vec3(abs(hp.x) - 0.23, hp.y - 0.24 - max(0.0, emo) * 0.03, hp.z - 0.62);
+    bp.xy *= rot2(emo * 0.18);
+    float brow = sdBox(bp, vec3(0.11, 0.016, 0.03)) - 0.01;
+
+    // Anillo orbital cuántico elevado sobre la coronilla (nunca cruza la boca!)
+    vec3 rp = q - vec3(0.0, 0.92, -0.10);
+    rp.xy *= rot2(0.18);
+    rp.yz *= rot2(0.28);
+    rp.xz *= rot2(uTime * 0.55);
+    float halo = sdTorus(rp, vec2(0.92, 0.022));
+
+    res = vec2(body * sc, 2.0);
+    if (eye * sc < res.x) res = vec2(eye * sc, 3.0);
+    if (brow * sc < res.x) res = vec2(brow * sc, 3.0);
+    if (halo * sc < res.x) res = vec2(halo * sc, 6.0);
+    return res;
+  }
+
+  if (subjType == 2) {
+    // PLANETA CÓSMICO CON ANILLOS INCLINADOS + LUNA EN ÓRBITA
+    vec3 pp = q - vec3(0.0, 0.45, 0.0);
+    float planet = sdSphere(pp, 1.05);
+
+    vec3 rp = pp;
+    rp.xy *= rot2(0.38);
+    rp.yz *= rot2(0.28);
+    float ringD = max(abs(rp.y) - 0.016, max(length(rp.xz) - 2.15, 1.38 - length(rp.xz)));
+
+    vec3 moonPos = vec3(cos(uTime * 0.65) * 2.45, 0.5 + sin(uTime * 0.65) * 0.4, sin(uTime * 0.65) * 2.45);
+    float moon = sdSphere(pp - moonPos, 0.24);
+
+    res = vec2(planet * sc, 4.0);
+    if (ringD * sc < res.x) res = vec2(ringD * sc, 5.0);
+    if (moon * sc < res.x) res = vec2(moon * sc, 2.0);
+    return res;
+  }
+
+  if (subjType == 3) {
+    // ÁTOMO / NÚCLEO CUÁNTICO CON 3 ÓRBITAS DE FASORES + ELECTRONES EN MOVIMIENTO
+    vec3 ap = q - vec3(0.0, 0.45, 0.0);
+    float core = sdSphere(ap, 0.34 + 0.03 * sin(uTime * 4.0));
+    core = smin(core, sdSphere(ap - vec3(0.22, 0.12, 0.1), 0.22), 0.12);
+    core = smin(core, sdSphere(ap - vec3(-0.2, -0.14, -0.12), 0.22), 0.12);
+
+    float orbits = 1e5;
+    float electrons = 1e5;
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      vec3 op = ap;
+      op.xy *= rot2(fi * 1.047 + 0.35);
+      op.yz *= rot2(0.55 + fi * 0.35);
+      orbits = min(orbits, sdTorus(op, vec2(1.32, 0.022)));
+      float ang = uTime * (1.8 + fi * 0.45) + fi * 2.1;
+      vec3 ePos = vec3(cos(ang) * 1.32, 0.0, sin(ang) * 1.32);
+      electrons = min(electrons, sdSphere(op - ePos, 0.11));
+    }
+    res = vec2(core * sc, 6.0);
+    if (orbits * sc < res.x) res = vec2(orbits * sc, 3.0);
+    if (electrons * sc < res.x) res = vec2(electrons * sc, 3.0);
+    return res;
+  }
+
+  if (subjType == 4) {
+    // CRISTAL FLOTANTE DE LUZ + ANILLOS ARQUITECTÓNICOS DE TEMPLO
+    vec3 cp = q - vec3(0.0, 0.65 + sin(uTime * 1.4) * 0.12, 0.0);
+    cp.xz *= rot2(uTime * 0.55);
+    float crystal = sdOctahedron(cp * vec3(1.15, 0.68, 1.15), 0.92);
+    float baseRing = sdTorus(q - vec3(0.0, -0.55, 0.0), vec2(1.35, 0.09));
+    float topHalo = sdTorus(q - vec3(0.0, 1.55, 0.0), vec2(0.75, 0.03));
+    res = vec2(crystal * sc, 6.0);
+    if (baseRing * sc < res.x) res = vec2(baseRing * sc, 2.0);
+    if (topHalo * sc < res.x) res = vec2(topHalo * sc, 3.0);
+    return res;
+  }
+
+  // subjType == 5: BOSQUE / FARO DE LUZ CÁLIDO (en océano usa islote rocoso en vez de pinos en el agua!)
+  vec3 fp = q - vec3(0.0, -0.15, 0.0);
+  float tower = sdCapsule(fp, vec3(0.0, -0.8, 0.0), vec3(0.0, 1.25, 0.0), 0.26);
+  float lantern = sdSphere(fp - vec3(0.0, 1.45, 0.0), 0.25);
+  int tTypeSubj = int(floor(uState[0] + 0.5));
+  float extra = 1e5;
+  if (tTypeSubj == 0) {
+    // Islote rocoso sólido bajo el faro sobre el mar
+    extra = sdSphere((fp - vec3(0.0, -0.95, 0.0)) * vec3(0.75, 1.8, 0.75), 0.85);
+  } else {
+    // Siluetas de pinos alrededor en tierra firme
+    for (int i = 0; i < 4; i++) {
+      float a = float(i) * 1.57 + 0.6;
+      vec3 tp = fp - vec3(cos(a) * 1.85, -0.35, sin(a) * 1.85);
+      float trunk = sdCapsule(tp, vec3(0.0, -0.6, 0.0), vec3(0.0, 0.4, 0.0), 0.08);
+      float crown = sdOctahedron((tp - vec3(0.0, 0.55, 0.0)) * vec3(1.2, 0.75, 1.2), 0.55);
+      extra = min(extra, min(trunk, crown));
+    }
+  }
+  res = vec2(tower * sc, 2.0);
+  if (lantern * sc < res.x) res = vec2(lantern * sc, 3.0);
+  if (extra * sc < res.x) res = vec2(extra * sc, 7.0);
+  return res;
+}
+
+vec2 mapScene(vec3 p, int terrainType, int subjType) {
+  vec2 res = vec2(1e5, 0.0);
+  if (terrainType != 4) {
+    float th = terrainHeight(p.xz, terrainType);
+    res = vec2((p.y - th) * 0.68, 1.0);
+  }
+  vec2 subj = mapSubject(p, subjType);
+  if (subj.x < res.x) res = subj;
+  return res;
+}
+
+vec3 calcNormal(vec3 p, int terrainType, int subjType) {
+  vec2 e = vec2(0.004, 0.0);
+  float d = mapScene(p, terrainType, subjType).x;
+  return normalize(vec3(
+    mapScene(p + e.xyy, terrainType, subjType).x - d,
+    mapScene(p + e.yxy, terrainType, subjType).x - d,
+    mapScene(p + e.yyx, terrainType, subjType).x - d
+  ));
+}
+
+// ---- Cielo Atmosférico, Sol, Nubes FBM, Estrellas y Aurora ----
+vec3 renderSky(vec3 rd, vec3 sunDir) {
+  vec3 skyCol = vec3(uState[10], uState[11], uState[12]);
+  vec3 horCol = vec3(uState[13], uState[14], uState[15]);
+  vec3 accCol = vec3(uState[16], uState[17], uState[18]);
+
+  float hGrad = pow(1.0 - max(rd.y, 0.0), 3.0);
+  vec3 col = mix(skyCol, horCol, hGrad);
+
+  // Sol + dispersión Mie
+  float sunAmt = max(dot(rd, sunDir), 0.0);
+  col += horCol * pow(sunAmt, 10.0) * 0.45;
+  if (uState[8] > -0.05) {
+    col += vec3(1.0, 0.94, 0.80) * smoothstep(0.9975, 0.9994, sunAmt) * 2.2;
+  }
+
+  // Nubes FBM suaves en bóveda celeste
+  float clouds = uState[7];
+  if (rd.y > 0.03 && clouds > 0.05) {
+    vec2 cuv = rd.xz / (rd.y + 0.18) * 1.4 + vec2(uTime * 0.035, uTime * 0.015);
+    float cVal = smoothstep(0.45, 0.82, fbm(cuv));
+    vec3 cCol = mix(horCol * 0.95, vec3(1.0), 0.35 + 0.4 * pow(sunAmt, 4.0));
+    col = mix(col, cCol, cVal * clouds * smoothstep(0.03, 0.25, rd.y) * 0.72);
+  }
+
+  // Campo de estrellas circulares nítidas
+  float starDens = uState[29];
+  if (starDens > 0.05 && rd.y > -0.25) {
+    vec2 suv = vec2(atan(rd.z, rd.x) * 28.0, asin(clamp(rd.y, -1.0, 1.0)) * 28.0);
+    vec2 cell = floor(suv);
+    vec2 f = fract(suv) - 0.5;
+    float rnd = hash21(cell);
+    if (rnd > 1.0 - 0.14 * starDens) {
+      float d = length(f - (vec2(hash21(cell + 7.1), hash21(cell + 19.3)) - 0.5) * 0.65);
+      float twinkle = 0.7 + 0.3 * sin(uTime * 3.0 + rnd * 50.0);
+      float star = smoothstep(0.11, 0.01, d) * twinkle * starDens;
+      col += mix(vec3(0.85, 0.92, 1.0), accCol, 0.35) * star * 1.3;
+    }
+  }
+
+  // Aurora boreal / nebulosa cuántica
+  float aurora = uState[28];
+  if (aurora > 0.05 && rd.y > 0.02) {
+    vec2 auv = rd.xz / (rd.y + 0.35) * 1.6;
+    float wave = sin(auv.x * 2.2 + uTime * 0.45 + fbm(auv * 1.5) * 3.0);
+    float band = smoothstep(0.55, 0.98, 1.0 - abs(wave)) * smoothstep(0.02, 0.38, rd.y) * smoothstep(0.95, 0.35, rd.y);
+    col += mix(accCol, vec3(0.2, 0.95, 0.68), 0.45) * band * aurora * 0.75;
+  }
+
+  return col;
+}
+
+// ---- Efecto Climático en Pantalla (Lluvia / Nieve / Chispas Cuánticas) ----
+vec3 applyWeather(vec3 col, vec2 uv, int wType, float wAmt, vec3 accCol) {
+  if (wType == 0 || wAmt < 0.05) return col;
+  if (wType == 1) {
+    // Lluvia inclinada continua
+    vec2 ruv = uv * vec2(26.0, 7.5);
+    ruv.x += ruv.y * 0.25;
+    ruv.y += uTime * 9.5;
+    vec2 cell = floor(ruv);
+    vec2 f = fract(ruv) - 0.5;
+    float rnd = hash21(cell);
+    if (rnd > 0.72) {
+      float streak = smoothstep(0.08, 0.01, abs(f.x)) * smoothstep(0.45, 0.0, abs(f.y));
+      col += vec3(0.65, 0.78, 0.92) * streak * wAmt * 0.35;
+    }
+  } else {
+    // Nieve (wType==2) o Chispas cuánticas / luciérnagas (wType==3)
+    vec2 puv = uv * 12.0;
+    puv.y += (wType == 2 ? uTime * 0.85 : -uTime * 0.45);
+    puv.x += sin(uTime * 0.9 + puv.y * 0.8) * 0.35;
+    vec2 cell = floor(puv);
+    vec2 f = fract(puv) - 0.5;
+    float rnd = hash21(cell);
+    if (rnd > 0.78) {
+      float d = length(f - (vec2(hash21(cell + 3.1), hash21(cell + 11.7)) - 0.5) * 0.55);
+      float glow = smoothstep(0.14, 0.02, d) * (0.65 + 0.35 * sin(uTime * 4.0 + rnd * 25.0));
+      vec3 pCol = (wType == 2) ? vec3(0.95, 0.97, 1.0) : mix(accCol, vec3(1.0, 0.88, 0.55), 0.35);
+      col += pCol * glow * wAmt * 0.85;
+    }
+  }
+  return col;
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
+  int terrainType = int(floor(uState[0] + 0.5));
+  int subjType = int(floor(uState[1] + 0.5));
+  int wType = int(floor(uState[3] + 0.5));
+  int camMode = int(floor(uState[22] + 0.5));
+
+  vec3 accCol = vec3(uState[16], uState[17], uState[18]);
+  vec3 gndCol = vec3(uState[19], uState[20], uState[21]);
+  vec3 horCol = vec3(uState[13], uState[14], uState[15]);
+
+  // Cámara cinematográfica continua
+  float camDist = max(2.0, uState[23] * uZoom);
+  float camH = uState[24];
+  float camSpd = uState[25];
+  float yaw = uOrbit.x + (camMode == 0 ? uTime * camSpd : (camMode == 2 ? sin(uTime * 0.35) * 0.25 : 0.0));
+  float pitch = clamp(uOrbit.y, -0.55, 0.65);
+
+  vec3 target = vec3(0.0, subjType > 0 ? 0.05 : -0.1, 0.0);
+  vec3 ro;
+  if (camMode == 1 && subjType == 0) {
+    // Vuelo panorámico hacia adelante
+    ro = vec3(sin(uTime * 0.22) * 1.4, camH, -uTime * 1.15);
+    target = ro + vec3(sin(yaw) * 2.5, -0.35 + pitch * 1.5, -3.5);
+  } else if (camMode == 3) {
+    // Grúa cinematográfica ascendente
+    float lift = sin(uState[31] * 3.14159) * 0.85;
+    ro = vec3(sin(yaw) * camDist, camH + lift + pitch * 2.2, cos(yaw) * camDist);
+  } else {
+    ro = vec3(sin(yaw) * camDist, camH + pitch * 2.5, cos(yaw) * camDist);
+  }
+
+  vec3 fw = normalize(target - ro);
+  vec3 rt = normalize(cross(vec3(0.0, 1.0, 0.0), fw));
+  vec3 up = cross(fw, rt);
+  vec3 rd = normalize(fw * 1.55 + rt * uv.x + up * uv.y);
+
+  float sunElev = uState[8];
+  float sunAzim = uState[9];
+  vec3 sunDir = normalize(vec3(cos(sunAzim) * cos(sunElev), max(0.08, sunElev), sin(sunAzim) * cos(sunElev)));
+
+  vec3 sky = renderSky(rd, sunDir);
+  vec3 col = sky;
+
+  // Raymarching SDF + PBR
+  float t = 0.0;
+  float matId = 0.0;
+  bool hit = false;
+  for (int i = 0; i < 64; i++) {
+    vec3 p = ro + rd * t;
+    vec2 d = mapScene(p, terrainType, subjType);
+    if (d.x < 0.004 * (1.0 + t * 0.12)) {
+      hit = true;
+      matId = d.y;
+      break;
+    }
+    t += max(0.025, d.x * 0.92);
+    if (t > 42.0) break;
+  }
+
+  if (hit) {
+    vec3 p = ro + rd * t;
+    vec3 n = calcNormal(p, terrainType, subjType);
+    float diff = max(dot(n, sunDir), 0.0);
+    float amb = 0.22 + 0.28 * max(n.y, 0.0);
+    vec3 halfV = normalize(sunDir - rd);
+    float spec = pow(max(dot(n, halfV), 0.0), 42.0);
+    float fresnel = pow(1.0 - max(dot(n, -rd), 0.0), 4.0);
+
+    vec3 albedo = gndCol;
+    vec3 emissive = vec3(0.0);
+    float specStr = 0.28;
+
+    if (matId < 1.5) {
+      // TERRENO
+      if (terrainType == 0) {
+        // Océano PBR con reflejo del cielo
+        vec3 refl = renderSky(reflect(rd, n), sunDir);
+        albedo = mix(gndCol, refl, 0.35 + 0.60 * fresnel);
+        specStr = 1.15;
+      } else if (terrainType == 1) {
+        // Montañas con roca + nieve por altura y pendiente
+        float snow = smoothstep(0.55, 1.35, p.y) * smoothstep(0.45, 0.78, n.y);
+        float rock = smoothstep(0.25, 0.65, 1.0 - n.y);
+        albedo = mix(gndCol, vec3(0.32, 0.30, 0.28), rock);
+        albedo = mix(albedo, vec3(0.92, 0.95, 0.99), snow);
+      } else if (terrainType == 3) {
+        // Ciudad futurista con ventanas luminosas procedurales
+        float isWall = step(0.2, 1.0 - abs(n.y));
+        vec2 win = fract(vec2(p.x + p.z, p.y) * 3.8);
+        float lit = step(0.35, win.x) * step(win.x, 0.75) * step(0.30, win.y) * step(win.y, 0.70) * step(0.45, hash21(floor(vec2(p.x + p.z, p.y) * 3.8)));
+        albedo = gndCol * (0.7 + 0.3 * n.y);
+        emissive = accCol * isWall * lit * 0.95;
+        specStr = 0.75;
+      }
+    } else if (matId < 2.5) {
+      // Cuerpo Avatar / Faro / Luna (cerámica orgánica con dispersión suave)
+      albedo = mix(vec3(0.76, 0.80, 0.90), accCol, 0.16);
+      emissive = accCol * fresnel * (0.35 + uVoiceAmp * 0.65);
+      specStr = 0.55;
+    } else if (matId < 3.5) {
+      // Ojos / Emisivos / Linterna / Electrones
+      albedo = vec3(1.0);
+      emissive = mix(accCol, vec3(1.0, 0.96, 0.88), 0.55) * (1.2 + uVoiceAmp * 0.9);
+    } else if (matId < 4.5) {
+      // Planeta con bandas atmosféricas continuas sin costura vertical (coordenadas 3D)
+      float angT = uTime * 0.14;
+      vec2 rotXZ = p.xz * rot2(angT);
+      float band = fbm(vec2(p.y * 4.2 + sin(rotXZ.x * 1.8) * 0.35, rotXZ.x * 1.3 + rotXZ.y * 1.1));
+      albedo = mix(vec3(0.12, 0.32, 0.64), mix(accCol, vec3(0.94, 0.74, 0.50), 0.52), band);
+      emissive = accCol * fresnel * 0.90;
+      specStr = 0.45;
+    } else if (matId < 5.5) {
+      // Anillos planetarios con surcos concéntricos
+      float r = length(p.xz);
+      float rings = 0.6 + 0.4 * sin(r * 24.0);
+      albedo = mix(vec3(0.78, 0.70, 0.58), accCol, 0.22) * rings;
+      specStr = 0.4;
+    } else if (matId < 6.5) {
+      // Cristal / Núcleo Cuántico / Halo
+      albedo = mix(accCol, vec3(0.9, 0.96, 1.0), 0.35);
+      emissive = accCol * (0.45 + 0.75 * fresnel + uState[30] * 0.35);
+      specStr = 1.25;
+    } else {
+      // Bosque / Pinos
+      albedo = vec3(0.10, 0.28, 0.16);
+      specStr = 0.15;
+    }
+
+    vec3 lightCol = mix(horCol, vec3(1.0, 0.97, 0.92), 0.65);
+    col = albedo * (amb * mix(sky, vec3(0.55), 0.45) + diff * lightCol * 1.15)
+        + lightCol * spec * specStr
+        + emissive;
+
+    // Niebla atmosférica continua (distancia)
+    float fogAmt = 1.0 - exp(-t * (0.022 + uState[6] * 0.055));
+    col = mix(col, sky, clamp(fogAmt, 0.0, 0.96));
+  }
+
+  // Clima & Partículas en tiempo real
+  col = applyWeather(col, uv, wType, uState[4], accCol);
+
+  // ACES Filmic Tone Mapping + Corrección Gamma + Viñeta sutil
+  col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+  col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+  float vig = 1.0 - dot(uv * 0.52, uv * 0.52);
+  col *= clamp(vig, 0.68, 1.0);
+
+  fragColor = vec4(col, 1.0);
+}
+`;
+}
+
+const exported = {
+  PHI_STATE_DIM,
+  analyzeSceneSemantics,
+  compileStoryToTimeline,
+  ImaginationDirectorZeroGC,
+  exportPhiBinary,
+  importPhiBinary,
+  emitImaginationGlsl300
+};
+
+
+// ============================================================================
+// COMPILER/PHASOR_VOICE_ENGINE.JS — Motor de Aprendizaje de Voz Phasor (.PHV)
+// PhasorLang v2 / Kora-IR [Fase 12: Enseñar a Hablar a Kora Como a un Niño]
+//
+// Capacidades 100% soberanas (0 dependencias, Zero-GC en rutas críticas):
+//   1. Análisis Acústico Real de Micrófono:
+//      - Recorte automático de silencios (VAD por energía RMS + fade suave).
+//      - Estimación de tono fundamental F0 (Hz) por autocorrelación normalizada.
+//      - Espectro de Fasores (magnitud |X(f)|, fase y centroide espectral) Zero-GC.
+//   2. Compresión IMA-ADPCM 4-bit (`PHV1`):
+//      - 8x menor que Float32 (una sílaba a 16 kHz ocupa solo ~2 KB!).
+//   3. Silabificador Fonético del Español + Buscador Inteligente de Unidades:
+//      - Prioriza palabras completas aprendidas -> sílabas exactas -> sílabas
+//        fonéticamente más cercanas -> vocales aprendidas.
+//   4. Síntesis Concatenativa + Modulador de Tono TD-PSOLA:
+//      - Empalma unidades humanas con crossfade Hann (0 clics) y modula el tono
+//        F0 preservando la duración para generar los 5 roles (Amigo, Hermano,
+//        Hija, Turista, Científico) a partir de tu propia voz real aprendida!
+// ============================================================================
+
+// ---- Tablas estándar IMA-ADPCM 4-bit (Zero-GC, estáticas) ----
+const ADPCM_INDEX_TABLE = new Int8Array([
+  -1, -1, -1, -1, 2, 4, 6, 8,
+  -1, -1, -1, -1, 2, 4, 6, 8
+]);
+const ADPCM_STEP_TABLE = new Int16Array([
+  7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31,
+  34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143,
+  157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658,
+  724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024,
+  3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899,
+  15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767
+]);
+
+/**
+ * Codifica audio Float32 [-1..1] a IMA-ADPCM 4-bit (2 muestras por byte, Zero-GC).
+ * Retorna la cantidad de bytes escritos en `outU8`.
+ */
+function encodeAdpcm4ZeroGC(pcmF32, nSamples, outU8) {
+  let predictor = 0;
+  let stepIdx = 0;
+  let byteIdx = 0;
+
+  for (let i = 0; i < nSamples; i++) {
+    let v = pcmF32[i];
+    if (v > 1.0) v = 1.0;
+    else if (v < -1.0) v = -1.0;
+    const scaled = v * 32767.0;
+    const s = (scaled >= 0 ? (scaled + 0.5) : (scaled - 0.5)) | 0;
+    let diff = s - predictor;
+    let code = 0;
+    if (diff < 0) { code = 8; diff = -diff; }
+    let step = ADPCM_STEP_TABLE[stepIdx];
+    let delta = step >> 3;
+    if (diff >= step) { code |= 4; diff -= step; delta += step; }
+    step >>= 1;
+    if (diff >= step) { code |= 2; diff -= step; delta += step; }
+    step >>= 1;
+    if (diff >= step) { code |= 1; delta += step; }
+
+    predictor += (code & 8) ? -delta : delta;
+    if (predictor > 32767) predictor = 32767;
+    else if (predictor < -32768) predictor = -32768;
+
+    stepIdx += ADPCM_INDEX_TABLE[code];
+    if (stepIdx < 0) stepIdx = 0;
+    else if (stepIdx > 88) stepIdx = 88;
+
+    if ((i & 1) === 0) {
+      outU8[byteIdx] = code & 0x0F;
+    } else {
+      outU8[byteIdx] |= (code & 0x0F) << 4;
+      byteIdx++;
+    }
+  }
+  return (nSamples + 1) >> 1;
+}
+
+/**
+ * Decodifica IMA-ADPCM 4-bit a Float32 [-1..1] (Zero-GC).
+ */
+function decodeAdpcm4ZeroGC(inU8, nSamples, outF32) {
+  let predictor = 0;
+  let stepIdx = 0;
+  const inv32768 = 1.0 / 32768.0;
+
+  for (let i = 0; i < nSamples; i++) {
+    const byte = inU8[i >> 1];
+    const code = (i & 1) === 0 ? (byte & 0x0F) : ((byte >> 4) & 0x0F);
+    let step = ADPCM_STEP_TABLE[stepIdx];
+    let delta = step >> 3;
+    if (code & 4) delta += step;
+    if (code & 2) delta += step >> 1;
+    if (code & 1) delta += step >> 2;
+
+    predictor += (code & 8) ? -delta : delta;
+    if (predictor > 32767) predictor = 32767;
+    else if (predictor < -32768) predictor = -32768;
+
+    stepIdx += ADPCM_INDEX_TABLE[code];
+    if (stepIdx < 0) stepIdx = 0;
+    else if (stepIdx > 88) stepIdx = 88;
+
+    outF32[i] = predictor * inv32768;
+  }
+}
+
+// ---- Analizador Acústico & Espectral de Fasores Zero-GC ----
+class PhasorAudioAnalyzerZeroGC {
+  constructor(fftSize = 256) {
+    this.fftSize = fftSize;
+    this.half = fftSize >> 1;
+    this.hann = new Float32Array(fftSize);
+    this.cosTab = new Float32Array(this.half * fftSize);
+    this.sinTab = new Float32Array(this.half * fftSize);
+    const twoPi = 2 * Math.PI;
+    for (let n = 0; n < fftSize; n++) {
+      this.hann[n] = 0.5 * (1 - Math.cos((twoPi * n) / (fftSize - 1)));
+    }
+    // Tabla de fasores e^{-i 2πkn/N} precalculada (0 Math.cos/sin en tiempo real!)
+    for (let k = 0; k < this.half; k++) {
+      const base = k * fftSize;
+      for (let n = 0; n < fftSize; n++) {
+        const ang = (twoPi * k * n) / fftSize;
+        this.cosTab[base + n] = Math.cos(ang);
+        this.sinTab[base + n] = -Math.sin(ang);
+      }
+    }
+    this.lastCentroid = 0.0;
+  }
+
+  /**
+   * Calcula espectro de fasores (magnitud y fase en `magOut`/`phaseOut`) con 0.0 B Heap
+   * (firma -> void para evitar boxing HeapNumber en V8; guarda centroide en `this.lastCentroid`).
+   */
+  computePhasorSpectrumZeroGC(pcm, startOffset, magOut, phaseOut) {
+    const N = this.fftSize;
+    const H = this.half;
+    const hann = this.hann;
+    const cTab = this.cosTab;
+    const sTab = this.sinTab;
+    let sumMag = 0;
+    let weighted = 0;
+
+    for (let k = 0; k < H; k++) {
+      let re = 0.0, im = 0.0;
+      const base = k * N;
+      for (let n = 0; n < N; n++) {
+        const idx = startOffset + n;
+        const x = (idx < pcm.length ? pcm[idx] : 0.0) * hann[n];
+        re += x * cTab[base + n];
+        im += x * sTab[base + n];
+      }
+      const mag = Math.sqrt(re * re + im * im) / (N * 0.5);
+      magOut[k] = mag;
+      if (phaseOut) phaseOut[k] = Math.atan2(im, re);
+      sumMag += mag;
+      weighted += k * mag;
+    }
+    this.lastCentroid = sumMag > 1e-8 ? (weighted / (sumMag * H)) : 0.0;
+  }
+
+  /**
+   * Estima frecuencia fundamental F0 (Hz) por autocorrelación normalizada en la región
+   * más energética del clip (rango humano 75..380 Hz) con detección del PRIMER pico
+   * dominante (evita errores de subarmónicos F0/2 y F0/3).
+   */
+  estimatePitchF0(pcm, sampleRate = 16000) {
+    const len = pcm.length;
+    if (len < 256) return 140;
+    const winLen = Math.min(1024, len);
+    let bestStart = 0;
+    let bestE = -1;
+    const step = Math.max(64, winLen >> 2);
+    for (let s = 0; s + winLen <= len; s += step) {
+      let e = 0;
+      for (let i = 0; i < winLen; i++) e += pcm[s + i] * pcm[s + i];
+      if (e > bestE) { bestE = e; bestStart = s; }
+    }
+    if (bestE < 1e-5) return 140;
+
+    const minLag = Math.max(16, Math.floor(sampleRate / 380));
+    const maxLag = Math.min(winLen >> 1, Math.floor(sampleRate / 75));
+    const corrs = new Float32Array(maxLag + 1);
+    let maxCorr = -1;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      let num = 0, d1 = 0, d2 = 0;
+      const count = winLen - lag;
+      for (let i = 0; i < count; i++) {
+        const a = pcm[bestStart + i];
+        const b = pcm[bestStart + i + lag];
+        num += a * b;
+        d1 += a * a;
+        d2 += b * b;
+      }
+      const c = num / (Math.sqrt(d1 * d2) + 1e-9);
+      corrs[lag] = c;
+      if (c > maxCorr) maxCorr = c;
+    }
+    if (maxCorr < 0.35) return 140;
+
+    // Regla McLeod/YIN: elegir el PRIMER pico local >= 0.88 * maxCorr (fundamental real, no subarmónico!)
+    const threshold = maxCorr * 0.88;
+    let bestLag = minLag;
+    for (let lag = minLag + 1; lag < maxLag; lag++) {
+      if (corrs[lag] >= threshold && corrs[lag] >= corrs[lag - 1] && corrs[lag] >= corrs[lag + 1]) {
+        bestLag = lag;
+        break;
+      }
+    }
+    return Number((sampleRate / bestLag).toFixed(1));
+  }
+
+  /**
+   * Recorta silencios iniciales y finales (VAD por RMS), remuestrea a 16 kHz,
+   * normaliza volumen a -3 dB y aplica fade-in/out de 6 ms sin clics.
+   */
+  trimAndNormalize(pcmIn, srcSampleRate, targetSampleRate = 16000) {
+    // 1. Remuestrear linealmente a targetSampleRate (16 kHz)
+    let pcm;
+    if (srcSampleRate === targetSampleRate) {
+      pcm = pcmIn;
+    } else {
+      const ratio = srcSampleRate / targetSampleRate;
+      const outLen = Math.max(1, Math.floor(pcmIn.length / ratio));
+      pcm = new Float32Array(outLen);
+      for (let i = 0; i < outLen; i++) {
+        const pos = i * ratio;
+        const i0 = Math.floor(pos);
+        const i1 = Math.min(pcmIn.length - 1, i0 + 1);
+        const frac = pos - i0;
+        pcm[i] = pcmIn[i0] * (1 - frac) + pcmIn[i1] * frac;
+      }
+    }
+
+    // 2. Calcular pico y umbral adaptativo VAD
+    let peak = 0;
+    for (let i = 0; i < pcm.length; i++) {
+      const a = Math.abs(pcm[i]);
+      if (a > peak) peak = a;
+    }
+    if (peak < 0.008) {
+      return { pcm: new Float32Array(0), rms: 0, peak: 0, durationMs: 0 };
+    }
+
+    const frameSize = Math.floor(targetSampleRate * 0.01); // 10 ms = 160 muestras
+    const thresh = Math.max(0.012, peak * 0.075);
+    let startIdx = 0;
+    let endIdx = pcm.length;
+
+    for (let i = 0; i + frameSize <= pcm.length; i += frameSize) {
+      let rms = 0;
+      for (let j = 0; j < frameSize; j++) rms += pcm[i + j] * pcm[i + j];
+      rms = Math.sqrt(rms / frameSize);
+      if (rms >= thresh) {
+        startIdx = Math.max(0, i - frameSize);
+        break;
+      }
+    }
+    for (let i = pcm.length - frameSize; i >= startIdx; i -= frameSize) {
+      let rms = 0;
+      for (let j = 0; j < frameSize; j++) rms += pcm[i + j] * pcm[i + j];
+      rms = Math.sqrt(rms / frameSize);
+      if (rms >= thresh) {
+        endIdx = Math.min(pcm.length, i + frameSize * 2);
+        break;
+      }
+    }
+
+    const trimmedLen = Math.max(0, endIdx - startIdx);
+    if (trimmedLen < 320) return { pcm: new Float32Array(0), rms: 0, peak: 0, durationMs: 0 };
+
+    const out = new Float32Array(trimmedLen);
+    // Normalizar a pico ~0.78 y eliminar DC offset
+    let mean = 0;
+    for (let i = 0; i < trimmedLen; i++) mean += pcm[startIdx + i];
+    mean /= trimmedLen;
+
+    let maxAbs = 0;
+    for (let i = 0; i < trimmedLen; i++) {
+      const v = pcm[startIdx + i] - mean;
+      out[i] = v;
+      const a = Math.abs(v);
+      if (a > maxAbs) maxAbs = a;
+    }
+    const gain = maxAbs > 1e-6 ? (0.78 / maxAbs) : 1.0;
+    let sumSq = 0;
+    for (let i = 0; i < trimmedLen; i++) {
+      out[i] *= gain;
+      sumSq += out[i] * out[i];
+    }
+
+    // Fade-in / fade-out coseno suave de 6 ms (96 muestras a 16 kHz)
+    const fade = Math.min(96, trimmedLen >> 2);
+    for (let i = 0; i < fade; i++) {
+      const w = 0.5 * (1 - Math.cos((Math.PI * i) / fade));
+      out[i] *= w;
+      out[trimmedLen - 1 - i] *= w;
+    }
+
+    return {
+      pcm: out,
+      rms: Number(Math.sqrt(sumSq / trimmedLen).toFixed(4)),
+      peak: 0.78,
+      durationMs: Math.round((trimmedLen * 1000) / targetSampleRate)
+    };
+  }
+}
+
+// ---- Silabificador Fonético del Español (Preserva acentos á,é,í,ó,ú, ü y ñ!) ----
+const VOWELS = new Set(['a', 'e', 'i', 'o', 'u', 'á', 'é', 'í', 'ó', 'ú', 'ü']);
+const STRESSED_VOWELS = new Set(['á', 'é', 'í', 'ó', 'ú']);
+const WEAK_VOWELS = new Set(['i', 'u', 'ü']); // í y ú acentuadas rompen diptongo (hiato: dí-a, pa-ís!)
+const INSEPARABLE_CLUSTERS = new Set([
+  'bl', 'br', 'cl', 'cr', 'dr', 'fl', 'fr', 'gl', 'gr', 'pl', 'pr', 'tr', 'ch', 'll', 'rr'
+]);
+
+function stripAccentsKeepEnye(s) {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/á/g, 'a').replace(/é/g, 'e').replace(/í/g, 'i')
+    .replace(/ó/g, 'o').replace(/ú/g, 'u').replace(/ü/g, 'u');
+}
+
+function normalizeSpanishWord(w, keepAccents = true) {
+  const raw = String(w || '').trim().toLowerCase();
+  // Permitir entrenar símbolos prosódicos explícitos: coma ",", punto ".", pregunta "?"
+  if (raw === ',' || raw === '.' || raw === '?' || raw === '!') return raw;
+  const clean = raw
+    .replace(/[^a-záéíóúüñ]/g, '');
+  return keepAccents ? clean : stripAccentsKeepEnye(clean);
+}
+
+function hasWrittenAccent(syl) {
+  for (let i = 0; i < syl.length; i++) {
+    if (STRESSED_VOWELS.has(syl[i])) return true;
+  }
+  return false;
+}
+
+function syllabifySpanishWord(rawWord) {
+  const w = normalizeSpanishWord(rawWord, true);
+  if (!w) return [];
+  if (w === ',' || w === '.' || w === '?' || w === '!') return [w];
+  if (w.length <= 2) return [w];
+
+  const syls = [];
+  let cur = '';
+  let i = 0;
+  const n = w.length;
+
+  while (i < n) {
+    while (i < n && !VOWELS.has(w[i])) {
+      cur += w[i++];
+    }
+    if (i >= n) {
+      if (syls.length > 0) syls[syls.length - 1] += cur;
+      else if (cur) syls.push(cur);
+      break;
+    }
+    cur += w[i++];
+    while (i < n && VOWELS.has(w[i])) {
+      const prev = cur[cur.length - 1];
+      const next = w[i];
+      // Diptongo solo si hay vocal cerrada NO acentuada (i/u/ü); í/ú tónicas forman hiato!
+      if (WEAK_VOWELS.has(prev) || WEAK_VOWELS.has(next)) {
+        cur += w[i++];
+      } else {
+        break;
+      }
+    }
+
+    let cStart = i;
+    while (i < n && !VOWELS.has(w[i])) i++;
+    const cLen = i - cStart;
+
+    if (i >= n) {
+      cur += w.slice(cStart, i);
+      syls.push(cur);
+      break;
+    }
+    if (cLen === 0) {
+      syls.push(cur);
+      cur = '';
+    } else if (cLen === 1) {
+      syls.push(cur);
+      cur = w[cStart];
+    } else if (cLen === 2) {
+      const pair = w.slice(cStart, cStart + 2);
+      if (INSEPARABLE_CLUSTERS.has(pair)) {
+        syls.push(cur);
+        cur = pair;
+      } else {
+        cur += w[cStart];
+        syls.push(cur);
+        cur = w[cStart + 1];
+      }
+    } else {
+      const lastTwo = w.slice(i - 2, i);
+      if (INSEPARABLE_CLUSTERS.has(lastTwo)) {
+        cur += w.slice(cStart, i - 2);
+        syls.push(cur);
+        cur = lastTwo;
+      } else {
+        cur += w.slice(cStart, i - 1);
+        syls.push(cur);
+        cur = w[i - 1];
+      }
+    }
+  }
+  return syls.filter(Boolean);
+}
+
+// ---- Modulador de Tono WSOLA + Resampling Armónico (Cambia Pitch F0 exacto preservando duración!) ----
+/**
+ * Cambia el tono exactamente por `pitchFactor` (ej. 0.84 Hermano, 1.32 Hija)
+ * preservando la duración (`1 / rateFactor`):
+ *   1. Estiramiento temporal sincronizado por correlación (WSOLA) en factor `pitchFactor / rateFactor`
+ *      para mantener el tono original y ajustar duración.
+ *   2. Remuestreo lineal por `pitchFactor` -> desplaza exactamente F0 a `F0 * pitchFactor`
+ *      devolviendo la duración natural deseada sin clics ni zumbido!
+ */
+function pitchShiftOLA(pcm, sampleRate, f0Hz, pitchFactor = 1.0, rateFactor = 1.0) {
+  const pf = Math.max(0.65, Math.min(1.6, pitchFactor));
+  const rf = Math.max(0.6, Math.min(1.8, rateFactor));
+  if (Math.abs(pf - 1.0) < 0.02 && Math.abs(rf - 1.0) < 0.02) {
+    return pcm;
+  }
+  const inLen = pcm.length;
+  const stretch = pf / rf;
+  const stretchedLen = Math.max(256, Math.floor(inLen * stretch));
+  const stretched = new Float32Array(stretchedLen);
+  const weight = new Float32Array(stretchedLen);
+
+  // Ventana de ~24 ms (múltiplo del periodo fundamental para continuidad de fase)
+  const period = Math.max(48, Math.min(220, Math.round(sampleRate / Math.max(75, Math.min(340, f0Hz || 140)))));
+  const winLen = Math.min(inLen, Math.max(256, period * 3));
+  const synHop = Math.max(64, winLen >> 1);
+  const hann = new Float32Array(winLen);
+  for (let i = 0; i < winLen; i++) {
+    hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (winLen - 1)));
+  }
+
+  for (let outPos = 0; outPos < stretchedLen; outPos += synHop) {
+    const targetIn = Math.floor((outPos / stretchedLen) * Math.max(1, inLen - winLen));
+    // Micro-ajuste WSOLA (±period/2) para alinear la fase con el bloque previo y evitar cancelaciones
+    let bestIn = targetIn;
+    if (outPos > 0 && targetIn + winLen < inLen) {
+      let bestScore = -1e30;
+      const search = Math.min(period >> 1, 48);
+      const lo = Math.max(0, targetIn - search);
+      const hi = Math.min(inLen - winLen, targetIn + search);
+      const cmpLen = Math.min(64, stretchedLen - outPos);
+      for (let cand = lo; cand <= hi; cand += 4) {
+        let dot = 0;
+        for (let k = 0; k < cmpLen; k++) dot += stretched[outPos + k] * pcm[cand + k];
+        if (dot > bestScore) { bestScore = dot; bestIn = cand; }
+      }
+    }
+    for (let j = 0; j < winLen; j++) {
+      const oIdx = outPos + j;
+      if (oIdx < stretchedLen && bestIn + j < inLen) {
+        const w = hann[j];
+        stretched[oIdx] += pcm[bestIn + j] * w;
+        weight[oIdx] += w;
+      }
+    }
+  }
+  for (let i = 0; i < stretchedLen; i++) {
+    if (weight[i] > 1e-4) stretched[i] /= weight[i];
+  }
+
+  // Paso 2: Remuestrear por `pf` -> cambia el pitch F0 exactamente por `pf`!
+  const finalLen = Math.max(160, Math.floor(stretchedLen / pf));
+  const out = new Float32Array(finalLen);
+  for (let i = 0; i < finalLen; i++) {
+    const pos = i * pf;
+    const i0 = Math.floor(pos);
+    const i1 = Math.min(stretchedLen - 1, i0 + 1);
+    const frac = pos - i0;
+    out[i] = stretched[i0] * (1 - frac) + stretched[i1] * frac;
+  }
+  return out;
+}
+
+// ---- Currículum Progresivo "Enseñar Como a un Niño" (Con acentos tónicos, ñ y pausas , .) ----
+const VOICE_CURRICULUM = [
+  // Nivel 1: Vocales suaves + Vocales tónicas con acento (á, é, í, ó, ú)
+  { key: 'a', level: 1, hint: 'Vocal suave: "a" (como en "casa")' },
+  { key: 'e', level: 1, hint: 'Vocal suave: "e" (como en "mesa")' },
+  { key: 'i', level: 1, hint: 'Vocal suave: "i" (como en "vida")' },
+  { key: 'o', level: 1, hint: 'Vocal suave: "o" (como en "sol")' },
+  { key: 'u', level: 1, hint: 'Vocal suave: "u" (como en "luz")' },
+  { key: 'á', level: 1, hint: 'Vocal TÓNICA fuerte con acento: "¡á!" (como en "mamá")' },
+  { key: 'é', level: 1, hint: 'Vocal TÓNICA fuerte con acento: "¡é!" (como en "café")' },
+  { key: 'í', level: 1, hint: 'Vocal TÓNICA fuerte con acento: "¡í!" (como en "sí")' },
+  { key: 'ó', level: 1, hint: 'Vocal TÓNICA fuerte con acento: "¡ó!" (como en "corazón")' },
+  { key: 'ú', level: 1, hint: 'Vocal TÓNICA fuerte con acento: "¡ú!" (como en "tú")' },
+  // Nivel 2: Pausas/Respiración (,) + Palabras cotidianas con acento real y ñ
+  { key: ',', level: 2, hint: 'Respiración breve de coma ",": haz un suspiro/pausa corta natural (0.2s)' },
+  { key: 'hola', level: 2, hint: 'Saluda natural: "hola"' },
+  { key: 'amigo', level: 2, hint: 'Di con calidez: "amigo"' },
+  { key: 'bien', level: 2, hint: 'Di natural: "bien"' },
+  { key: 'gracias', level: 2, hint: 'Di con gratitud: "gracias"' },
+  { key: 'sí', level: 2, hint: 'Di afirmativo con acento: "sí"' },
+  { key: 'no', level: 2, hint: 'Di sereno: "no"' },
+  { key: 'cómo', level: 2, hint: 'Con acento de pregunta: "cómo"' },
+  { key: 'estás', level: 2, hint: 'Con acento tónico al final: "estás"' },
+  { key: 'hoy', level: 2, hint: 'Di natural: "hoy"' },
+  { key: 'kora', level: 2, hint: 'Di su nombre: "Kora"' },
+  { key: 'mamá', level: 2, hint: 'Con acento tónico: "mamá"' },
+  { key: 'papá', level: 2, hint: 'Con acento tónico: "papá"' },
+  { key: 'mañana', level: 2, hint: 'Con ñ clara: "mañana"' },
+  // Nivel 3: Sílabas esenciales del español (incluyendo ñ)
+  { key: 'la', level: 3, hint: 'Sílaba corta: "la"' },
+  { key: 'el', level: 3, hint: 'Sílaba corta: "el"' },
+  { key: 'de', level: 3, hint: 'Sílaba corta: "de"' },
+  { key: 'en', level: 3, hint: 'Sílaba corta: "en"' },
+  { key: 'que', level: 3, hint: 'Sílaba corta: "que"' },
+  { key: 'es', level: 3, hint: 'Sílaba corta: "es"' },
+  { key: 'ma', level: 3, hint: 'Sílaba: "ma"' },
+  { key: 'me', level: 3, hint: 'Sílaba: "me"' },
+  { key: 'mi', level: 3, hint: 'Sílaba: "mi"' },
+  { key: 'mo', level: 3, hint: 'Sílaba: "mo"' },
+  { key: 'pa', level: 3, hint: 'Sílaba: "pa"' },
+  { key: 'pe', level: 3, hint: 'Sílaba: "pe"' },
+  { key: 'po', level: 3, hint: 'Sílaba: "po"' },
+  { key: 'sa', level: 3, hint: 'Sílaba: "sa"' },
+  { key: 'se', level: 3, hint: 'Sílaba: "se"' },
+  { key: 'so', level: 3, hint: 'Sílaba: "so"' },
+  { key: 'ta', level: 3, hint: 'Sílaba: "ta"' },
+  { key: 'te', level: 3, hint: 'Sílaba: "te"' },
+  { key: 'to', level: 3, hint: 'Sílaba: "to"' },
+  { key: 'na', level: 3, hint: 'Sílaba: "na"' },
+  { key: 'ña', level: 3, hint: 'Sílaba con ñ: "ña"' },
+  { key: 'ño', level: 3, hint: 'Sílaba con ñ: "ño"' },
+  { key: 'ra', level: 3, hint: 'Sílaba: "ra"' },
+  { key: 're', level: 3, hint: 'Sílaba: "re"' },
+  { key: 'ro', level: 3, hint: 'Sílaba: "ro"' },
+  { key: 'ca', level: 3, hint: 'Sílaba: "ca"' },
+  { key: 'co', level: 3, hint: 'Sílaba: "co"' },
+  { key: 'da', level: 3, hint: 'Sílaba: "da"' },
+  { key: 'do', level: 3, hint: 'Sílaba: "do"' },
+  { key: 'ba', level: 3, hint: 'Sílaba: "ba"' },
+  { key: 'lo', level: 3, hint: 'Sílaba: "lo"' },
+  { key: 'le', level: 3, hint: 'Sílaba: "le"' },
+  { key: 'li', level: 3, hint: 'Sílaba: "li"' },
+  { key: 'un', level: 3, hint: 'Sílaba: "un"' }
+];
+
+// ---- Banco de Voz Soberano Phasor (.PHV) ----
+class PhasorVoiceBank {
+  constructor(sampleRate = 16000) {
+    this.sampleRate = sampleRate;
+    this.analyzer = new PhasorAudioAnalyzerZeroGC(256);
+    this.units = new Map(); // key -> { key, f0Hz, centroid, durationMs, nSamples, adpcmU8, spectrum16 }
+    this._magScratch = new Float32Array(128);
+  }
+
+  /**
+   * Aprende una nueva palabra o sílaba directamente de la onda grabada por el usuario.
+   */
+  learnUnit(rawKey, pcmFloat32, srcSampleRate) {
+    const key = normalizeSpanishWord(rawKey);
+    if (!key) throw new Error('Palabra/sílaba vacía');
+
+    const isPauseKey = (key === ',' || key === '.' || key === '?' || key === '!');
+    let cleaned;
+    if (isPauseKey) {
+      // Para comas/pausas: conservar el respiro suave real (o pausa limpia de 200ms) sin amplificar estática de fondo
+      const targetLen = Math.max(1600, Math.min(Math.round(this.sampleRate * 0.45), Math.round((pcmFloat32.length / Math.max(1, srcSampleRate)) * this.sampleRate)));
+      const buf = new Float32Array(targetLen);
+      const ratio = srcSampleRate / this.sampleRate;
+      let maxAbs = 0;
+      for (let i = 0; i < targetLen; i++) {
+        const pos = i * ratio;
+        const i0 = Math.min(pcmFloat32.length - 1, Math.floor(pos));
+        const v = pcmFloat32.length > 0 ? pcmFloat32[i0] : 0;
+        buf[i] = v;
+        if (Math.abs(v) > maxAbs) maxAbs = Math.abs(v);
+      }
+      // Limitar volumen máximo del respiro a 0.14 para que suene natural y nunca como estática fuerte
+      const gain = maxAbs > 0.14 ? (0.14 / maxAbs) : 1.0;
+      const fade = Math.min(160, targetLen >> 2);
+      for (let i = 0; i < targetLen; i++) {
+        let g = gain;
+        if (i < fade) g *= 0.5 * (1 - Math.cos((Math.PI * i) / fade));
+        else if (i >= targetLen - fade) g *= 0.5 * (1 - Math.cos((Math.PI * (targetLen - 1 - i)) / fade));
+        buf[i] *= g;
+      }
+      cleaned = { pcm: buf, rms: 0.02, peak: Math.min(0.14, maxAbs), durationMs: Math.round((targetLen * 1000) / this.sampleRate) };
+    } else {
+      cleaned = this.analyzer.trimAndNormalize(pcmFloat32, srcSampleRate, this.sampleRate);
+      if (cleaned.pcm.length < 320) {
+        throw new Error('No se detectó suficiente voz (habla un poco más cerca del micrófono).');
+      }
+    }
+
+    const f0Hz = this.analyzer.estimatePitchF0(cleaned.pcm, this.sampleRate);
+    const mid = Math.max(0, (cleaned.pcm.length >> 1) - 128);
+    this.analyzer.computePhasorSpectrumZeroGC(cleaned.pcm, mid, this._magScratch, null);
+    const centroid = this.analyzer.lastCentroid;
+
+    // Huella compacta de 16 bandas armónicas de fasores
+    const spectrum16 = new Array(16);
+    for (let b = 0; b < 16; b++) {
+      let sum = 0;
+      for (let k = 0; k < 8; k++) sum += this._magScratch[b * 8 + k];
+      spectrum16[b] = Number((sum / 8).toFixed(4));
+    }
+
+    const nSamples = cleaned.pcm.length;
+    const adpcmU8 = new Uint8Array((nSamples + 1) >> 1);
+    encodeAdpcm4ZeroGC(cleaned.pcm, nSamples, adpcmU8);
+
+    const entry = {
+      key,
+      f0Hz,
+      centroid: Number(centroid.toFixed(4)),
+      durationMs: cleaned.durationMs,
+      nSamples,
+      adpcmU8,
+      spectrum16
+    };
+    this.units.set(key, entry);
+    return entry;
+  }
+
+  decodeUnitPcm(unit) {
+    const out = new Float32Array(unit.nSamples);
+    decodeAdpcm4ZeroGC(unit.adpcmU8, unit.nSamples, out);
+    return out;
+  }
+
+  /**
+   * Busca la mejor unidad aprendida para una sílaba respetando acentos (á,é,í,ó,ú) y ñ:
+   *   1. Coincidencia exacta con acento (ej. "má" o "á") -> prosodia natural grabada
+   *   2. Coincidencia sin acento (ej. "ma" para "má") -> marca `needsStressBoost: true`
+   *   3. Sílaba cercana por consonante/vocal -> vocal tónica o átona
+   */
+  _findBestUnitForSyllable(syl) {
+    const stressed = hasWrittenAccent(syl);
+    if (this.units.has(syl)) return { unit: this.units.get(syl), match: 'exact', needsStressBoost: false };
+
+    const plain = stripAccentsKeepEnye(syl);
+    if (plain !== syl && this.units.has(plain)) {
+      return { unit: this.units.get(plain), match: 'accent_synth', needsStressBoost: stressed };
+    }
+
+    let mainVowel = 'a';
+    let stressedVowel = null;
+    for (let i = 0; i < syl.length; i++) {
+      if (STRESSED_VOWELS.has(syl[i])) { stressedVowel = syl[i]; mainVowel = stripAccentsKeepEnye(syl[i]); break; }
+      if (VOWELS.has(syl[i])) { mainVowel = stripAccentsKeepEnye(syl[i]); break; }
+    }
+
+    let bestUnit = null;
+    let bestScore = -1;
+    for (const [k, u] of this.units.entries()) {
+      if (k.length > 4 || k === ',' || k === '.') continue;
+      const kp = stripAccentsKeepEnye(k);
+      let sc = 0;
+      if (kp.includes(mainVowel)) sc += 2;
+      if (kp[0] === plain[0]) sc += 3;
+      if (kp[kp.length - 1] === plain[plain.length - 1]) sc += 1;
+      if (stressed && hasWrittenAccent(k)) sc += 1;
+      if (sc > bestScore) { bestScore = sc; bestUnit = u; }
+    }
+    if (bestUnit && bestScore >= 2) {
+      return { unit: bestUnit, match: 'approx', needsStressBoost: stressed && !hasWrittenAccent(bestUnit.key) };
+    }
+    if (stressedVowel && this.units.has(stressedVowel)) {
+      return { unit: this.units.get(stressedVowel), match: 'vowel_tonic', needsStressBoost: false };
+    }
+    if (this.units.has(mainVowel)) {
+      return { unit: this.units.get(mainVowel), match: 'vowel', needsStressBoost: stressed };
+    }
+    return null;
+  }
+
+  /**
+   * Sintetiza cualquier frase en español con prosodia real:
+   *   - Acento tónico (á, é, í, ó, ú): realce natural de tono (+8%), volumen (+12%) y duración (+8%).
+   *   - Coma `,`: leve elevación de continuidad (+4%) + respiración grabada `,` o pausa natural (200 ms).
+   *   - Punto `.`: cadencia descendente de cierre (-8%) + pausa (320 ms).
+   *   - Pregunta `?`: inflexión interrogativa ascendente (+16%) al final!
+   */
+  synthesizeSentence(text, opts = {}) {
+    const pitchFactor = opts.pitchFactor !== undefined ? opts.pitchFactor : 1.0;
+    const rateFactor  = opts.rateFactor  !== undefined ? opts.rateFactor  : 1.0;
+    const sr = this.sampleRate;
+
+    const tokens = String(text || '').split(/(\s+|[.,!?;:¿¡]+)/).filter(Boolean);
+    const segments = [];
+    const plan = [];
+
+    // Identificar el signo de puntuación que sigue a cada palabra para aplicar entonación!
+    for (let tIdx = 0; tIdx < tokens.length; tIdx++) {
+      const tok = tokens[tIdx];
+      if (/^[¿¡]+$/.test(tok) || /^\s+$/.test(tok)) continue;
+
+      if (/^[.,!?;:]+$/.test(tok)) {
+        const isComma = /[,;:]/.test(tok);
+        const isStop  = /[.!?]/.test(tok);
+        // Si el usuario entrenó su propia respiración de coma "," la reproducimos suavemente!
+        if (isComma && this.units.has(',')) {
+          const breath = this.decodeUnitPcm(this.units.get(','));
+          for (let i = 0; i < breath.length; i++) breath[i] *= 0.35;
+          segments.push({ pcm: breath, pauseSamples: Math.round(sr * 0.08), label: ',' });
+          plan.push('[,]');
+        } else {
+          segments.push({ pcm: null, pauseSamples: Math.round(sr * (isStop ? 0.32 : 0.20)) });
+          plan.push(isComma ? '(,)' : (tok.includes('?') ? '(?)' : '(.)'));
+        }
+        continue;
+      }
+
+      // Mirar si la siguiente ficha no-espacio es puntuación (, . ? !)
+      let trailingPunct = '';
+      for (let k = tIdx + 1; k < tokens.length; k++) {
+        if (/^\s+$/.test(tokens[k])) continue;
+        if (/^[.,!?;:]+$/.test(tokens[k])) trailingPunct = tokens[k];
+        break;
+      }
+
+      const normAcc = normalizeSpanishWord(tok, true);
+      const normPlain = stripAccentsKeepEnye(normAcc);
+      if (!normAcc) continue;
+
+      // Factores prosódicos por puntuación final
+      let punctPitch = 1.0;
+      let punctGain  = 1.0;
+      let punctTag   = '';
+      if (trailingPunct.includes('?')) { punctPitch = 1.16; punctTag = '↑?'; }
+      else if (trailingPunct.includes('!')) { punctPitch = 1.10; punctGain = 1.14; punctTag = '↑!'; }
+      else if (/[,;:]/.test(trailingPunct)) { punctPitch = 1.04; punctTag = '↗'; }
+      else if (trailingPunct.includes('.')) { punctPitch = 0.92; punctTag = '↓'; }
+
+      // 1. Coincidencia exacta de palabra completa (con o sin acento)
+      const exactUnit = this.units.get(normAcc) || this.units.get(normPlain);
+      if (exactUnit) {
+        const rawPcm = this.decodeUnitPcm(exactUnit);
+        const extraAccent = hasWrittenAccent(normAcc) && !hasWrittenAccent(exactUnit.key);
+        const pMul = pitchFactor * punctPitch * (extraAccent ? 1.07 : 1.0);
+        const rMul = rateFactor * (extraAccent ? 0.92 : 1.0);
+        const shifted = pitchShiftOLA(rawPcm, sr, exactUnit.f0Hz, pMul, rMul);
+        if (punctGain !== 1.0) for (let i = 0; i < shifted.length; i++) shifted[i] = Math.max(-0.98, Math.min(0.98, shifted[i] * punctGain));
+        segments.push({ pcm: shifted, pauseSamples: Math.round(sr * 0.045), label: normAcc });
+        plan.push(`[${normAcc}${punctTag}]`);
+        continue;
+      }
+
+      // 2. Descomposición automática en sílabas preservando acento tónico y ñ
+      const syls = syllabifySpanishWord(normAcc);
+      const sylLabels = [];
+      for (let sIdx = 0; sIdx < syls.length; sIdx++) {
+        const syl = syls[sIdx];
+        const isLastSyl = (sIdx === syls.length - 1);
+        const hit = this._findBestUnitForSyllable(syl);
+        if (hit) {
+          const rawPcm = this.decodeUnitPcm(hit.unit);
+          const tonicPitch = hit.needsStressBoost ? 1.09 : 1.0;
+          const tonicRate  = hit.needsStressBoost ? 0.90 : 1.0;
+          const tonicGain  = hit.needsStressBoost ? 1.14 : 1.0;
+          const endPitch   = isLastSyl ? punctPitch : 1.0;
+
+          const sylRate = rateFactor * tonicRate * (rawPcm.length > sr * 0.28 ? 1.22 : 1.04);
+          const shifted = pitchShiftOLA(rawPcm, sr, hit.unit.f0Hz, pitchFactor * tonicPitch * endPitch, sylRate);
+          const totalGain = tonicGain * (isLastSyl ? punctGain : 1.0);
+          if (totalGain !== 1.0) {
+            for (let i = 0; i < shifted.length; i++) shifted[i] = Math.max(-0.98, Math.min(0.98, shifted[i] * totalGain));
+          }
+          segments.push({
+            pcm: shifted,
+            pauseSamples: isLastSyl ? Math.round(sr * 0.04) : 0,
+            label: syl
+          });
+          const mark = (hit.needsStressBoost ? '´' : '') + (isLastSyl ? punctTag : '');
+          sylLabels.push((hit.match === 'exact' ? hit.unit.key : `${syl}≈${hit.unit.key}`) + mark);
+        }
+      }
+      if (sylLabels.length) plan.push(sylLabels.join('-'));
+    }
+
+    if (segments.length === 0) {
+      return { pcm: new Float32Array(0), sampleRate: sr, plan: [], durationMs: 0 };
+    }
+
+    // Empalme suave Overlap-Add Hann (14 ms = 224 muestras a 16 kHz) -> 0 clics!
+    const xfade = Math.round(sr * 0.014);
+    let estLen = sr * 0.1;
+    for (const seg of segments) {
+      estLen += (seg.pcm ? seg.pcm.length : 0) + (seg.pauseSamples || 0);
+    }
+    const out = new Float32Array(Math.ceil(estLen) + 512);
+    let cursor = 0;
+
+    for (const seg of segments) {
+      if (seg.pcm && seg.pcm.length > 0) {
+        const p = seg.pcm;
+        const ov = (cursor > xfade && p.length > xfade * 2) ? xfade : 0;
+        const start = cursor - ov;
+        for (let i = 0; i < p.length; i++) {
+          let g = 1.0;
+          if (ov > 0 && i < ov) {
+            // Crossfade coseno entrante sobre la cola anterior
+            const t = i / ov;
+            out[start + i] = out[start + i] * (1 - t) + p[i] * t;
+            continue;
+          }
+          out[start + i] += p[i] * g;
+        }
+        cursor = start + p.length;
+      }
+      cursor += seg.pauseSamples || 0;
+    }
+
+    const finalPcm = out.subarray(0, Math.min(out.length, cursor + 160));
+    return {
+      pcm: finalPcm,
+      sampleRate: sr,
+      plan,
+      durationMs: Math.round((finalPcm.length * 1000) / sr)
+    };
+  }
+
+  // ---- Exportación / Importación Binaria Soberana .PHV (PHV1) ----
+  exportPhvBuffer() {
+    const unitMeta = [];
+    let dataCursor = 0;
+    for (const u of this.units.values()) {
+      unitMeta.push({
+        key: u.key,
+        f0Hz: u.f0Hz,
+        centroid: u.centroid,
+        durationMs: u.durationMs,
+        nSamples: u.nSamples,
+        spectrum16: u.spectrum16,
+        offset: dataCursor,
+        bytes: u.adpcmU8.length
+      });
+      dataCursor += u.adpcmU8.length;
+    }
+
+    const headerStr = JSON.stringify({
+      format: 'PHV1',
+      codec: 'IMA_ADPCM_4BIT',
+      sampleRate: this.sampleRate,
+      createdAt: new Date().toISOString(),
+      units: unitMeta
+    });
+    const enc = new TextEncoder();
+    const headerBytes = enc.encode(headerStr);
+    const dataStart = Math.ceil((8 + headerBytes.length) / 8) * 8;
+    const totalBytes = dataStart + dataCursor;
+
+    const ab = new ArrayBuffer(totalBytes);
+    const u8 = new Uint8Array(ab);
+    const dv = new DataView(ab);
+    u8[0] = 80; u8[1] = 72; u8[2] = 86; u8[3] = 49; // "PHV1"
+    dv.setUint32(4, headerBytes.length, true);
+    u8.set(headerBytes, 8);
+
+    for (const m of unitMeta) {
+      const u = this.units.get(m.key);
+      u8.set(u.adpcmU8, dataStart + m.offset);
+    }
+    return ab;
+  }
+
+  importPhvBuffer(ab) {
+    const u8 = new Uint8Array(ab);
+    const dv = new DataView(ab);
+    const magic = String.fromCharCode(u8[0], u8[1], u8[2], u8[3]);
+    if (magic !== 'PHV1') throw new Error(`Archivo de voz .phv inválido (magic=${magic})`);
+    const headerLen = dv.getUint32(4, true);
+    const header = JSON.parse(new TextDecoder('utf-8').decode(u8.subarray(8, 8 + headerLen)));
+    const dataStart = Math.ceil((8 + headerLen) / 8) * 8;
+
+    this.sampleRate = header.sampleRate || 16000;
+    this.units.clear();
+    for (const m of header.units || []) {
+      const slice = new Uint8Array(m.bytes);
+      slice.set(u8.subarray(dataStart + m.offset, dataStart + m.offset + m.bytes));
+      this.units.set(m.key, {
+        key: m.key,
+        f0Hz: m.f0Hz,
+        centroid: m.centroid,
+        durationMs: m.durationMs,
+        nSamples: m.nSamples,
+        spectrum16: m.spectrum16 || [],
+        adpcmU8: slice
+      });
+    }
+    return { count: this.units.size, sampleRate: this.sampleRate, bytes: ab.byteLength };
+  }
+}
+
+
+
+(function() {
+  const canvas = document.getElementById('glCanvas');
+  const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
+  if (!gl) {
+    document.getElementById('gpuBadge').textContent = '❌ WebGL2 no disponible';
+    return;
+  }
+
+  // ---- Compilar Shader Composicional SDF + PBR ----
+  const vsSrc = '#version 300 es\nconst vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));void main(){gl_Position=vec4(P[gl_VertexID],0,1);}';
+  const fsSrc = emitImaginationGlsl300();
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(sh));
+    }
+    return sh;
+  }
+
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    throw new Error(gl.getProgramInfoLog(prog));
+  }
+  gl.useProgram(prog);
+
+  const uRes = gl.getUniformLocation(prog, 'uRes');
+  const uTime = gl.getUniformLocation(prog, 'uTime');
+  const uOrbit = gl.getUniformLocation(prog, 'uOrbit');
+  const uZoom = gl.getUniformLocation(prog, 'uZoom');
+  const uVoiceAmp = gl.getUniformLocation(prog, 'uVoiceAmp');
+  const uMouthOpen = gl.getUniformLocation(prog, 'uMouthOpen');
+  const uState = gl.getUniformLocation(prog, 'uState[0]');
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+
+  // ---- Estado del Director Continuo + Voz + Cámara ----
+  const director = new ImaginationDirectorZeroGC();
+  const voiceBank = new PhasorVoiceBank(16000);
+  let audioCtx = null;
+  let activeAudioSrc = null;
+
+  let timeline = null;
+  let isPlaying = true;
+  let currentT = 0.0;
+  let lastPerf = performance.now();
+  let lastSpokenScene = -1;
+  let orbitX = 0.0, orbitY = 0.06, zoom = 1.0;
+  let dragging = false, lastMX = 0, lastMY = 0;
+  let voiceAmp = 0.0, mouthOpen = 0.0;
+  let isSpeakingNow = false;
+  let userActivated = false;
+  window.addEventListener('pointerdown', () => { userActivated = true; }, { once: true });
+  window.addEventListener('keydown', () => { userActivated = true; }, { once: true });
+  let rafId = 0;
+  let fpsCount = 0, fpsLast = performance.now();
+
+  // ---- Grabador de Video WebM Nativo ----
+  let mediaRecorder = null;
+  let recChunks = [];
+  let isRecording = false;
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const w = Math.max(320, Math.floor(rect.width * dpr));
+    const h = Math.max(200, Math.floor(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w; canvas.height = h;
+    }
+  }
+  window.addEventListener('resize', () => { resizeCanvas(); renderSingleFrame(); });
+
+  function stopVoice() {
+    isSpeakingNow = false;
+    voiceAmp = 0; mouthOpen = 0;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (activeAudioSrc) {
+      try { activeAudioSrc.stop(); } catch (_) {}
+      activeAudioSrc = null;
+    }
+  }
+
+  function speakSceneText(text) {
+    stopVoice();
+    const mode = document.getElementById('voiceMode').value;
+    if (mode === 'silent' || !text || !userActivated) return;
+
+    if (mode === 'phv' && voiceBank.units.size > 0) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const synth = voiceBank.synthesizeSentence(text, 'amigo');
+        const buf = audioCtx.createBuffer(1, synth.pcm.length, voiceBank.sampleRate);
+        buf.getChannelData(0).set(synth.pcm);
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        src.connect(audioCtx.destination);
+        activeAudioSrc = src;
+        isSpeakingNow = true;
+        src.onended = () => { isSpeakingNow = false; activeAudioSrc = null; };
+        src.start();
+        return;
+      } catch (e) {
+        document.getElementById('voiceStatus').textContent = '⚠️ Error .PHV: ' + e.message;
+      }
+    }
+
+    if ('speechSynthesis' in window) {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'es-ES';
+      u.rate = 1.02;
+      u.onstart = () => { isSpeakingNow = true; };
+      u.onend = () => { isSpeakingNow = false; };
+      u.onerror = () => { isSpeakingNow = false; };
+      isSpeakingNow = true;
+      window.speechSynthesis.speak(u);
+    }
+  }
+
+  function rebuildStoryboardUI() {
+    const strip = document.getElementById('scenesStrip');
+    strip.innerHTML = '';
+    timeline.scenes.forEach((sc, i) => {
+      const el = document.createElement('div');
+      el.className = 'scene-chip' + (i === director.activeSceneIdx ? ' active' : '');
+      el.innerHTML =
+        '<div class="stitle">#' + (i + 1) + ' · ' + sc.tags.subject + '</div>' +
+        '<div class="smeta">' + sc.tags.terrain + ' · ' + sc.tags.timeOfDay + ' (' + sc.durationSec.toFixed(1) + 's)</div>';
+      el.onclick = () => {
+        currentT = sc.startSec + 0.02;
+        lastSpokenScene = -1;
+        updateTimelineAndSpeak(true);
+        renderSingleFrame();
+      };
+      strip.appendChild(el);
+    });
+
+    const phiBin = exportPhiBinary(timeline);
+    const mp4EstBytes = Math.round(timeline.totalDurationSec * 1.5 * 1024 * 1024); // ~12 Mbps 1080p60
+    const ratio = Math.round(mp4EstBytes / Math.max(1, phiBin.length));
+    document.getElementById('stPhi').textContent = (phiBin.length / 1024).toFixed(2) + ' KB';
+    document.getElementById('stRatio').textContent = ratio.toLocaleString('es-ES') + 'x↓';
+    document.getElementById('lblTotal').textContent = timeline.totalDurationSec.toFixed(1) + 's';
+  }
+
+  function updateTimelineAndSpeak(allowSpeak) {
+    const idx = director.evaluateAtTimeZeroGC(currentT);
+    const sc = timeline.scenes[idx];
+    document.getElementById('subText').textContent = sc.text;
+    document.getElementById('subTags').textContent =
+      sc.tags.terrain + ' · ' + sc.tags.subject + ' · ' + sc.tags.timeOfDay + ' · ' + sc.tags.weather + ' · ' + sc.tags.emotion;
+    document.getElementById('hudCorner').textContent =
+      'Escena ' + (idx + 1) + '/' + timeline.scenes.length + ' · ' + currentT.toFixed(1) + 's / ' + timeline.totalDurationSec.toFixed(1) + 's';
+    document.getElementById('lblTime').textContent = currentT.toFixed(1) + 's';
+    document.getElementById('timeSlider').value = Math.round((currentT / director.totalDuration) * 1000);
+
+    const chips = document.getElementById('scenesStrip').children;
+    for (let i = 0; i < chips.length; i++) {
+      chips[i].classList.toggle('active', i === idx);
+    }
+
+    if (allowSpeak && idx !== lastSpokenScene) {
+      lastSpokenScene = idx;
+      speakSceneText(sc.text);
+    }
+  }
+
+  function renderSingleFrame() {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform2f(uRes, canvas.width, canvas.height);
+    gl.uniform1f(uTime, currentT);
+    gl.uniform2f(uOrbit, orbitX, orbitY);
+    gl.uniform1f(uZoom, zoom);
+    gl.uniform1f(uVoiceAmp, voiceAmp);
+    gl.uniform1f(uMouthOpen, mouthOpen);
+    gl.uniform1fv(uState, director.currentState);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function tick(now) {
+    const dt = Math.min(0.05, Math.max(0.0, (now - lastPerf) / 1000.0));
+    lastPerf = now;
+
+    if (isPlaying) {
+      currentT += dt;
+      if (currentT >= director.totalDuration) {
+        currentT = 0.0;
+        lastSpokenScene = -1;
+      }
+      updateTimelineAndSpeak(true);
+    }
+
+    // Envolvente labial suave cuando está narrando
+    if (isSpeakingNow) {
+      const target = 0.35 + 0.55 * Math.abs(Math.sin(now * 0.015) * Math.cos(now * 0.009));
+      voiceAmp = voiceAmp * 0.72 + target * 0.28;
+      mouthOpen = mouthOpen * 0.65 + target * 0.35;
+    } else {
+      voiceAmp *= 0.82;
+      mouthOpen *= 0.80;
+    }
+
+    renderSingleFrame();
+
+    fpsCount++;
+    if (now - fpsLast >= 600) {
+      const fps = Math.round((fpsCount * 1000) / (now - fpsLast));
+      document.getElementById('stFps').textContent = fps + ' FPS';
+      fpsCount = 0; fpsLast = now;
+    }
+
+    if (isPlaying || dragging || isSpeakingNow) {
+      rafId = requestAnimationFrame(tick);
+    } else {
+      rafId = 0;
+      document.getElementById('stFps').textContent = '0 Hz Idle';
+    }
+  }
+
+  function wakeLoop() {
+    if (!rafId) {
+      lastPerf = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+  }
+
+  function compileAndStart(autoPlay = true, speakNow = false) {
+    const raw = document.getElementById('storyInput').value;
+    timeline = compileStoryToTimeline(raw, 'Película Phasor');
+    director.loadTimeline(timeline);
+    currentT = 0.0;
+    lastSpokenScene = -1;
+    rebuildStoryboardUI();
+    updateTimelineAndSpeak(speakNow);
+    isPlaying = autoPlay;
+    document.getElementById('btnPlayPause').textContent = isPlaying ? '⏸ Pausar' : '▶ Reproducir';
+    wakeLoop();
+  }
+
+  // ---- Controles de Interacción 3D (Órbita + Zoom) ----
+  canvas.addEventListener('pointerdown', (e) => { dragging = true; lastMX = e.clientX; lastMY = e.clientY; wakeLoop(); });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    orbitX += (e.clientX - lastMX) * 0.007;
+    orbitY = Math.max(-0.55, Math.min(0.65, orbitY + (e.clientY - lastMY) * 0.005));
+    lastMX = e.clientX; lastMY = e.clientY;
+    if (!isPlaying) renderSingleFrame();
+  });
+  window.addEventListener('pointerup', () => { dragging = false; });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    zoom = Math.max(0.55, Math.min(1.9, zoom + e.deltaY * 0.0008));
+    if (!isPlaying) renderSingleFrame();
+  }, { passive: false });
+
+  // ---- Botones Principales ----
+  document.getElementById('btnImagine').onclick = () => compileAndStart(true, true);
+  document.getElementById('btnPlayPause').onclick = () => {
+    isPlaying = !isPlaying;
+    document.getElementById('btnPlayPause').textContent = isPlaying ? '⏸ Pausar' : '▶ Reproducir';
+    if (!isPlaying) stopVoice();
+    else wakeLoop();
+  };
+  document.getElementById('btnRestart').onclick = () => {
+    currentT = 0.0; lastSpokenScene = -1; isPlaying = true;
+    document.getElementById('btnPlayPause').textContent = '⏸ Pausar';
+    updateTimelineAndSpeak(true); wakeLoop();
+  };
+  document.getElementById('btnResetCam').onclick = () => { orbitX = 0; orbitY = 0.06; zoom = 1.0; renderSingleFrame(); };
+  document.getElementById('btnBargeIn').onclick = stopVoice;
+
+  document.getElementById('timeSlider').oninput = (e) => {
+    currentT = (Number(e.target.value) / 1000.0) * director.totalDuration;
+    lastSpokenScene = -1;
+    updateTimelineAndSpeak(false);
+    renderSingleFrame();
+  };
+
+  // ---- Presets Rápidos ----
+  document.getElementById('preStory').onclick = () => {
+    document.getElementById('storyInput').value =
+      'Amanecer dorado sobre las montañas con nieve y un bosque tranquilo junto a un faro cálido.\n\n' +
+      'En una ciudad futurista de ciencia, un átomo cuántico gira con chispas de energía limpia.\n\n' +
+      'Más allá del cielo nocturno, un planeta con anillos brilla bajo la aurora del cosmos infinito.\n\n' +
+      'Hola amigo, soy tu avatar Kora y estoy feliz de imaginar y crear mundos contigo en tiempo real.';
+    compileAndStart(true, true);
+  };
+  document.getElementById('preOcean').onclick = () => {
+    document.getElementById('storyInput').value =
+      'Atardecer dorado sobre el océano sereno con un faro cálido iluminando las olas bajo lluvia suave.';
+    compileAndStart(true, true);
+  };
+  document.getElementById('preScience').onclick = () => {
+    document.getElementById('storyInput').value =
+      'Átomo cuántico brillante girando con energía limpia y chispas de fasores en una ciudad futurista de ciencia nocturna.';
+    compileAndStart(true, true);
+  };
+  document.getElementById('prePeace').onclick = () => {
+    document.getElementById('storyInput').value =
+      'Un templo de cristal luminoso lleno de paz y esperanza en un desierto dorado al amanecer.';
+    compileAndStart(true, true);
+  };
+
+  // ---- Cargar .TXT / .PHV / .PHI ----
+  document.getElementById('btnLoadTxt').onclick = () => document.getElementById('fileTxt').click();
+  document.getElementById('fileTxt').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    document.getElementById('storyInput').value = await f.text();
+    compileAndStart(true, false);
+  };
+
+  document.getElementById('btnLoadPhv').onclick = () => document.getElementById('filePhv').click();
+  document.getElementById('filePhv').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const u8 = new Uint8Array(await f.arrayBuffer());
+      const info = voiceBank.importPhvBinary(u8);
+      document.getElementById('voiceMode').value = 'phv';
+      document.getElementById('voiceStatus').textContent = '✅ Voz .PHV cargada (' + info.count + ' palabras/sílabas).';
+    } catch (err) {
+      alert('Error al cargar .PHV: ' + err.message);
+    }
+  };
+
+  document.getElementById('btnExportPhi').onclick = () => {
+    const bin = exportPhiBinary(timeline);
+    const blob = new Blob([bin], { type: 'application/octet-stream' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'pelicula_phasor.phi';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    document.getElementById('exportHint').textContent = '✅ Exportado pelicula_phasor.phi (' + (bin.length / 1024).toFixed(2) + ' KB).';
+  };
+
+  document.getElementById('btnImportPhi').onclick = () => document.getElementById('filePhi').click();
+  document.getElementById('filePhi').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const u8 = new Uint8Array(await f.arrayBuffer());
+      timeline = importPhiBinary(u8);
+      document.getElementById('storyInput').value = timeline.scenes.map(s => s.text).join('\n\n');
+      director.loadTimeline(timeline);
+      currentT = 0.0; lastSpokenScene = -1;
+      rebuildStoryboardUI(); updateTimelineAndSpeak(false);
+      isPlaying = true; wakeLoop();
+    } catch (err) {
+      alert('Error al abrir .PHI: ' + err.message);
+    }
+  };
+
+  // ---- Exportar Imagen 1920x1080 HD PNG en 1 solo frame de GPU ----
+  document.getElementById('btnSnapHd').onclick = () => {
+    const prevW = canvas.width, prevH = canvas.height;
+    canvas.width = 1920; canvas.height = 1080;
+    renderSingleFrame();
+    const url = canvas.toDataURL('image/png');
+    canvas.width = prevW; canvas.height = prevH;
+    renderSingleFrame();
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'phasor_imaginacion_1080p.png';
+    a.click();
+    document.getElementById('exportHint').textContent = '📸 Foto HD 1920×1080 PNG guardada en 1 frame GPU.';
+  };
+
+  // ---- Grabación Real de Video WebM desde GPU ----
+  document.getElementById('btnRecWebm').onclick = () => {
+    const btn = document.getElementById('btnRecWebm');
+    if (isRecording && mediaRecorder) {
+      mediaRecorder.stop();
+      return;
+    }
+    if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
+      alert('Tu navegador no soporta grabación directa MediaRecorder.');
+      return;
+    }
+    recChunks = [];
+    const stream = canvas.captureStream(30);
+    mediaRecorder = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm' });
+    mediaRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) recChunks.push(ev.data); };
+    mediaRecorder.onstop = () => {
+      isRecording = false;
+      btn.textContent = '🎥 Grabar Video';
+      btn.className = 'btn purple sm';
+      const blob = new Blob(recChunks, { type: 'video/webm' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'phasor_video_3d.webm';
+      a.click();
+      document.getElementById('exportHint').textContent = '🎥 Video WebM descargado (' + (blob.size / 1024).toFixed(0) + ' KB).';
+    };
+    mediaRecorder.start();
+    isRecording = true;
+    btn.textContent = '⏹ Detener Grabación';
+    btn.className = 'btn danger sm';
+    if (!isPlaying) { isPlaying = true; wakeLoop(); }
+  };
+
+  resizeCanvas();
+  compileAndStart(true, false);
+})();
+</script>
+</body>
+</html>

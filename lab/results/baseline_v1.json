@@ -1,0 +1,75 @@
+{
+  "version": "v1.0-baseline",
+  "timestamp": "2026-12-28T01:08:09.544Z",
+  "nodeVersion": "v26.15.0",
+  "runtimeFileBytes": 131790,
+  "runtimeLines": 3124,
+  "workloads": {
+    "chronos_ide.ph": {
+      "bytecodeLen": 7271,
+      "constCount": 121,
+      "stringCount": 54,
+      "uiCmdsPerFrame": 183,
+      "textsPerFrame": 44,
+      "bench": {
+        "name": "chronos_ide.ph",
+        "iterations": 2000,
+        "gcAvailable": true,
+        "totalMs": 91.4967,
+        "throughputPerSec": 21858.7,
+        "latencyUs": {
+          "min": 37.982,
+          "p50": 41.66,
+          "p95": 61.006,
+          "p99": 65.672,
+          "mean": 45.748
+        },
+        "memory": {
+          "rawHeapDeltaBytes": 1598824,
+          "heapBytesPerIter": 799.41,
+          "externalDeltaBytes": 40,
+          "rssMB": 47.72,
+          "heapUsedMB": 6.7
+        },
+        "energyProxy": {
+          "opsPerIter": 7271,
+          "totalOps": 14542000
+        },
+        "validation": null
+      }
+    },
+    "samples/template_new_project/main.ph": {
+      "bytecodeLen": 5591,
+      "constCount": 66,
+      "stringCount": 7,
+      "uiCmdsPerFrame": 211,
+      "textsPerFrame": 6,
+      "bench": {
+        "name": "samples/template_new_project/main.ph",
+        "iterations": 2000,
+        "gcAvailable": true,
+        "totalMs": 77.8145,
+        "throughputPerSec": 25702.2,
+        "latencyUs": {
+          "min": 29.84,
+          "p50": 33.1,
+          "p95": 42.874,
+          "p99": 53.898,
+          "mean": 38.907
+        },
+        "memory": {
+          "rawHeapDeltaBytes": 3487656,
+          "heapBytesPerIter": 1743.83,
+          "externalDeltaBytes": 0,
+          "rssMB": 52.86,
+          "heapUsedMB": 8.57
+        },
+        "energyProxy": {
+          "opsPerIter": 5591,
+          "totalOps": 11182000
+        },
+        "validation": null
+      }
+    }
+  }
+}
