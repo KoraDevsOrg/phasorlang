@@ -35,6 +35,14 @@ function getOmniaStyles() {
     position: relative; height: 225px; flex: 0 0 225px; background: #03060c;
     border-bottom: 1px solid var(--border); overflow: hidden;
   }
+  .stage-mini:fullscreen, .stage-mini.is-fullscreen {
+    position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
+    max-width: none !important; max-height: none !important; z-index: 9999 !important; border: none !important;
+  }
+  .stage-mini:fullscreen #stageSubtitleBar, .stage-mini.is-fullscreen #stageSubtitleBar {
+    left: 10% !important; right: 10% !important; bottom: 56px !important;
+    font-size: 18px !important; padding: 12px 22px !important;
+  }
   canvas#avatarGl { width: 100%; height: 100%; display: block; cursor: grab; }
   canvas#avatarGl:active { cursor: grabbing; }
   .stage-hud {

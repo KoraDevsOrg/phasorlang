@@ -84,6 +84,8 @@ const { runExperiment75 } = require('./experiments/exp75_dragon_fire_mountain_vi
 const { runExperiment76 } = require('./experiments/exp76_chat_distiller_gemini_notebooklm_phb');
 const { runExperiment77 } = require('./experiments/exp77_self_manipulation_and_code_audit');
 const { runExperiment78 } = require('./experiments/exp78_kora_self_proposed_upgrades');
+const { runExperiment79 } = require('./experiments/exp79_movie_props_and_sets_3d');
+const { runExperiment80 } = require('./experiments/exp80_creative_writer_jokes_stories_length');
 
 async function main() {
   if (typeof global.gc !== 'function') {
@@ -172,6 +174,8 @@ async function main() {
   const exp76 = runExperiment76();
   const exp77 = runExperiment77();
   const exp78 = runExperiment78();
+  const exp79 = runExperiment79();
+  const exp80 = runExperiment80();
 
   const summary = {
     timestamp: new Date().toISOString(),
@@ -256,7 +260,9 @@ async function main() {
       exp75: exp75,
       exp76: exp76,
       exp77: exp77,
-      exp78: exp78
+      exp78: exp78,
+      exp79: exp79,
+      exp80: exp80
     },
     allGatesPassed: false
   };

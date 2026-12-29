@@ -216,7 +216,13 @@ function getOmniaControllerScript() {
   let dRes, dTime, dOrbit, dPan, dZoom, dCompLoc;
   let fastAnimalProg = null, fastAnimalCompiled = false, fastAnimalReady = false;
   let faRes, faTime, faOrbit, faPan, faZoom, faCompLoc;
+  let moviePropsProg = null, moviePropsCompiled = false, moviePropsReady = false;
+  let mpRes, mpTime, mpOrbit, mpPan, mpZoom, mpPropLoc;
+  let activeMoviePropState = null;
+  const moviePropBuf = (typeof MOVIE_PROP_STATE_LEN !== 'undefined') ? new Float32Array(MOVIE_PROP_STATE_LEN) : new Float32Array(16);
   const selfManipulator = (typeof PhasorSelfManipulatorZeroGC !== 'undefined') ? new PhasorSelfManipulatorZeroGC() : null;
+  const creativeWriter = (typeof PhasorCreativeWriterZeroGC !== 'undefined') ? new PhasorCreativeWriterZeroGC() : null;
+  let lastKoraNarrativeText = '';
   const camCtrlBuf = new Float32Array(5);
   let img3dProg = null, img3dTexGl = null, img3dReady = false, activeImage3dMode = false, sculptArmActive = 0.0;
   let m3Res, m3Time, m3Orbit, m3Pan, m3Zoom, m3SculptLoc, m3TexLoc;
@@ -440,6 +446,52 @@ function getOmniaControllerScript() {
     return fastAnimalReady ? fastAnimalProg : null;
   }
 
+  function ensureMoviePropsProg() {
+    if (!gl || typeof emitMoviePropsGlsl300 !== 'function') return null;
+    if (!moviePropsCompiled) {
+      moviePropsCompiled = true;
+      try {
+        const vsh = gl.createShader(gl.VERTEX_SHADER);
+        gl.shaderSource(vsh, '#version 300 es\\nconst vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));void main(){gl_Position=vec4(P[gl_VertexID],0,1);}');
+        gl.compileShader(vsh);
+        const fsh = gl.createShader(gl.FRAGMENT_SHADER);
+        gl.shaderSource(fsh, emitMoviePropsGlsl300());
+        gl.compileShader(fsh);
+        moviePropsProg = gl.createProgram();
+        gl.attachShader(moviePropsProg, vsh);
+        gl.attachShader(moviePropsProg, fsh);
+        gl.linkProgram(moviePropsProg);
+        if (gl.getProgramParameter(moviePropsProg, gl.LINK_STATUS)) {
+          mpRes = gl.getUniformLocation(moviePropsProg, 'uRes');
+          mpTime = gl.getUniformLocation(moviePropsProg, 'uTime');
+          mpOrbit = gl.getUniformLocation(moviePropsProg, 'uOrbit');
+          mpPan = gl.getUniformLocation(moviePropsProg, 'uPan');
+          mpZoom = gl.getUniformLocation(moviePropsProg, 'uZoom');
+          mpPropLoc = gl.getUniformLocation(moviePropsProg, 'uProp[0]');
+          moviePropsReady = true;
+        } else {
+          console.warn('moviePropsProg link:', gl.getProgramInfoLog(moviePropsProg));
+          moviePropsProg = null;
+        }
+      } catch (e) { console.warn('moviePropsProg err:', e); moviePropsProg = null; }
+    }
+    return moviePropsReady ? moviePropsProg : null;
+  }
+
+  function showMoviePropSet(promptText, forcedStyle = -1) {
+    if (typeof composeMoviePropSceneZeroGC !== 'function') return null;
+    const info = composeMoviePropSceneZeroGC(promptText, moviePropBuf, forcedStyle);
+    if (!info || !info.matched) return null;
+    hideStageDrawOverlay();
+    activeImage3dMode = false;
+    activeComposedState = null;
+    customSceneOverride = null;
+    activeMoviePropState = moviePropBuf;
+    ensureMoviePropsProg();
+    currentStageLabel = '🎬 ' + info.label;
+    return info;
+  }
+
   function ensureImg3dProg() {
     if (img3dReady && img3dProg) return img3dProg;
     if (!gl) return null;
@@ -518,6 +570,13 @@ function getOmniaControllerScript() {
   function showComposedScene(promptText, forcedStyle = -1) {
     hideStageDrawOverlay();
     activeImage3dMode = false;
+    activeMoviePropState = null;
+    const hasPropKw = /\\b(sofa|sofá|sillon|sillón|televisor|television|smart tv|cajonera|comoda|cómoda|bafle|bafles|parlante|altavoz|cama|dormitorio|habitacion|habitación|cocina|estufa|horno|torta|pastel|camara de video|cámara de video|filmadora|tripode|trípode|estudio de cine|palmera|cipres|ciprés|arboles de diferentes)\\b/i.test(String(promptText || ''));
+    const hasAniKw = /\\b(dragon|dragón|dragones|perro|lobo|gato|delfin|delfín|leon|león|cerdo|cerdito|cocodrilo|aguila|águila|caballo)\\b/i.test(String(promptText || ''));
+    if (hasPropKw && !hasAniKw) {
+      const mp = showMoviePropSet(promptText, forcedStyle);
+      if (mp) return { envId: 0, speciesId: 0, breedName: mp.label, styleId: mp.styleId, isMovieProp: true };
+    }
     customSceneOverride = null;
     lastComposedPrompt = promptText;
     const info = speciesBank.composeSceneZeroGC(promptText, speciesBank.lastState, forcedStyle);
@@ -565,6 +624,41 @@ function getOmniaControllerScript() {
     if (glCanvas.width !== w || glCanvas.height !== h) { glCanvas.width = w; glCanvas.height = h; }
   }
   window.addEventListener('resize', resizeGl);
+  const stageContainerEl = document.getElementById('stageContainer');
+  const btnFullscreenStage = document.getElementById('btnFullscreenStage');
+  function syncFullscreenUi() {
+    const isFs = Boolean(document.fullscreenElement === stageContainerEl || (stageContainerEl && stageContainerEl.classList.contains('is-fullscreen')));
+    if (btnFullscreenStage) btnFullscreenStage.textContent = isFs ? '✕ Salir' : '⛶';
+    setTimeout(resizeGl, 40);
+  }
+  function toggleStageFullscreen(forceState) {
+    if (!stageContainerEl) return;
+    const isNative = document.fullscreenElement === stageContainerEl;
+    const isCss = stageContainerEl.classList.contains('is-fullscreen');
+    const wantOpen = (forceState !== undefined) ? Boolean(forceState) : !(isNative || isCss);
+    if (!wantOpen) {
+      stageContainerEl.classList.remove('is-fullscreen');
+      if (isNative && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      syncFullscreenUi();
+    } else {
+      stageContainerEl.classList.add('is-fullscreen');
+      if (stageContainerEl.requestFullscreen) {
+        stageContainerEl.requestFullscreen().catch(() => {});
+      }
+      syncFullscreenUi();
+    }
+  }
+  if (btnFullscreenStage) btnFullscreenStage.onclick = () => toggleStageFullscreen();
+  if (glCanvas) glCanvas.addEventListener('dblclick', () => toggleStageFullscreen());
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && stageContainerEl) stageContainerEl.classList.remove('is-fullscreen');
+    syncFullscreenUi();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && stageContainerEl && stageContainerEl.classList.contains('is-fullscreen')) {
+      toggleStageFullscreen(false);
+    }
+  });
 
   let lastRenderMs = 0;
   function renderGlLoop(now) {
@@ -617,6 +711,16 @@ function getOmniaControllerScript() {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, img3dTexGl);
       gl.uniform1i(m3TexLoc, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } else if (gl && activeMoviePropState && moviePropsReady && moviePropsProg) {
+      gl.useProgram(moviePropsProg);
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      gl.uniform2f(mpRes, glCanvas.width, glCanvas.height);
+      gl.uniform1f(mpTime, currentT);
+      gl.uniform2f(mpOrbit, orbitX, orbitY);
+      if (mpPan) gl.uniform2f(mpPan, panX, panY);
+      gl.uniform1f(mpZoom, zoom);
+      gl.uniform1fv(mpPropLoc, activeMoviePropState);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     } else if (gl && activeComposedState && activeComposedState[1] > 12.5 && dragonReady && dragonProg) {
       gl.useProgram(dragonProg);
@@ -1414,6 +1518,13 @@ function getOmniaControllerScript() {
       }
     }
 
+    if (/^(pantalla completa|ver en pantalla completa|pon.*pantalla completa|salir de pantalla completa|cerrar pantalla completa)/i.test(low)) {
+      const wantOpen = !/salir|cerrar/i.test(low);
+      toggleStageFullscreen(wantOpen);
+      addChatMessage('kora', wantOpen ? '⛶ **Modo Pantalla Completa activado** (pulsa **ESC** o **✕ Salir** para volver).' : '🪟 **Volviendo a vista normal del visor 3D.**', 'Visor 3D Pantalla Completa');
+      return;
+    }
+
     // A00. Auto-Evaluación Real del Propio Código y Manipulación Robótica del Visor 3D (Exp 77)
     if (selfManipulator && /^(autoevalua|autoevalúa|auto evalua|audita tu codigo|audita tu código|evalua tu propio codigo|evalúa tu propio código|diagnostico propio)/i.test(low)) {
       const rep = selfManipulator.auditOwnCode({
@@ -1436,6 +1547,41 @@ function getOmniaControllerScript() {
       addChatMessage('kora', '🦾 **Manipulación Robótica del Visor 3D Activa (Zero-GC)**: ejecutando trayectoria suave → **' + mCmd.actions.join(' + ') + '**.', 'Control Robótico del Entorno · 0.0 B Heap');
       speakText('Manipulando el visor 3D: ' + mCmd.actions.join(' y '));
       return;
+    }
+
+    // A01. Acciones sobre el cuento/chat anterior (visualizar en Cine 3D, cambiar longitud, leer) + Escritor Creativo Sin .PHM (Exp 80)
+    if (creativeWriter) {
+      const prevAct = creativeWriter.detectPreviousTurnAction(q, lastKoraNarrativeText);
+      if (prevAct) {
+        if (prevAct.action === 'missing_previous') {
+          addChatMessage('kora', '📖 Aún no hay un cuento o texto anterior en este chat. Pídeme primero uno (ej. "crea un cuento corto sobre un dragón") y luego dime "ponlo para visualizar".', 'Contexto Creativo');
+          return;
+        }
+        if (prevAct.action === 'visualize') {
+          const inBox = document.getElementById('cinemaScriptIn');
+          if (inBox) inBox.value = prevAct.sourceText;
+          startProceduralCinema(prevAct.sourceText);
+          return;
+        }
+        if (prevAct.action === 'reformat_length' && prevAct.result) {
+          lastKoraNarrativeText = prevAct.result.body;
+          addChatMessage('kora', prevAct.result.text, '✍️ Cuento Anterior Re-Estandarizado · Sin .PHM');
+          speakText(prevAct.result.body.slice(0, 280));
+          return;
+        }
+        if (prevAct.action === 'read_aloud') {
+          addChatMessage('kora', '🔊 Leyendo en voz alta el cuento anterior...', 'Voz Sincronizada');
+          speakText(prevAct.sourceText);
+          return;
+        }
+      }
+      const cwRes = creativeWriter.handlePrompt(q);
+      if (cwRes) {
+        lastKoraNarrativeText = cwRes.body;
+        addChatMessage('kora', cwRes.text, '✍️ Escritor Creativo Zero-GC · Sin .PHM');
+        speakText(cwRes.body.slice(0, 320));
+        return;
+      }
     }
 
     // A0. Edición Conversacional Viva de la Escena 3D (NO interceptar experimentos mentales como "Imagina que tienes...")
@@ -1497,7 +1643,7 @@ function getOmniaControllerScript() {
         speakText(resp);
         return;
       }
-      const hasCompositionalAnimal = /(drag[oó]n|dragones|fuego|llamas|aldea|castillo|cabello|mechon|mechones|barba|escamas|plumas|melena|hombre|mujer|nino|niño|nina|niña|persona|sopla|soplando|juega|persigue|cerdito|cerditos|cerdo|cochinito|puerquito|casita|paja|ladrillo|delfin|delfín|orca|ballena|tortuga|perro|lobo|husky|siberiano|golden|pastor|dalmata|dálmata|labrador|beagle|bulldog|chihuahua|chihuawa|poodle|pug|gato|siames|siamés|persa|atigrado|lince|leon|león|tigre|elefante|jirafa|oso|aguila|águila|colibri|colibrí|buho|búho|guacamayo|cocodrilo|iguana|lluvia|nubes grises|manga|caricatura|cartoon)/i.test(low)
+      const hasCompositionalAnimal = /(sofa|sofá|sillon|televisor|cajonera|comoda|bafle|bafles|parlante|cama|dormitorio|cocina|torta|pastel|camara de video|cámara de video|estudio de cine|palmera|arboles|árboles|drag[oó]n|dragones|fuego|llamas|aldea|castillo|cabello|mechon|mechones|barba|escamas|plumas|melena|hombre|mujer|nino|niño|nina|niña|persona|sopla|soplando|juega|persigue|cerdito|cerditos|cerdo|cochinito|puerquito|casita|paja|ladrillo|delfin|delfín|orca|ballena|tortuga|perro|lobo|husky|siberiano|golden|pastor|dalmata|dálmata|labrador|beagle|bulldog|chihuahua|chihuawa|poodle|pug|gato|siames|siamés|persa|atigrado|lince|leon|león|tigre|elefante|jirafa|oso|aguila|águila|colibri|colibrí|buho|búho|guacamayo|cocodrilo|iguana|lluvia|nubes grises|manga|caricatura|cartoon)/i.test(low)
         || speciesBank.breeds.some(b => normalizeSpeciesText(q).includes(normalizeSpeciesText(b.name)));
       if (hasCompositionalAnimal) {
         const compInfo = showComposedScene(q);
@@ -3092,6 +3238,16 @@ function getOmniaControllerScript() {
   };
   renderLearnedDrawingsChips();
   loadSelectedDrawingSample();
+
+  document.querySelectorAll('[data-movieset]').forEach(btn => {
+    btn.onclick = () => {
+      const desc = btn.getAttribute('data-movieset') || '';
+      const info = showMoviePropSet(desc);
+      if (info) {
+        addChatMessage('kora', '🎬 **Set Preconfigurado 3D colocado al instante**: **' + info.label + '** (0.0 B Heap). Arrastra para orbitar o combínalo en tu guion de Cine Procedural.', 'Estudio de Utilería 3D · GPU WebGL2');
+      }
+    };
+  });
 
   // ---- 10. Arranque Limpio ----
   resizeGl();

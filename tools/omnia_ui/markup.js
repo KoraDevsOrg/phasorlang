@@ -5,7 +5,7 @@ function getOmniaMarkup() {
 <div class="app">
   <!-- PANEL IZQUIERDO: AVATAR 3D / IMAGINACIÓN + 4 PESTAÑAS DE ENTRENAMIENTO -->
   <aside class="left">
-    <div class="stage-mini">
+    <div class="stage-mini" id="stageContainer">
       <canvas id="avatarGl"></canvas>
       <canvas id="stageDrawOverlay" width="256" height="256" style="display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#f8f5ee;z-index:1;pointer-events:none"></canvas>
       <div class="stage-hud" style="z-index:3">
@@ -27,7 +27,10 @@ function getOmniaMarkup() {
           <button class="btn sm" id="btnZoomReset" title="Restablecer cámara 1x" style="background:rgba(15,23,42,0.85);padding:3px 6px">1.0×</button>
           <button class="btn sm" id="btnZoomIn" title="Acercar hasta 12x Macro (rueda arriba)" style="background:rgba(15,23,42,0.85);padding:3px 6px">➕</button>
         </div>
-        <button class="btn sm ok" id="btnSnapStage" style="background:rgba(5,150,105,0.85)">📸 Foto HD</button>
+        <div style="display:flex;gap:4px;align-items:center">
+          <button class="btn sm ok" id="btnSnapStage" style="background:rgba(5,150,105,0.85)">📸 Foto HD</button>
+          <button class="btn sm primary" id="btnFullscreenStage" title="Pantalla completa (Doble clic / ESC)" style="background:rgba(14,116,144,0.92);padding:3px 7px">⛶</button>
+        </div>
       </div>
     </div>
 
@@ -201,6 +204,14 @@ function getOmniaMarkup() {
             <button class="btn danger sm" id="btnCinemaStop" title="Detener">⏹</button>
             <button class="btn sm" id="btnCinemaLoadDoc" title="Cargar cuento/documento .txt/.md">📂</button>
             <input type="file" id="fileCinemaDoc" accept=".txt,.md" style="display:none" />
+          </div>
+          <div class="row" style="flex-wrap:wrap;gap:4px;margin-top:6px">
+            <button class="btn sm" data-movieset="sala con sofa, televisor, cajonera y bafles de sonido">🛋️ Sala</button>
+            <button class="btn sm" data-movieset="fiesta con torta de tres pisos y bafles de sonido">🎂 Torta</button>
+            <button class="btn sm" data-movieset="cocina integral con torta de cumpleaños">🍳 Cocina</button>
+            <button class="btn sm" data-movieset="habitacion con cama doble, cajonera y televisor">🛏️ Cama</button>
+            <button class="btn sm" data-movieset="estudio de cine con camara de video en tripode y bafles">🎥 Estudio</button>
+            <button class="btn sm" data-movieset="parque con arboles de diferentes formas pino roble palmera cipres">🌴 Árboles</button>
           </div>
           <div class="hint" id="cinemaStatusBox">Zero-Storage: anima escenas 3D, cámara cinematográfica, subtítulos en vivo y narración sincronizada sin guardar archivos pesados. También funciona con "cine: <tu cuento>" en el chat.</div>
         </div>
