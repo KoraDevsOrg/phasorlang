@@ -615,6 +615,9 @@ class KoraBrainV2ZeroGC {
       if (typeof ALL_LIFE_SCIENCES_LESSONS !== 'undefined' && Array.isArray(ALL_LIFE_SCIENCES_LESSONS)) {
         this.loadCurriculumPack(ALL_LIFE_SCIENCES_LESSONS, 'Academia Ciencias de la Vida G1-G4', false);
       }
+      if (typeof SPANISH_LIT_LESSONS !== 'undefined' && Array.isArray(SPANISH_LIT_LESSONS)) {
+        this.loadCurriculumPack(SPANISH_LIT_LESSONS, 'Academia Español y Literatura', false);
+      }
       this.trainNeuralWeights(24, 0.55);
     }
   }
@@ -1315,10 +1318,11 @@ class KoraBrainV2ZeroGC {
     let c = 0;
     for (const item of list) {
       if (item && item.triggers && item.answer) {
-        this.teachNeuron(item);
+        this.teachNeuron(item, false);
         c++;
       }
     }
+    if (c > 0) this.buildHierarchicalIndex();
     return c;
   }
 }

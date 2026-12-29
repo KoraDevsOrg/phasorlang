@@ -79,7 +79,14 @@ function getOmniaMarkup() {
             <input type="file" id="filePhs" accept=".phs" style="display:none" />
           </div>
           <div class="row">
-            <button class="btn sm ok" id="btnTeachChild" style="flex:1">👶 Enseñar Como a un Niño (Foto + Descripción)</button>
+            <button class="btn sm ok" id="btnTeachChild" style="flex:1">👶 Enseñar Como a un Niño</button>
+            <button class="btn sm primary" id="btnPlayThreePigs">📖 Cuento: 3 Cerditos</button>
+          </div>
+          <div class="row" style="flex-wrap:wrap;gap:4px">
+            <button class="btn sm" id="btnGroomWoman">💇 Cabello Largo</button>
+            <button class="btn sm" id="btnGroomMan">🧔 Hombre Barba</button>
+            <button class="btn sm" id="btnGroomLion">🦁 Melena León</button>
+            <button class="btn sm" id="btnGroomCroc">🐊 Escamas</button>
           </div>
           <div class="hint" id="phsBankInfo">Bio-Cerebro Phasor: Hipotálamo · Corteza Motora (6 posturas) · Visual Fractal · SSM Híbrido.</div>
         </div>
@@ -232,11 +239,12 @@ function getOmniaMarkup() {
         </div>
 
         <div class="card">
-          <h4>🎓 Academia Kora (17 Cursos · Ley de Hick UX)</h4>
+          <h4>🎓 Academia Kora (18 Cursos · Ley de Hick UX)</h4>
           <div class="grid2">
             <select id="academyFacultySel" aria-label="Facultad">
               <option value="matematicas">📐 Matemáticas (Grados 1–4)</option>
               <option value="vida">🧬 Ciencias de la Vida (G1–G4)</option>
+              <option value="espanol">📖 Español y Literatura</option>
               <option value="fisica">🔬 Facultad de Física (G1–G4)</option>
               <option value="ingenieria">🏛️ Ingeniería de Software</option>
               <option value="ux_cli">🎨 UI/UX y Terminal/Git</option>

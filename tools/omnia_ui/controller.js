@@ -15,6 +15,16 @@ function getOmniaControllerScript() {
   }
   const neuralBank = new PhasorNeuralVisualBankZeroGC();
   const bioBrain = new PhasorBioBrainZeroGC();
+  const groomCompiler = new PhasorGroomingCompilerZeroGC();
+  const visualWorld = new PhasorVisualDescriptorZeroGC();
+  if (typeof PRETRAINED_PHW_B64 === 'string' && PRETRAINED_PHW_B64.length > 16) {
+    try {
+      const binStr = atob(PRETRAINED_PHW_B64);
+      const u8 = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i++) u8[i] = binStr.charCodeAt(i);
+      visualWorld.importPhwBinary(u8);
+    } catch (_) {}
+  }
   if (typeof PRETRAINED_PHN_B64 === 'string' && PRETRAINED_PHN_B64.length > 16) {
     try {
       const binStr = atob(PRETRAINED_PHN_B64);
@@ -24,7 +34,21 @@ function getOmniaControllerScript() {
     } catch (_) {}
   }
   const codeBank = new PhasorCodeTeacherBank(true);
-  const brainV2 = new KoraBrainV2ZeroGC(true);
+  // Carga instantánea (<10 ms) de las 253 neuronas 512-D pre-entrenadas (.PHB) sin congelar el navegador al pulsar F5!
+  const brainV2 = new KoraBrainV2ZeroGC(false);
+  if (typeof PRETRAINED_PHB_B64 === 'string' && PRETRAINED_PHB_B64.length > 16) {
+    try {
+      const binStr = atob(PRETRAINED_PHB_B64);
+      const u8 = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i++) u8[i] = binStr.charCodeAt(i);
+      brainV2.importPhbWeightsBinary(u8);
+    } catch (_) {
+      brainV2.trainNeuralWeights(6, 0.55);
+    }
+  } else {
+    const fallbackBrain = new KoraBrainV2ZeroGC(true);
+    brainV2.importPhbWeightsBinary(fallbackBrain.exportPhbWeightsBinary());
+  }
   const voiceBank = new PhasorVoiceBank(16000);
   const ocrEngine = new PhasorOcrEngine();
   const director = new ImaginationDirectorZeroGC();
@@ -43,12 +67,39 @@ function getOmniaControllerScript() {
   const glCanvas = document.getElementById('avatarGl');
   const gl = glCanvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
   let glProg = null, uRes, uTime, uOrbit, uZoom, uVoiceAmp, uMouthOpen, uStateLoc;
-  let compProg = null, cRes, cTime, cOrbit, cZoom, cCompLoc, cNeuralTexLoc, cHasNeuralLoc;
-  let neuralTexGl = null, hasActiveNeuralTex = false;
+  let compProg = null, compCompiled = false, compReady = false, compParExt = null;
+  let cRes, cTime, cOrbit, cZoom, cCompLoc, cGroomLoc, cNeuralTexLoc, cHasNeuralLoc;
+  let neuralTexGl = null, hasActiveNeuralTex = false, glCompileHelper = null, glVsSrc = '';
   let activeComposedState = null; // Float32Array(48) cuando compone Entorno + Animal/Raza + Estilo!
   let lastComposedPrompt = '';
   let animalBarkUntil = 0; // Timestamp ms para animar mandíbula y salto al ladrar/maullar/rugir!
   let animalAudioCtx = null;
+  let storyRunToken = 0; // Permite detener el teatro de cuentos al pulsar "Callar"
+
+  async function playLiveStoryTheater(storyTitle, scenes) {
+    const myTok = ++storyRunToken;
+    addChatMessage('kora', '🎬 **Iniciando Teatro 3D en Tiempo Real**: *' + storyTitle + '* (' + scenes.length + ' escenas animadas). Pulsa **✋ Callar** cuando quieras detenerlo.', 'Phasor Story Theater · Zero-Storage');
+    for (let i = 0; i < scenes.length; i++) {
+      if (storyRunToken !== myTok) return;
+      const sc = scenes[i];
+      const stMode = Number(document.getElementById('sceneStyleSel') ? document.getElementById('sceneStyleSel').value : 0);
+      showComposedScene(sc.prompt, stMode);
+      if (activeComposedState) {
+        if (sc.propId !== undefined) activeComposedState[33] = sc.propId;
+        if (sc.weatherId !== undefined) activeComposedState[32] = sc.weatherId;
+      }
+      currentStageLabel = '📖 ' + sc.title;
+      if (sc.sound) playAnimalSoundZeroStorage(sc.sound);
+      addChatMessage('kora', '📖 **' + sc.title + '**\\n' + sc.narration, 'Escena 3D Viva · ' + (i + 1) + '/' + scenes.length);
+      // Esperar a que termine de leer COMPLETA la escena antes de pasar a la siguiente!
+      await speakText(sc.narration);
+      if (storyRunToken !== myTok) return;
+      await new Promise(res => setTimeout(res, 800));
+    }
+    if (storyRunToken === myTok) {
+      addChatMessage('kora', '✨ **Fin del cuento** (*' + storyTitle + '*). Puedes cambiar de estilo (ej. "cambia a estilo manga") o pegar tu propio cuento empezando con "cuento: ..."!', 'Phasor Story Theater');
+    }
+  }
 
   // Sintetizador Procedural de Sonidos Animales (Zero-Storage WebAudio, 0 MP3!)
   function playAnimalSoundZeroStorage(kind = 'bark') {
@@ -84,6 +135,17 @@ function getOmniaControllerScript() {
         playBurst(0.22, 780, 420, 0.35, 'triangle');
       } else if (kind === 'roar') {
         playBurst(0.00, 175, 78, 0.65, 'sawtooth');
+      } else if (kind === 'blow') {
+        // Sonido procedural de viento/soplido fuerte (Zero-Storage!)
+        const len = Math.floor(animalAudioCtx.sampleRate * 0.65);
+        const buf = animalAudioCtx.createBuffer(1, len, animalAudioCtx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+        const src = animalAudioCtx.createBufferSource(); src.buffer = buf;
+        const bp = animalAudioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(620, now); bp.frequency.exponentialRampToValueAtTime(260, now + 0.65); bp.Q.value = 1.6;
+        const g = animalAudioCtx.createGain(); g.gain.setValueAtTime(0.45, now); g.gain.exponentialRampToValueAtTime(0.01, now + 0.65);
+        src.connect(bp); bp.connect(g); g.connect(animalAudioCtx.destination);
+        src.start(now);
       } else {
         playBurst(0.00, 1800, 3200, 0.14, 'sine');
         playBurst(0.18, 2600, 1600, 0.16, 'sine');
@@ -99,12 +161,14 @@ function getOmniaControllerScript() {
 
   if (gl) {
     const vs = '#version 300 es\\nconst vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));void main(){gl_Position=vec4(P[gl_VertexID],0,1);}';
+    glVsSrc = vs;
     const fs = emitImaginationGlsl300();
     const compile = (type, src) => {
       const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
       if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
       return sh;
     };
+    glCompileHelper = compile;
     glProg = gl.createProgram();
     gl.attachShader(glProg, compile(gl.VERTEX_SHADER, vs));
     gl.attachShader(glProg, compile(gl.FRAGMENT_SHADER, fs));
@@ -117,16 +181,24 @@ function getOmniaControllerScript() {
     uVoiceAmp = gl.getUniformLocation(glProg, 'uVoiceAmp');
     uMouthOpen = gl.getUniformLocation(glProg, 'uMouthOpen');
     uStateLoc = gl.getUniformLocation(glProg, 'uState[0]');
-    // Compilar Shader Compositivo Multi-Objeto + 3 Estilos (Foto PBR / Caricatura / Manga)
-    compProg = gl.createProgram();
-    gl.attachShader(compProg, compile(gl.VERTEX_SHADER, vs));
-    gl.attachShader(compProg, compile(gl.FRAGMENT_SHADER, emitCompositionalGlsl300()));
-    gl.linkProgram(compProg);
+    gl.bindVertexArray(gl.createVertexArray());
+  }
+
+  // Compilación ASÍNCRONA NO-BLOQUEANTE (KHR_parallel_shader_compile):
+  // Nunca congela botones ni inputs mientras ANGLE/D3D11 compila en segundo plano!
+  function finalizeCompProgUniforms() {
+    if (!compProg || compReady || !gl) return compReady;
+    if (!gl.getProgramParameter(compProg, gl.LINK_STATUS)) {
+      console.warn('compProg link:', gl.getProgramInfoLog(compProg));
+      compProg = null;
+      return false;
+    }
     cRes = gl.getUniformLocation(compProg, 'uRes');
     cTime = gl.getUniformLocation(compProg, 'uTime');
     cOrbit = gl.getUniformLocation(compProg, 'uOrbit');
     cZoom = gl.getUniformLocation(compProg, 'uZoom');
     cCompLoc = gl.getUniformLocation(compProg, 'uComp[0]');
+    cGroomLoc = gl.getUniformLocation(compProg, 'uGroom[0]');
     cNeuralTexLoc = gl.getUniformLocation(compProg, 'uNeuralTex');
     cHasNeuralLoc = gl.getUniformLocation(compProg, 'uHasNeuralTex');
     neuralTexGl = gl.createTexture();
@@ -136,7 +208,51 @@ function getOmniaControllerScript() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([180, 180, 180, 255]));
-    gl.bindVertexArray(gl.createVertexArray());
+    compReady = true;
+    return true;
+  }
+
+  function startAsyncCompProgCompile() {
+    if (compCompiled || !gl) return;
+    compCompiled = true;
+    try {
+      compParExt = gl.getExtension('KHR_parallel_shader_compile');
+      const vsh = gl.createShader(gl.VERTEX_SHADER);
+      gl.shaderSource(vsh, glVsSrc);
+      gl.compileShader(vsh);
+      const fsh = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fsh, emitCompositionalGlsl300());
+      gl.compileShader(fsh);
+      compProg = gl.createProgram();
+      gl.attachShader(compProg, vsh);
+      gl.attachShader(compProg, fsh);
+      gl.linkProgram(compProg);
+      if (compParExt) {
+        const poll = () => {
+          if (!compProg || compReady) return;
+          if (gl.getProgramParameter(compProg, compParExt.COMPLETION_STATUS_KHR)) {
+            finalizeCompProgUniforms();
+          } else {
+            setTimeout(poll, 250);
+          }
+        };
+        setTimeout(poll, 250);
+      } else {
+        finalizeCompProgUniforms();
+      }
+    } catch (e) {
+      console.warn('compProg fallback:', e);
+      compProg = null;
+    }
+  }
+
+  function ensureCompProg() {
+    if (!compCompiled) startAsyncCompProgCompile();
+    if (compReady) return compProg;
+    if (compProg && (!compParExt || gl.getProgramParameter(compProg, compParExt.COMPLETION_STATUS_KHR))) {
+      finalizeCompProgUniforms();
+    }
+    return compReady ? compProg : null;
   }
 
   function uploadNeuralTextureToGpu(modelId) {
@@ -172,10 +288,12 @@ function getOmniaControllerScript() {
   }
 
   function showComposedScene(promptText, forcedStyle = -1) {
+    ensureCompProg();
     customSceneOverride = null;
     lastComposedPrompt = promptText;
     const info = speciesBank.composeSceneZeroGC(promptText, speciesBank.lastState, forcedStyle);
     activeComposedState = speciesBank.lastState;
+    groomCompiler.compileFromPromptZeroGC(promptText, info.speciesId);
     uploadNeuralTextureToGpu(info.breedId);
     bioBrain.ssmCore.stepZeroGC(promptText, info);
     const poseSel = document.getElementById('scenePoseSel');
@@ -247,7 +365,7 @@ function getOmniaControllerScript() {
       mouthOpen *= 0.80;
     }
 
-    if (gl && activeComposedState && compProg) {
+    if (gl && activeComposedState && compReady && compProg) {
       // Sincronizar mandíbula (uComp[29]) y rebote (uComp[30]) con ladrido o voz hablada!
       const barkActive = now < animalBarkUntil;
       const animMouth = barkActive
@@ -262,6 +380,7 @@ function getOmniaControllerScript() {
       gl.uniform2f(cOrbit, orbitX, orbitY);
       gl.uniform1f(cZoom, zoom);
       gl.uniform1fv(cCompLoc, activeComposedState);
+      if (cGroomLoc) gl.uniform1fv(cGroomLoc, groomCompiler.state);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, neuralTexGl);
       gl.uniform1i(cNeuralTexLoc, 0);
@@ -359,7 +478,7 @@ function getOmniaControllerScript() {
               if (data.notes && !Array.isArray(data.notes) && Array.isArray(data.notes.userNeurons)) {
                 personalNotes = data.notes.notes || [];
                 const added = brainV2.importUserNeurons(data.notes.userNeurons);
-                if (added > 0) brainV2.trainNeuralWeights(10, 0.45, true);
+                if (added > 0) brainV2.buildHierarchicalIndex();
               } else {
                 personalNotes = data.notes || [];
               }
@@ -526,17 +645,26 @@ function getOmniaControllerScript() {
 
   // ---- 6. Voz .PHV / Sistema + Barge-In ----
   let audioCtx = null, activeAudio = null, mediaRec = null, recStream = null, recAudioChunks = [];
+  let activeSpeechResolve = null;
   function stopSpeaking() {
     isSpeaking = false;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     if (activeAudio) { try { activeAudio.stop(); } catch (_) {} activeAudio = null; }
+    if (activeSpeechResolve) { const fn = activeSpeechResolve; activeSpeechResolve = null; fn(); }
   }
 
   function speakText(text) {
     stopSpeaking();
     const mode = document.getElementById('voiceEngineSel').value;
-    if (mode === 'silent' || !text || !userActivated) return;
-    const clean = text.replace(/\`\`\`[\\s\\S]*?\`\`\`/g, ' Te dejé el código listo en pantalla. ').replace(/[*#\`]/g, '').slice(0, 320);
+    if (!text) return Promise.resolve();
+    const clean = text.replace(/\`\`\`[\\s\\S]*?\`\`\`/g, ' Te dejé el código listo en pantalla. ').replace(/[*#\`]/g, '').slice(0, 420);
+    if (mode === 'silent' || !userActivated) {
+      // En silencio, dar tiempo cómodo de lectura antes de cambiar escena
+      return new Promise(res => {
+        activeSpeechResolve = res;
+        setTimeout(() => { if (activeSpeechResolve === res) { activeSpeechResolve = null; res(); } }, Math.max(4000, clean.length * 55));
+      });
+    }
 
     if (mode === 'phv' && voiceBank.units.size > 0) {
       try {
@@ -549,24 +677,34 @@ function getOmniaControllerScript() {
         const src = audioCtx.createBufferSource();
         src.buffer = buf; src.connect(audioCtx.destination);
         activeAudio = src; isSpeaking = true;
-        src.onended = () => { isSpeaking = false; activeAudio = null; };
-        src.start();
-        return;
+        return new Promise(res => {
+          activeSpeechResolve = res;
+          src.onended = () => { isSpeaking = false; activeAudio = null; if (activeSpeechResolve === res) { activeSpeechResolve = null; res(); } };
+          src.start();
+        });
       } catch (_) {}
     }
 
     if ('speechSynthesis' in window) {
-      const u = new SpeechSynthesisUtterance(clean);
-      u.lang = 'es-ES';
-      const role = document.getElementById('roleSel').value;
-      u.pitch = role === 'hija' ? 1.32 : (role === 'hermano' ? 0.85 : 1.0);
-      u.rate = 1.02;
-      u.onstart = () => { isSpeaking = true; };
-      u.onend = () => { isSpeaking = false; };
-      u.onerror = () => { isSpeaking = false; };
-      isSpeaking = true;
-      window.speechSynthesis.speak(u);
+      return new Promise(res => {
+        let done = false;
+        const finish = () => { if (done) return; done = true; isSpeaking = false; if (activeSpeechResolve === res) activeSpeechResolve = null; res(); };
+        activeSpeechResolve = finish;
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = 'es-ES';
+        const role = document.getElementById('roleSel').value;
+        u.pitch = role === 'hija' ? 1.32 : (role === 'hermano' ? 0.85 : 1.0);
+        u.rate = 1.0;
+        u.onstart = () => { isSpeaking = true; };
+        u.onend = finish;
+        u.onerror = finish;
+        isSpeaking = true;
+        window.speechSynthesis.speak(u);
+        // Seguro anti-cuelgue solo si el motor TTS del SO no emite onend (tiempo generoso)
+        setTimeout(finish, Math.max(12000, clean.length * 140));
+      });
     }
+    return Promise.resolve();
   }
 
   // ---- 7. Corteza Matemática Exacta (Simpsons adaptativo / expresiones seguras) ----
@@ -685,9 +823,26 @@ function getOmniaControllerScript() {
     // 0. Tool-Calling Local Seguro desde el Chat (Auto-análisis, Lectura de archivos, Git y Consola con permiso!)
     if (await tryChatToolCall(q, low)) return;
 
+    // 0b. Teatro de Cuentos 3D en Tiempo Real ("cuenta el cuento de los tres cerditos" o "cuento: <texto>")
+    if (/(cuenta.*(tres cerditos|3 cerditos|un cuento|el cuento)|cuento.*(tres cerditos|3 cerditos))/i.test(low)) {
+      playLiveStoryTheater(STORY_THREE_LITTLE_PIGS.title, STORY_THREE_LITTLE_PIGS.scenes);
+      return;
+    }
+    const mCustomStory = q.match(/^cuento\\s*:\\s*([\\s\\S]+)$/i);
+    if (mCustomStory) {
+      const customScenes = parseCustomStoryToScenes(mCustomStory[1]);
+      if (customScenes.length > 0) {
+        playLiveStoryTheater('Tu Cuento en 3D', customScenes);
+        return;
+      }
+    }
+
     // A0. Edición Conversacional Viva de la Escena 3D (pintar, cambiar color/estilo/entorno, posturas, ladrar o hacer hablar al animal!)
-    const isSceneEditOrAct = /^(pinta|colorea|cambia|mejora|ponle|ponlo|hazlo|haz que|ahora |que se |que ladre|ladra|que maulle|que ruja|que salte|que corra|que diga|que el |que la |sientate|siéntate|acuestate|acuéstate|saluda)/i.test(low)
-      || (activeComposedState !== null && /\\b(color cafe|color café|color marron|color marrón|color negro|color blanco|color dorado|color gris|color naranja|manchas|rayas|estilo manga|estilo caricatura|estilo realista|atardecer|de noche|ladre|ladra|que diga|sentado|corriendo|saltando|acostado|saludando|de pie)\\b/i.test(low));
+    const isNewScenePrompt = /^(imagina|dibuja|muestra|muéstrame|genera|crea)\\b/i.test(low);
+    const isSceneEditOrAct = !isNewScenePrompt && (
+      /^(pinta|colorea|cambia|mejora|ponle|ponlo|hazlo|haz que|ahora |que se |que ladre|ladra|que maulle|que ruja|que salte|que corra|que diga|que el |que la |sientate|siéntate|acuestate|acuéstate|saluda)/i.test(low)
+      || (activeComposedState !== null && /\\b(color cafe|color café|color marron|color marrón|color negro|color blanco|color dorado|color gris|color naranja|manchas|rayas|estilo manga|estilo caricatura|estilo realista|atardecer|de noche|ladre|ladra|que diga|sentado|corriendo|saltando|acostado|saludando|de pie)\\b/i.test(low))
+    );
     if (isSceneEditOrAct) {
       if (!activeComposedState) {
         const seedPrompt = /(delfin|delfín|orca)/i.test(low) ? 'un mar con un delfín'
@@ -696,7 +851,12 @@ function getOmniaControllerScript() {
         showComposedScene(seedPrompt);
       }
       const ed = speciesBank.editActiveSceneZeroGC(q, activeComposedState, {});
-      if (ed.edited) {
+      const hasGroomEdit = /\\b(cabello|mechon|mechones|barba|bigote|rizado|ondulado|liso|esponjoso|melena|escamas|plumas|ojos azules|ojos verdes|ojos ambar|cola gruesa)\\b/i.test(low);
+      if (ed.edited || hasGroomEdit) {
+        if (hasGroomEdit) {
+          groomCompiler.compileFromPromptZeroGC(q, Math.round(activeComposedState[1]));
+          if (!ed.edited) ed.changes.push('primitivas fractales de cabello/pelaje/ojos');
+        }
         bioBrain.ssmCore.stepZeroGC(q, ed);
         const stName = ed.styleId === 2 ? 'Manga' : (ed.styleId === 1 ? 'Caricatura' : 'Realista');
         const styleSel = document.getElementById('sceneStyleSel');
@@ -727,7 +887,7 @@ function getOmniaControllerScript() {
         speakText(resp);
         return;
       }
-      const hasCompositionalAnimal = /(delfin|delfín|orca|ballena|perro|lobo|husky|siberiano|golden|pastor|dalmata|dálmata|labrador|beagle|bulldog|chihuahua|gato|siames|siamés|leon|león|aguila|águila|manga|caricatura|cartoon)/i.test(low)
+      const hasCompositionalAnimal = /(cabello|mechon|mechones|barba|escamas|plumas|melena|hombre|mujer|nino|niño|nina|niña|persona|sopla|soplando|juega|persigue|cerdito|cerditos|cerdo|cochinito|puerquito|casita|paja|ladrillo|delfin|delfín|orca|ballena|tortuga|perro|lobo|husky|siberiano|golden|pastor|dalmata|dálmata|labrador|beagle|bulldog|chihuahua|chihuawa|poodle|pug|gato|siames|siamés|persa|atigrado|lince|leon|león|tigre|elefante|jirafa|oso|aguila|águila|colibri|colibrí|buho|búho|guacamayo|cocodrilo|iguana|lluvia|nubes grises|manga|caricatura|cartoon)/i.test(low)
         || speciesBank.breeds.some(b => normalizeSpeciesText(q).includes(normalizeSpeciesText(b.name)));
       if (hasCompositionalAnimal) {
         const compInfo = showComposedScene(q);
@@ -962,11 +1122,20 @@ function getOmniaControllerScript() {
   document.getElementById('btnRecognizeScene').onclick = () => {
     if (!hasVisualFrame) { document.getElementById('visionStatus').textContent = 'Primero carga una imagen, demo o enciende la cámara.'; return; }
     const frame = camCtx.getImageData(0, 0, camCanvas.width, camCanvas.height);
-    const idx = sceneBank.recognizeRgbaZeroGC(frame.data, camCanvas.width, camCanvas.height);
-    if (idx < 0) {
-      document.getElementById('visionStatus').textContent = 'Todavía no hay escenas memorizadas para comparar.';
-      return;
+    // 1. Descriptor Visual de la Guardería (30 especies + entorno + clima en español!)
+    const c64 = document.createElement('canvas'); c64.width = 64; c64.height = 64;
+    const cx64 = c64.getContext('2d'); cx64.drawImage(camCanvas, 0, 0, 64, 64);
+    const rgba64 = cx64.getImageData(0, 0, 64, 64).data;
+    const desc = visualWorld.describePhotoRgba(rgba64, 64, 64);
+    if (desc && desc.topClass) {
+      const pct = (desc.confidence * 100).toFixed(1);
+      const secNote = desc.secondClass ? (' (2da opción: ' + desc.secondClass.name + ')') : '';
+      document.getElementById('visionStatus').textContent = '👁️ ' + desc.description + ' (' + pct + '%)';
+      addChatMessage('kora', '👁️ **Guardería Visual (' + visualWorld.classes.length + ' especies)**: ' + desc.description + ' *(confianza ' + pct + '%' + secNote + ')*', 'Descriptor Visual Nativo .PHW · Zero-GC');
+      speakText(desc.description);
     }
+    const idx = sceneBank.recognizeRgbaZeroGC(frame.data, camCanvas.width, camCanvas.height);
+    if (idx < 0) return;
     const sc = sceneBank.scenes[idx];
     const pct = (sceneBank._lastBestSim * 100).toFixed(1);
     document.getElementById('visionStatus').textContent = '🔍 Mejor coincidencia: "' + sc.name + '" (' + pct + '% similitud en ondas).';
@@ -1260,7 +1429,7 @@ function getOmniaControllerScript() {
   // Botones de Chat
   document.getElementById('btnSend').onclick = handleUserSend;
   document.getElementById('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') handleUserSend(); });
-  document.getElementById('btnBargeIn').onclick = stopSpeaking;
+  document.getElementById('btnBargeIn').onclick = () => { storyRunToken++; stopSpeaking(); };
   document.getElementById('btnClearChat').onclick = () => { document.getElementById('chatLog').innerHTML = ''; chatHistory = []; };
   document.getElementById('qPhysics').onclick = () => { document.getElementById('chatInput').value = '¿Qué temas sabes del curso de Física Grado 1?'; handleUserSend(); };
   document.getElementById('qValues').onclick = () => { document.getElementById('chatInput').value = '¿Qué opinas sobre la envidia y la felicidad verdadera?'; handleUserSend(); };
@@ -1280,6 +1449,9 @@ function getOmniaControllerScript() {
       { id: 'b2', label: '🧬 Vida G2 (Genética y Evolución)' },
       { id: 'b3', label: '🔬 Vida G3 (Molecular, ATP y CRISPR)' },
       { id: 'b4', label: '🌍 Vida G4 (Astrobiología y Bioética)' }
+    ],
+    espanol: [
+      { id: 'esp', label: '📖 Español, Gramática SVO y Literatura' }
     ],
     fisica: [
       { id: 4, label: '🌌 Física Grado 4 (Moderna)' },
@@ -1326,6 +1498,7 @@ function getOmniaControllerScript() {
     const isB2 = gradeNum === 'b2' && typeof LIFE_G2_META !== 'undefined';
     const isB3 = gradeNum === 'b3' && typeof LIFE_G3_META !== 'undefined';
     const isB4 = gradeNum === 'b4' && typeof LIFE_G4_META !== 'undefined';
+    const isEsp = gradeNum === 'esp' && typeof SPANISH_LIT_META !== 'undefined';
     const isCli = gradeNum === 'cli' && typeof TERMINAL_GIT_META !== 'undefined';
     const isUx = gradeNum === 'ux' && typeof UI_UX_DESIGN_META !== 'undefined';
     const isPh = gradeNum === 'ph' && typeof PHASORLANG_MASTERY_META !== 'undefined';
@@ -1334,8 +1507,8 @@ function getOmniaControllerScript() {
     const isG4 = gradeNum === 4 && typeof PHYSICS_GRADE4_META !== 'undefined';
     const isG3 = gradeNum === 3 && typeof PHYSICS_GRADE3_META !== 'undefined';
     const isG2 = gradeNum === 2 && typeof PHYSICS_GRADE2_META !== 'undefined';
-    const meta = isM1 ? MATH_G1_META : (isM2 ? MATH_G2_META : (isM3 ? MATH_G3_META : (isM4 ? MATH_G4_META : (isB1 ? LIFE_G1_META : (isB2 ? LIFE_G2_META : (isB3 ? LIFE_G3_META : (isB4 ? LIFE_G4_META : (isCli ? TERMINAL_GIT_META : (isUx ? UI_UX_DESIGN_META : (isPh ? PHASORLANG_MASTERY_META : (isDis ? SOFTWARE_DESIGN_META : (isArq ? SOFTWARE_ARCH_META : (isG4 ? PHYSICS_GRADE4_META : (isG3 ? PHYSICS_GRADE3_META : (isG2 ? PHYSICS_GRADE2_META : PHYSICS_GRADE1_META)))))))))))))));
-    const icon = (isM1 || isM2 || isM3 || isM4) ? '📐 ' : ((isB1 || isB2 || isB3 || isB4) ? '🧬 ' : (isCli ? '🖥️ ' : (isUx ? '🎨 ' : (isPh ? '⚡ ' : (isDis ? '📐 ' : (isArq ? '🏛️ ' : (isG4 ? '🌌 ' : (isG3 ? '⚡ ' : (isG2 ? '🚀 ' : '🍎 ')))))))));
+    const meta = isM1 ? MATH_G1_META : (isM2 ? MATH_G2_META : (isM3 ? MATH_G3_META : (isM4 ? MATH_G4_META : (isB1 ? LIFE_G1_META : (isB2 ? LIFE_G2_META : (isB3 ? LIFE_G3_META : (isB4 ? LIFE_G4_META : (isEsp ? SPANISH_LIT_META : (isCli ? TERMINAL_GIT_META : (isUx ? UI_UX_DESIGN_META : (isPh ? PHASORLANG_MASTERY_META : (isDis ? SOFTWARE_DESIGN_META : (isArq ? SOFTWARE_ARCH_META : (isG4 ? PHYSICS_GRADE4_META : (isG3 ? PHYSICS_GRADE3_META : (isG2 ? PHYSICS_GRADE2_META : PHYSICS_GRADE1_META))))))))))))))));
+    const icon = isEsp ? '📖 ' : ((isM1 || isM2 || isM3 || isM4) ? '📐 ' : ((isB1 || isB2 || isB3 || isB4) ? '🧬 ' : (isCli ? '🖥️ ' : (isUx ? '🎨 ' : (isPh ? '⚡ ' : (isDis ? '📐 ' : (isArq ? '🏛️ ' : (isG4 ? '🌌 ' : (isG3 ? '⚡ ' : (isG2 ? '🚀 ' : '🍎 '))))))))));
     const unitQuestions = isM1
       ? ['Explícame el orden de operaciones PEMDAS y los números primos', 'Explícame fracciones, porcentajes y la regla de tres', 'Explícame el Teorema de Pitágoras y las leyes de exponentes', 'Explícame áreas, volúmenes y la media, mediana y moda']
       : (isM2
@@ -1352,6 +1525,8 @@ function getOmniaControllerScript() {
       ? ['Explícame el dogma central de la biología molecular y el papel de las enzimas', 'Explícame cómo produce ATP el metabolismo y qué es la homeostasis', 'Explícame la neuroplasticidad de la memoria y la edición genética CRISPR-Cas9', 'Explícame la ecología de poblaciones y el balance radiativo del clima']
       : (isB4
       ? ['Explícame la genómica, el microbioma humano y la inmunoterapia', 'Explícame el origen de la vida, extremófilos y la astrobiología', 'Explícame la biomimética y por qué el cerebro humano solo consume 20 Watts', 'Explícame la economía circular y los 4 principios de la bioética']
+      : (isEsp
+      ? ['Explícame la estructura Sujeto, Verbo de Acción y Objeto en español', '¿Cómo funcionan los tiempos verbales, adjetivos y preposiciones en narrativa?', '¿Cuál es la estructura de un cuento y cómo interactúan protagonista y antagonista?', 'Explícame las figuras literarias y cómo transformar literatura en escenas visuales']
       : (isCli
       ? [
           'Explícame los comandos básicos de consola en PowerShell 5.1 vs Bash y $LASTEXITCODE',
@@ -1439,7 +1614,7 @@ function getOmniaControllerScript() {
                   'Calcula energía cinética de masa 4 kg y velocidad 6 m/s',
                   '¿Cuál es la diferencia entre calor y temperatura?',
                   'Explícame la Ley de Ohm y los circuitos eléctricos'
-                ])))))))))))))));
+                ]))))))))))))))));
     meta.units.forEach((uTitle, idx) => {
       const el = document.createElement('div');
       el.className = 'list-item';
@@ -1621,6 +1796,11 @@ function getOmniaControllerScript() {
   document.getElementById('btnCompHusky').onclick = () => runQuickCompose('una pradera verde con un perro husky siberiano sentado');
   document.getElementById('btnCompDalmata').onclick = () => runQuickCompose('una pradera verde con un perro dálmata corriendo');
   document.getElementById('btnCompGolden').onclick = () => runQuickCompose('una playa en el mar con un perro golden retriever saludando');
+  document.getElementById('btnPlayThreePigs').onclick = () => playLiveStoryTheater(STORY_THREE_LITTLE_PIGS.title, STORY_THREE_LITTLE_PIGS.scenes);
+  document.getElementById('btnGroomWoman').onclick = () => runQuickCompose('una mujer con cabello largo rizado dorado saludando en la playa');
+  document.getElementById('btnGroomMan').onclick = () => runQuickCompose('un hombre con cabello corto negro y barba soplando en el parque');
+  document.getElementById('btnGroomLion').onclick = () => runQuickCompose('un león con melena larga dorada y ojos ámbar en la sabana');
+  document.getElementById('btnGroomCroc').onclick = () => runQuickCompose('un cocodrilo con escamas verdes brillantes en el mar');
   document.getElementById('btnTeachChild').onclick = () => {
     if (!hasVisualFrame) {
       addChatMessage('kora', '👶 Primero sube una foto arriba (botón **Subir Imagen** o pega con Ctrl+V) y luego pulsa **👶 Enseñar Como a un Niño**.', 'Aprendizaje Bio-Cerebro');

@@ -89,7 +89,7 @@ function buildKoraDevsHub(outputPath) {
         <h1>⚡ PHASORLANG v2 / KORA-IR — ECOSISTEMA AUTÓNOMO KORADEVS</h1>
         <div class="sub">Lenguaje de propósito general · Zero-GC · Continuo GPU · Post-Cuántico · IA Sin Servidores · Self-Hosted</div>
       </div>
-      <span class="badge mono">38/38 Experimentos · 100% Zero-GC (0.0 B)</span>
+      <span class="badge mono">42/42 Experimentos · 100% Zero-GC (0.0 B)</span>
     </header>
 
     <section class="kpi-bar">

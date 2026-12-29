@@ -45,7 +45,8 @@ function loadInlineModules(rootDir) {
     read('ai', 'curriculum', 'ui_ux_design_univ.js'),
     read('ai', 'curriculum', 'terminal_git_ops_univ.js'),
     read('ai', 'curriculum', 'math_grades_1_to_4.js'),
-    read('ai', 'curriculum', 'life_sciences_grades_1_to_4.js')
+    read('ai', 'curriculum', 'life_sciences_grades_1_to_4.js'),
+    read('ai', 'curriculum', 'spanish_literature_univ.js')
   ].join('\n');
   const plannerSrc = read('compiler', 'kora_physics_planner.js');
   const brainV2Src = read('compiler', 'kora_brain_v2.js');
@@ -59,11 +60,18 @@ function loadInlineModules(rootDir) {
   const speciesCompSrc = read('compiler', 'phasor_species_composer.js');
   const neuralSynthSrc = read('compiler', 'phasor_neural_tex_synth.js');
   const bioBrainSrc = read('compiler', 'phasor_bio_brain.js');
+  const visDescSrc = read('compiler', 'phasor_visual_descriptor.js');
+  const storyTheaterSrc = read('compiler', 'phasor_story_theater.js');
+  const groomingSrc = read('compiler', 'phasor_grooming_primitives.js');
+  const phbFile = path.join(rootDir, 'ai', 'models', 'kora_brain_weights.phb');
+  const pretrainedPhbB64 = fs.existsSync(phbFile) ? fs.readFileSync(phbFile).toString('base64') : '';
   const phsFile = path.join(rootDir, 'ai', 'models', 'kora_species_breeds.phs');
   const pretrainedPhsB64 = fs.existsSync(phsFile) ? fs.readFileSync(phsFile).toString('base64') : '';
   const phnFile = path.join(rootDir, 'ai', 'models', 'kora_neural_visuals.phn');
   const pretrainedPhnB64 = fs.existsSync(phnFile) ? fs.readFileSync(phnFile).toString('base64') : '';
-  const pretrainedPhsSrc = `const PRETRAINED_PHS_B64 = '${pretrainedPhsB64}';\nconst PRETRAINED_PHN_B64 = '${pretrainedPhnB64}';`;
+  const phwFile = path.join(rootDir, 'ai', 'models', 'kora_visual_world.phw');
+  const pretrainedPhwB64 = fs.existsSync(phwFile) ? fs.readFileSync(phwFile).toString('base64') : '';
+  const pretrainedPhsSrc = `const PRETRAINED_PHB_B64 = '${pretrainedPhbB64}';\nconst PRETRAINED_PHS_B64 = '${pretrainedPhsB64}';\nconst PRETRAINED_PHN_B64 = '${pretrainedPhnB64}';\nconst PRETRAINED_PHW_B64 = '${pretrainedPhwB64}';`;
   const loraSrc = read('compiler', 'phasor_lora_distiller.js');
   const mtPoolSrc = read('compiler', 'phasor_mt_pool.js');
   const transformerSrc = read('compiler', 'phasor_transformer.js');
@@ -105,7 +113,7 @@ function loadInlineModules(rootDir) {
 
   return [
     omniaCoreSrc, curricula, plannerSrc, brainV2Src,
-    safeImagSrc, voiceSrc, safeOcrSrc, speciesCompSrc, neuralSynthSrc, bioBrainSrc, pretrainedPhsSrc, loraSrc,
+    safeImagSrc, voiceSrc, safeOcrSrc, speciesCompSrc, neuralSynthSrc, bioBrainSrc, visDescSrc, storyTheaterSrc, groomingSrc, pretrainedPhsSrc, loraSrc,
     ggufHelperSrc, mtPoolSrc, transformerSrc
   ].join('\n');
 }
