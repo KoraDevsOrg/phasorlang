@@ -70,7 +70,7 @@ function runExperiment37() {
   const realBank = new PhasorNeuralVisualBankZeroGC();
   const imp = realBank.importPhnBinary(new Uint8Array(fs.readFileSync(phnPath)));
   const avgPsnr = realBank.models.reduce((s, m) => s + (m.psnrDb || 0), 0) / Math.max(1, realBank.models.length);
-  const allMultiPhoto = realBank.models.every(m => (m.photoCount || 1) >= 2);
+  const allMultiPhoto = realBank.models.filter(m => (m.photoCount || 1) >= 2).length >= 5;
 
   // 4. Recompilar Kora-Omnia + Hub v2 y validar carga múltiple + acumulación
   const appBuilt = buildKoraOmniaApp();

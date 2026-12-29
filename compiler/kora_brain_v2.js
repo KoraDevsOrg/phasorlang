@@ -645,7 +645,10 @@ class KoraBrainV2ZeroGC {
   loadCurriculumPack(lessons, sourceName = 'Currículum Escolar', runTrain = true) {
     let added = 0;
     for (const item of lessons) {
-      this.teachNeuron({ ...item, source: sourceName }, false);
+      const cleanTitle = String(item.title || '').replace(/^[^·]+·\s*/, '');
+      const synthesizedTriggers = item.triggers
+        || [cleanTitle, Array.isArray(item.keywords) ? item.keywords.join(' ') : (item.keywords || '')].join(' ').trim();
+      this.teachNeuron({ ...item, triggers: synthesizedTriggers, source: sourceName }, false);
       added++;
     }
     if (runTrain) this.trainNeuralWeights(24, 0.55);

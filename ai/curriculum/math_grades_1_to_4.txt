@@ -32,7 +32,7 @@ numeros complejos unidad imaginaria plano complejo formula euler fasor magnitud 
 
 limite funcion continuidad indeterminacion 0/0 asintota infinito calculo diferencial base :: El límite lim(x→a) f(x) = L describe el valor al que se acerca f(x) cuando x se aproxima a "a" sin necesidad de evaluar exactamente en "a". Una función es continua en "a" si existe f(a), existe el límite y ambos son iguales. Los límites fundamentan tanto las derivadas como las integrales.
 
-derivada tasa cambio instantanea regla cadena producto maximos minimos optimizacion tangente :: La derivada f'(x) = lim(h→0) [f(x+h)−f(x)]/h mide la tasa instantánea de cambio y la pendiente de la recta tangente. Reglas clave: (x^n)' = n·x^(n−1), producto (u·v)' = u'v + uv' y cadena [f(g(x))]' = f'(g(x))·g'(x). Los máximos y mínimos ocurren donde f'(x) = 0.
+derivada calculo diferencial que es una derivada para que sirve tasa cambio instantanea pendiente regla cadena producto maximos minimos optimizacion tangente :: La derivada f'(x) = lim(h→0) [f(x+h)−f(x)]/h mide la tasa instantánea de cambio y la pendiente de la recta tangente. Reglas clave: (x^n)' = n·x^(n−1), producto (u·v)' = u'v + uv' y cadena [f(g(x))]' = f'(g(x))·g'(x). Los máximos y mínimos ocurren donde f'(x) = 0.
 
 integral definida indefinida area bajo curva teorema fundamental calculo primitiva antiderivada riemann :: La integral definida ∫[a,b] f(x) dx acumula el área neta bajo la curva f(x) entre a y b. El Teorema Fundamental del Cálculo une derivación e integración: si F'(x) = f(x), entonces ∫[a,b] f(x) dx = F(b) − F(a), permitiendo calcular áreas, trabajo físico y probabilidades acumuladas.
 

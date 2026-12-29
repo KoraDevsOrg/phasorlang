@@ -54,7 +54,7 @@ const PHASORLANG_MASTERY_LESSONS = [
   {
     id: 'ph_u2_memoria_plana_soa',
     category: 'ph_u2',
-    triggers: 'memoria plana soa arreglos tipados float32array float64array int32array buffers preasignados sin objetos en bucle',
+    triggers: 'memoria plana soa zero gc evitar pausas garbage collector arquitectura phasor arreglos tipados float32array float64array int32array buffers preasignados sin objetos en bucle',
     answer: 'PhasorLang almacena entidades, matrices y señales en arreglos planos contiguos (SoA: `Float32Array`, `Float64Array`, `Int32Array`, `Uint8Array`) preasignados una sola vez en `constructor`/`init()`. Dentro de bucles críticos (`tick()`, `render()`, `onDraw()`, `forwardToken()`) está prohibido crear `new Array`, `new Object`, objetos temporales o concatenaciones de strings.',
     confidenceTag: 'VERIFICADO'
   },

@@ -7,16 +7,25 @@ function getOmniaMarkup() {
   <aside class="left">
     <div class="stage-mini">
       <canvas id="avatarGl"></canvas>
-      <div class="stage-hud">
+      <canvas id="stageDrawOverlay" width="256" height="256" style="display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#f8f5ee;z-index:1;pointer-events:none"></canvas>
+      <div class="stage-hud" style="z-index:3">
         <span class="pill ok" id="stageModePill">🧑 Kora Avatar · 60 FPS</span>
         <span class="pill" id="secPill">🔒 RED BLOQUEADA</span>
       </div>
-      <div class="stage-actions">
+      <div id="stageSubtitleBar" style="display:none;position:absolute;left:8px;right:8px;bottom:40px;z-index:4;background:rgba(4,8,18,0.84);border:1px solid rgba(56,189,248,0.45);border-radius:8px;padding:6px 10px;color:#f8fafc;font-size:12px;line-height:1.35;text-align:center;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,0.45)">
+        <div id="stageSubtitleText"></div>
+        <div style="height:3px;background:#1e293b;border-radius:2px;margin-top:5px;overflow:hidden"><div id="stageSubtitleProg" style="height:100%;width:0%;background:#38bdf8;transition:width 0.15s linear"></div></div>
+      </div>
+      <div class="stage-actions" style="z-index:3">
         <button class="btn sm" id="btnBackAvatar" style="background:rgba(15,23,42,0.82)">🧑 Avatar</button>
-        <div style="display:flex;gap:3px">
-          <button class="btn sm" id="btnZoomOut" title="Alejar (rueda abajo)" style="background:rgba(15,23,42,0.85);padding:3px 7px">➖</button>
-          <button class="btn sm" id="btnZoomReset" title="Restablecer zoom 1x" style="background:rgba(15,23,42,0.85);padding:3px 7px">1.0×</button>
-          <button class="btn sm" id="btnZoomIn" title="Acercar hasta 12x Macro (rueda arriba)" style="background:rgba(15,23,42,0.85);padding:3px 7px">➕</button>
+        <div style="display:flex;gap:2px;align-items:center">
+          <button class="btn sm" id="btnPanLeft" title="Desplazar izquierda (A / Clic Der.)" style="background:rgba(15,23,42,0.85);padding:3px 5px">⬅</button>
+          <button class="btn sm" id="btnPanUp" title="Subir cámara al rostro (W / Clic Der.)" style="background:rgba(15,23,42,0.85);padding:3px 5px">⬆</button>
+          <button class="btn sm" id="btnPanDown" title="Bajar cámara (S / Clic Der.)" style="background:rgba(15,23,42,0.85);padding:3px 5px">⬇</button>
+          <button class="btn sm" id="btnPanRight" title="Desplazar derecha (D / Clic Der.)" style="background:rgba(15,23,42,0.85);padding:3px 5px">➡</button>
+          <button class="btn sm" id="btnZoomOut" title="Alejar (rueda abajo)" style="background:rgba(15,23,42,0.85);padding:3px 6px">➖</button>
+          <button class="btn sm" id="btnZoomReset" title="Restablecer cámara 1x" style="background:rgba(15,23,42,0.85);padding:3px 6px">1.0×</button>
+          <button class="btn sm" id="btnZoomIn" title="Acercar hasta 12x Macro (rueda arriba)" style="background:rgba(15,23,42,0.85);padding:3px 6px">➕</button>
         </div>
         <button class="btn sm ok" id="btnSnapStage" style="background:rgba(5,150,105,0.85)">📸 Foto HD</button>
       </div>
@@ -102,6 +111,39 @@ function getOmniaMarkup() {
         </div>
 
         <div class="card">
+          <h4>✏️ Curso de Dibujo HD (12 Temporadas · Mano Animada + Validación)</h4>
+          <div class="row">
+            <select id="drawSampleSel" aria-label="Muestra de dibujo" style="flex:1">
+              <option value="apple">🍎 Muestra: Manzana con Sombra</option>
+              <option value="house">🏡 Muestra: Casa Finca</option>
+              <option value="wolf">🐺 Muestra: Lobo y Luna</option>
+              <option value="face">👤 Muestra: Rostro Humano</option>
+              <option value="custom">📷 Usar Foto Subida / Pegada</option>
+            </select>
+            <button class="btn sm ok" id="btnRunDrawingCourse">✏️ 12 Temp.</button>
+            <button class="btn sm primary" id="btnNextDrawSeason">⏭️ +1</button>
+          </div>
+          <div class="row">
+            <input type="text" id="drawCustomName" placeholder="Nombre para guardar (ej. mi husky, rostro ana)" style="flex:1" />
+            <button class="btn sm" id="btnUploadBackPhoto" title="Foto opcional de la espalda/dorso para escultura 360°">📷 Espalda</button>
+            <input type="file" id="fileBackPhoto" accept="image/*" style="display:none" />
+            <button class="btn sm primary" id="btnBringDrawingTo3D" title="Taller de Escultura 3D en 6 Temporadas (Frente + Espalda)">🗿 Esculpir 3D</button>
+          </div>
+          <div id="learnedDrawingsChips" class="row" style="flex-wrap:wrap;gap:4px"></div>
+          <div class="row" style="justify-content:space-around;gap:8px;margin-top:4px">
+            <div style="text-align:center">
+              <div style="font-size:10px;color:#94a3b8;margin-bottom:2px">🎯 Muestra Real (HD)</div>
+              <canvas id="drawRefCanvas" width="256" height="256" style="width:128px;height:128px;border-radius:8px;border:1px solid #26364d;background:#f8f5ee"></canvas>
+            </div>
+            <div style="text-align:center">
+              <div style="font-size:10px;color:#93c5fd;margin-bottom:2px" id="drawSeasonTitle">✏️ Lienzo de Kora (Temp. 0/12)</div>
+              <canvas id="drawLiveCanvas" width="256" height="256" style="width:128px;height:128px;border-radius:8px;border:1px solid #38bdf8;background:#f8f5ee"></canvas>
+            </div>
+          </div>
+          <div class="hint" id="drawMetricsBox">Elige una muestra y pulsa ✏️ 12 Temporadas para ver la mano evolucionar desde boceto tosco (Temp. 1) hasta hiper-detalle HD (Temp. 12). Al terminar queda memorizado para pedirlo en el chat.</div>
+        </div>
+
+        <div class="card">
           <h4>📐 Visión Funcional por Curvas (.PHC · 4-5 px → Bézier)</h4>
           <div class="row" style="align-items:center">
             <canvas id="phcPreviewCanvas" width="128" height="128" style="width:76px;height:76px;border-radius:8px;border:1px solid #26364d;background:#070c14;flex-shrink:0"></canvas>
@@ -146,6 +188,21 @@ function getOmniaMarkup() {
           </div>
           <div class="hint">Cada búsqueda pide tu permiso explícito de red y aplica Auto-Relock. Fuentes libres: Stanford Dogs, iNaturalist y Wikimedia Commons (0 derechos de autor).</div>
           <div id="netImgResults" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px"></div>
+        </div>
+
+        <div class="card">
+          <h4>🎬 Cine Procedural en Tiempo Real (Zero-Storage · 0 Bytes en Disco)</h4>
+          <textarea id="cinemaScriptIn" style="min-height:66px;font-size:11px" placeholder="Pega un cuento entero, guión o sube un archivo .txt/.md (hasta 100 escenas). Ej:&#10;Había una vez un delfín que saltaba feliz sobre el océano azul al atardecer. Luego un perro husky corrió por el bosque verde hacia una granja. Al final, todos saludaron alegres bajo las estrellas."></textarea>
+          <div class="row">
+            <button class="btn ok sm" id="btnCinemaRecord" style="flex:1">▶ Reproducir en Vivo</button>
+            <button class="btn sm" id="btnCinemaPrev" title="Escena anterior">⏮</button>
+            <button class="btn primary sm" id="btnCinemaPause" title="Pausar / Reanudar">⏸</button>
+            <button class="btn sm" id="btnCinemaNext" title="Siguiente escena">⏭</button>
+            <button class="btn danger sm" id="btnCinemaStop" title="Detener">⏹</button>
+            <button class="btn sm" id="btnCinemaLoadDoc" title="Cargar cuento/documento .txt/.md">📂</button>
+            <input type="file" id="fileCinemaDoc" accept=".txt,.md" style="display:none" />
+          </div>
+          <div class="hint" id="cinemaStatusBox">Zero-Storage: anima escenas 3D, cámara cinematográfica, subtítulos en vivo y narración sincronizada sin guardar archivos pesados. También funciona con "cine: <tu cuento>" en el chat.</div>
         </div>
 
         <div class="card">
@@ -251,11 +308,42 @@ function getOmniaMarkup() {
         </div>
       </div>
 
-      <!-- PESTAÑA 4: CEREBRO HÍBRIDO .PHB/.PHM + ACADEMIA FÍSICA + BÓVEDA .KORA -->
+      <!-- PESTAÑA 4: CEREBRO HÍBRIDO .PHB/.PHM + LAB AGÉNTICO + ACADEMIA + BÓVEDA .KORA -->
       <div class="tab-pane" id="tabBrain">
+        <div class="card">
+          <h4>🔬 Lab Agéntico Universal (Tus Propios Retos · 4 Agentes)</h4>
+          <textarea id="agenticCustomInput" style="min-height:54px;font-size:11px" placeholder="Escribe TU propio reto libre o pega datos x:y. Ejemplos:&#10;• Datos: 1:2, 2:5, 3:10, 4:17, 5:26&#10;• Reglas: f(0)=0, f'(0)=1, creciente, tiende a 2 en infinito&#10;• O en el chat escribe: investiga: <tu reto>"></textarea>
+          <select id="agenticChallengeSel" aria-label="Plantilla opcional">
+            <option value="custom">✏️ Usar MI Reto Propio (escrito arriba)</option>
+            <option value="compactify_infinity">📋 Ejemplo: Compactificar Infinitos (Smith/Penrose)</option>
+            <option value="regularize_singularity">📋 Ejemplo: Regularizar Singularidad 1/r</option>
+            <option value="discover_lorentz">📋 Ejemplo: Ley de Lorentz desde datos</option>
+          </select>
+          <div class="row">
+            <button class="btn ok sm" id="btnAgenticStart" style="flex:1">▶ Iniciar (Auto)</button>
+            <button class="btn danger sm" id="btnAgenticPause">⏸ Pausar</button>
+            <button class="btn sm" id="btnAgenticReset">🔄</button>
+            <button class="btn primary sm" id="btnAgenticReport" title="Enviar hallazgo al chat">📋</button>
+          </div>
+          <div class="hint" id="agenticStatusBox">Escribe cualquier tabla de datos (x:y) o reglas matemáticas/físicas arriba y pulsa ▶ Iniciar para que los 4 agentes investiguen TU problema por épocas continuas.</div>
+          <pre id="agenticLogOut" style="max-height:110px;overflow:auto;background:#070c14;border:1px solid #1e2d42;border-radius:8px;padding:7px;font-size:10px;color:#86efac;margin:0;white-space:pre-wrap">Listo para compilar tu reto propio o escribir "investiga: ..." en el chat.</pre>
+        </div>
+
+        <div class="card">
+          <h4>🤖 Laboratorio de Robótica (PID RK4 + Brazo IK + C99/ESP32)</h4>
+          <canvas id="roboticsCanvas" width="260" height="104" style="width:100%;height:104px;border-radius:8px;border:1px solid #1e2d42;background:#070c14"></canvas>
+          <div class="row">
+            <button class="btn ok sm" id="btnRobTrainPid" style="flex:1">⚡ Entrenar PID</button>
+            <button class="btn primary sm" id="btnRobArmIk">🦾 Brazo IK</button>
+            <button class="btn sm" id="btnRobExportC99">💾 C99</button>
+          </div>
+          <div class="hint" id="roboticsStatusBox">Física continua RK4 (100 Hz · Zero-GC): entrena equilibrio PID o prueba "robot: brazo a (0.4, 0.3, 0.25)" en el chat.</div>
+        </div>
+
         <div class="card">
           <h4>⚖️ Pesos Neuronales Reales (Modelo .PHB)</h4>
           <div class="hint" id="weightMetricsBox">Entrenando pesos W en CPU local...</div>
+          <div class="hint" id="consolidationInfo" style="color:#86efac">🧬 Memoria Evolutiva Permanente: 0 auto-consolidaciones en esta sesión (teoremas Q.E.D. y leyes de 4 Agentes se guardan solos).</div>
           <div class="row">
             <button class="btn primary sm" id="btnRetrainWeights" style="flex:1">⚡ Ajustar Pesos (+10 ép.)</button>
             <button class="btn ok sm" id="btnSavePhb">💾 .PHB</button>
@@ -265,9 +353,14 @@ function getOmniaMarkup() {
         </div>
 
         <div class="card">
-          <h4>🎓 Academia Kora (18 Cursos · Ley de Hick UX)</h4>
+          <h4>🎓 Academia Kora (24 Cursos · Ley de Hick UX)</h4>
           <div class="grid2">
             <select id="academyFacultySel" aria-label="Facultad">
+              <option value="cultura">🌎 Cultura General (Hist./Geog.)</option>
+              <option value="gastronomia">🍳 Gastronomía y Cocina Mundial</option>
+              <option value="sociales">🌍 Ciencias Sociales (G1–G4)</option>
+              <option value="quimica">⚗️ Química y Cuántica (G1–G4)</option>
+              <option value="logica">🧠 Lógica, IQ y Escultura 3D</option>
               <option value="matematicas">📐 Matemáticas (Grados 1–4)</option>
               <option value="vida">🧬 Ciencias de la Vida (G1–G4)</option>
               <option value="espanol">📖 Español y Literatura</option>
@@ -309,7 +402,7 @@ function getOmniaMarkup() {
           <label class="hint" style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text)">
             <input type="checkbox" id="chkHybridFast" checked /> ⚡ Modo Híbrido (hechos en &lt;1 ms + .PHM RAG + KV-Cache)
           </label>
-          <input type="file" id="filePhm" accept=".phm" style="display:none" />
+          <input type="file" id="filePhm" accept=".phm,.part1,.part2,.part3,.part4" multiple style="display:none" />
           <input type="file" id="filePhl" accept=".phl" style="display:none" />
           <div class="hint" id="phmStatus">Kora-Brain v2 activo (Conversación, Valores, Ciencia, Código, Matemáticas). Carga un .PHM para charla libre generativa.</div>
         </div>
@@ -324,6 +417,14 @@ function getOmniaMarkup() {
           <input type="file" id="fileKora" accept=".kora" style="display:none" />
           <div class="hint" id="vaultStatus">Guarda escenas (ondas), código, conocimiento entrenado y recuerdos en 1 archivo cifrado PC ↔ Celular.</div>
         </div>
+        <div class="card">
+          <div class="card-title">📥 IMPORTAR CHATS (GEMINI / NOTEBOOKLM → .PHB)</div>
+          <button class="btn primary sm" id="btnImportChatsFile" style="width:100%;margin-bottom:6px">📂 Subir Archivos (.json / .html / .md / .txt / .ipynb)</button>
+          <input type="file" id="fileImportChats" accept=".json,.html,.htm,.md,.txt,.ipynb" multiple style="display:none" />
+          <textarea id="pasteChatBox" rows="3" placeholder="O pega aquí cualquier chat de Gemini o nota de NotebookLM (Usuario: ... / Gemini: ... o ## Tema)..." style="width:100%;font-size:11px;margin-bottom:6px"></textarea>
+          <button class="btn ok sm" id="btnTrainPastedChats" style="width:100%">🧠 Destilar y Entrenar en .PHB (Sin .PHM)</button>
+          <div class="hint" id="chatImportStatus">Entrena tus conversaciones y notas directo en neuronas 512-D locales (0.0 B Heap · Sin cargar .PHM).</div>
+        </div>
       </div>
     </div>
   </aside>
@@ -334,6 +435,9 @@ function getOmniaMarkup() {
       <div class="chat-title">🌌 KORA-OMNIA · Agente Multimodal Soberano</div>
       <div class="row">
         <span class="pill" id="memSummaryPill">0 escenas · 4 códigos · 0 voz</span>
+        <label class="pill" style="cursor:pointer;display:flex;align-items:center;gap:4px;user-select:none" title="Modo Conciencia Reflexiva (Sistema 2): retiene la respuesta por defecto, consulta a los 7 módulos internos y compara S1 vs S2">
+          <input type="checkbox" id="chkConsciousMode" checked /> 🧠 Reflexión S2
+        </label>
         <button class="btn danger sm" id="btnBargeIn">✋ Callar</button>
         <button class="btn sm" id="btnClearChat">🧹 Limpiar</button>
       </div>

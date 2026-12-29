@@ -153,7 +153,7 @@ const MATH_G3_LESSONS = [
   {
     id: 'mat3_u1_derivadas_optimizacion',
     category: 'matematicas_g3_calculo',
-    triggers: 'derivada tasa cambio instantanea regla cadena producto maximos minimos optimizacion tangente',
+    triggers: 'derivada calculo diferencial que es una derivada para que sirve tasa cambio instantanea pendiente regla cadena producto maximos minimos optimizacion tangente',
     answer: 'La derivada f\'(x) = lim(h→0) [f(x+h)−f(x)]/h mide la tasa instantánea de cambio y la pendiente de la recta tangente. Reglas clave: (x^n)\' = n·x^(n−1), producto (u·v)\' = u\'v + uv\' y cadena [f(g(x))]\' = f\'(g(x))·g\'(x). Los máximos y mínimos ocurren donde f\'(x) = 0.'
   },
   {

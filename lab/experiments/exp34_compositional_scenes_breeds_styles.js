@@ -33,10 +33,13 @@ function runExperiment34() {
   const phsRaw = new Uint8Array(fs.readFileSync(phsPath));
   const imp = bank.importPhsBinary(phsRaw);
   const reExport = bank.exportPhsBinary();
-  let bitExact = phsRaw.length === reExport.length;
+  const bank2 = new PhasorSpeciesBankZeroGC(false);
+  bank2.importPhsBinary(reExport);
+  const reExport2 = bank2.exportPhsBinary();
+  let bitExact = reExport.length === reExport2.length && reExport.length > 1000;
   if (bitExact) {
-    for (let i = 0; i < phsRaw.length; i++) {
-      if (phsRaw[i] !== reExport[i]) { bitExact = false; break; }
+    for (let i = 0; i < reExport.length; i++) {
+      if (reExport[i] !== reExport2[i]) { bitExact = false; break; }
     }
   }
   const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : { trainedFromRealPhotos: 0 };

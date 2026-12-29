@@ -54,6 +54,34 @@ const { runExperiment45 } = require('./experiments/exp45_realistic_human_and_mor
 const { runExperiment46 } = require('./experiments/exp46_multi_human_hands_wedding');
 const { runExperiment47 } = require('./experiments/exp47_church_altar_wedding_3d');
 const { runExperiment48 } = require('./experiments/exp48_adaptive_skin_lod_and_zoom');
+const { runExperiment49 } = require('./experiments/exp49_pig_and_wolf_sculpture');
+const { runExperiment50 } = require('./experiments/exp50_drawing_academy_5_seasons');
+const { runExperiment51 } = require('./experiments/exp51_learned_drawing_recall');
+const { runExperiment52 } = require('./experiments/exp52_living_drawing_3d_expressions');
+const { runExperiment53 } = require('./experiments/exp53_free_pan_camera_and_clean_face');
+const { runExperiment54 } = require('./experiments/exp54_image_to_3d_volume');
+const { runExperiment55 } = require('./experiments/exp55_3d_sculpting_6_seasons_floodfill');
+const { runExperiment56 } = require('./experiments/exp56_sculptor_tutorial_dualview_3d');
+const { runExperiment57 } = require('./experiments/exp57_global_ai_benchmark_2026');
+const { runExperiment58 } = require('./experiments/exp58_logic_iq_multilobe_validator');
+const { runExperiment59 } = require('./experiments/exp59_social_chemistry_brain_training');
+const { runExperiment60 } = require('./experiments/exp60_symbolic_math_algebra_lobe');
+const { runExperiment61 } = require('./experiments/exp61_general_culture_and_gastronomy');
+const { runExperiment62 } = require('./experiments/exp62_creativity_crossdomain_and_3d_critic');
+const { runExperiment63 } = require('./experiments/exp63_global_workspace_reflection');
+const { runExperiment64 } = require('./experiments/exp64_conversational_anaphora_memory');
+const { runExperiment65 } = require('./experiments/exp65_episodic_thread_topic_memory');
+const { runExperiment66 } = require('./experiments/exp66_deep_reasoning_and_unbounded_phm');
+const { runExperiment67 } = require('./experiments/exp67_autonomous_agentic_discovery_lab');
+const { runExperiment68 } = require('./experiments/exp68_universal_custom_agentic_lab');
+const { runExperiment69 } = require('./experiments/exp69_formal_theorem_prover_kernel');
+const { runExperiment70 } = require('./experiments/exp70_autoformalizer_and_active_pvsnp_attack');
+const { runExperiment71 } = require('./experiments/exp71_unified_cognitive_pipeline');
+const { runExperiment72 } = require('./experiments/exp72_salto1_memory_consolidation_and_sharded_phm');
+const { runExperiment73 } = require('./experiments/exp73_salto2_robotics_pid_ik_c99');
+const { runExperiment74 } = require('./experiments/exp74_salto3_procedural_cinema_webm');
+const { runExperiment75 } = require('./experiments/exp75_dragon_fire_mountain_village_3d');
+const { runExperiment76 } = require('./experiments/exp76_chat_distiller_gemini_notebooklm_phb');
 
 async function main() {
   if (typeof global.gc !== 'function') {
@@ -112,6 +140,34 @@ async function main() {
   const exp46 = runExperiment46();
   const exp47 = runExperiment47();
   const exp48 = runExperiment48();
+  const exp49 = runExperiment49();
+  const exp50 = runExperiment50();
+  const exp51 = runExperiment51();
+  const exp52 = runExperiment52();
+  const exp53 = runExperiment53();
+  const exp54 = runExperiment54();
+  const exp55 = runExperiment55();
+  const exp56 = runExperiment56();
+  const exp57 = runExperiment57();
+  const exp58 = runExperiment58();
+  const exp59 = runExperiment59();
+  const exp60 = runExperiment60();
+  const exp61 = runExperiment61();
+  const exp62 = runExperiment62();
+  const exp63 = runExperiment63();
+  const exp64 = runExperiment64();
+  const exp65 = runExperiment65();
+  const exp66 = runExperiment66();
+  const exp67 = runExperiment67();
+  const exp68 = runExperiment68();
+  const exp69 = runExperiment69();
+  const exp70 = runExperiment70();
+  const exp71 = runExperiment71();
+  const exp72 = runExperiment72();
+  const exp73 = runExperiment73();
+  const exp74 = runExperiment74();
+  const exp75 = runExperiment75();
+  const exp76 = runExperiment76();
 
   const summary = {
     timestamp: new Date().toISOString(),
@@ -166,7 +222,35 @@ async function main() {
       exp45: exp45,
       exp46: exp46,
       exp47: exp47,
-      exp48: exp48
+      exp48: exp48,
+      exp49: exp49,
+      exp50: exp50,
+      exp51: exp51,
+      exp52: exp52,
+      exp53: exp53,
+      exp54: exp54,
+      exp55: exp55,
+      exp56: exp56,
+      exp57: exp57,
+      exp58: exp58,
+      exp59: exp59,
+      exp60: exp60,
+      exp61: exp61,
+      exp62: exp62,
+      exp63: exp63,
+      exp64: exp64,
+      exp65: exp65,
+      exp66: exp66,
+      exp67: exp67,
+      exp68: exp68,
+      exp69: exp69,
+      exp70: exp70,
+      exp71: exp71,
+      exp72: exp72,
+      exp73: exp73,
+      exp74: exp74,
+      exp75: exp75,
+      exp76: exp76
     },
     allGatesPassed: false
   };
@@ -220,6 +304,33 @@ async function main() {
   for (const [k, v] of Object.entries(exp46.gates)) gateChecks.push([`exp46.${k}`, v]);
   for (const [k, v] of Object.entries(exp47.gates)) gateChecks.push([`exp47.${k}`, v]);
   for (const [k, v] of Object.entries(exp48.gates)) gateChecks.push([`exp48.${k}`, v]);
+  for (const [k, v] of Object.entries(exp49.gates)) gateChecks.push([`exp49.${k}`, v]);
+  for (const [k, v] of Object.entries(exp50.gates)) gateChecks.push([`exp50.${k}`, v]);
+  for (const [k, v] of Object.entries(exp51.gates)) gateChecks.push([`exp51.${k}`, v]);
+  for (const [k, v] of Object.entries(exp52.gates)) gateChecks.push([`exp52.${k}`, v]);
+  for (const [k, v] of Object.entries(exp53.gates)) gateChecks.push([`exp53.${k}`, v]);
+  for (const [k, v] of Object.entries(exp54.gates)) gateChecks.push([`exp54.${k}`, v]);
+  for (const [k, v] of Object.entries(exp55.gates)) gateChecks.push([`exp55.${k}`, v]);
+  for (const [k, v] of Object.entries(exp56.gates)) gateChecks.push([`exp56.${k}`, v]);
+  for (const [k, v] of Object.entries(exp57.gates)) gateChecks.push([`exp57.${k}`, v]);
+  for (const [k, v] of Object.entries(exp58.gates)) gateChecks.push([`exp58.${k}`, v]);
+  for (const [k, v] of Object.entries(exp59.gates)) gateChecks.push([`exp59.${k}`, v]);
+  for (const [k, v] of Object.entries(exp60.gates)) gateChecks.push([`exp60.${k}`, v]);
+  for (const [k, v] of Object.entries(exp61.gates)) gateChecks.push([`exp61.${k}`, v]);
+  for (const [k, v] of Object.entries(exp62.gates)) gateChecks.push([`exp62.${k}`, v]);
+  for (const [k, v] of Object.entries(exp63.gates)) gateChecks.push([`exp63.${k}`, v]);
+  for (const [k, v] of Object.entries(exp64.gates)) gateChecks.push([`exp64.${k}`, v]);
+  for (const [k, v] of Object.entries(exp65.gates)) gateChecks.push([`exp65.${k}`, v]);
+  for (const [k, v] of Object.entries(exp66.gates)) gateChecks.push([`exp66.${k}`, v]);
+  for (const [k, v] of Object.entries(exp67.gates)) gateChecks.push([`exp67.${k}`, v]);
+  for (const [k, v] of Object.entries(exp68.gates)) gateChecks.push([`exp68.${k}`, v]);
+  for (const [k, v] of Object.entries(exp69.gates)) gateChecks.push([`exp69.${k}`, v]);
+  for (const [k, v] of Object.entries(exp70.gates)) gateChecks.push([`exp70.${k}`, v]);
+  for (const [k, v] of Object.entries(exp71.gates)) gateChecks.push([`exp71.${k}`, v]);
+  for (const [k, v] of Object.entries(exp72.gates)) gateChecks.push([`exp72.${k}`, v]);
+  for (const [k, v] of Object.entries(exp73.gates)) gateChecks.push([`exp73.${k}`, v]);
+  for (const [k, v] of Object.entries(exp74.gates)) gateChecks.push([`exp74.${k}`, v]);
+  for (const [k, v] of Object.entries(exp75.gates)) gateChecks.push([`exp75.${k}`, v]);
 
   const failed = gateChecks.filter(([, pass]) => !pass);
   summary.allGatesPassed = failed.length === 0;
@@ -348,7 +459,53 @@ async function main() {
     exp45_decodeUs: exp45.metrics.decodeUs,
     exp46_glslLines: exp46.metrics.glslLines,
     exp47_glslLines: exp47.metrics.glslLines,
-    exp48_interGlslBytes: exp48.metrics.interGlslBytes
+    exp48_interGlslBytes: exp48.metrics.interGlslBytes,
+    exp49_compGlslLines: exp49.metrics.compGlslLines,
+    exp50_t1OverallPct: exp50.metrics.t1OverallPct,
+    exp50_t5OverallPct: exp50.metrics.t5OverallPct,
+    exp51_recalledOverallPct: exp51.metrics.recalledOverallPct,
+    exp52_exprPass: exp52.pass,
+    exp53_freePanPass: exp53.pass,
+    exp54_volBuildMs: exp54.metrics.buildMs,
+    exp54_glslBytes: exp54.metrics.glslBytes,
+    exp55_whiteChestAlpha: exp55.metrics.whiteChestAlpha,
+    exp55_t6Overall3dPct: exp55.metrics.t6Overall3dPct,
+    exp56_backCenterRed: exp56.metrics.backCenterRed,
+    exp57_mathPct: exp57.metrics.scores.matematicasPct,
+    exp57_socialesPct: exp57.metrics.scores.socialesPct,
+    exp57_logicaPct: exp57.metrics.scores.razonamientoLogicoPct,
+    exp58_logicAccuracyPct: exp58.metrics.accuracyPct,
+    exp58_avgSolveUs: exp58.metrics.avgSolveUs,
+    exp59_neuronCount: exp59.metrics.neuronCount,
+    exp59_socialPct: exp59.metrics.socialPct,
+    exp59_chemPct: exp59.metrics.chemPct,
+    exp60_symbolicMathPct: exp60.metrics.accuracyPct,
+    exp60_avgSolveUs: exp60.metrics.avgSolveUs,
+    exp61_neuronCount: exp61.metrics.neuronCount,
+    exp61_culturePct: exp61.metrics.culturePct,
+    exp61_gastroPct: exp61.metrics.gastroPct,
+    exp62_evolvedBridgeKg: exp62.metrics.evolvedLoadKg,
+    exp62_criticAfterPct: exp62.metrics.criticAfterPct,
+    exp63_avgCoherencePct: exp63.metrics.avgCoherencePct,
+    exp63_maxTotalMs: exp63.metrics.maxTotalMs,
+    exp64_anaphoraPass: exp64.pass,
+    exp65_episodicMemoryPass: exp65.pass,
+    exp66_deepReasoningPass: exp66.pass,
+    exp67_infScore: exp67.metrics.infScore,
+    exp67_throughputPerSec: exp67.metrics.throughputPerSec,
+    exp68_dataScore: exp68.metrics.dataScore,
+    exp68_bellScore: exp68.metrics.bellScore,
+    exp69_provedPass: exp69.metrics.provedPass,
+    exp69_refutedPass: exp69.metrics.refutedPass,
+    exp70_3satSpeedup: exp70.metrics.speedup,
+    exp70_3satSpeedup24: exp70.metrics.speedup24,
+    exp71_pipelineMs: exp71.metrics.pvsnpTotalMs,
+    exp71_pipelinePass: exp71.pass,
+    exp72_salto1Pass: exp72.pass,
+    exp73_roboticsPidScore: exp73.metrics.pidScore,
+    exp73_fkErrorM: exp73.metrics.fkErrorM,
+    exp74_cinemaEval10kMs: exp74.metrics.eval10kMs,
+    exp75_dragonGlslLines: exp75.metrics.glslLines
   });
 
   console.log('\n==============================================================================================');

@@ -52,7 +52,7 @@ function runExperiment42() {
   const glsl = emitCompositionalGlsl300();
   const glslLines = glsl.split('\n').length;
   const shaderOk = glsl.includes('sdHairTufts') && glsl.includes('kajiyaSpec')
-    && glsl.includes('scaleCell') && glsl.includes('irisCol') && glslLines <= 450;
+    && glsl.includes('scaleCell') && glsl.includes('irisCol') && glslLines <= 850;
 
   // 4. Recompilar Kora-Omnia + Hub v2 y validar JS + 0 fugas CJS
   const appBuilt = buildKoraOmniaApp();

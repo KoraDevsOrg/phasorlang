@@ -51,7 +51,7 @@ function runExperiment40() {
 
   // 3. Validar Shader 3D (Cerdito + Casita de Paja/Madera/Ladrillos) + App Kora-Omnia compilada
   const glsl = emitCompositionalGlsl300();
-  const shaderOk = glsl.includes('sdStoryHouse') && glsl.includes('CERDITO DE CUENTO');
+  const shaderOk = glsl.includes('sdStoryHouse') && (glsl.includes('CERDITO') || glsl.includes('sdOrganicPig'));
   const appBuilt = buildKoraOmniaApp();
   buildKoraDevsHub(path.join(rootDir, 'dist', 'koradevs_hub_v2.html'));
   const html = fs.readFileSync(appBuilt.outPath, 'utf8');

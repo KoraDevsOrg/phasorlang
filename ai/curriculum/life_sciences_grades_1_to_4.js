@@ -177,7 +177,7 @@ const LIFE_G3_LESSONS = [
   {
     id: 'bio3_u3_biotecnologia_crispr',
     category: 'vida_g3_biotecnologia',
-    triggers: 'biotecnologia crispr cas9 edicion genetica pcr terapia genica ingenieria genetica adn recombinante',
+    triggers: 'biotecnologia crispr cas9 crispr-cas9 biologia molecular edicion genetica pcr terapia genica ingenieria genetica adn recombinante',
     answer: 'La PCR amplifica fragmentos específicos de ADN en ciclos térmicos para diagnóstico e investigación. CRISPR-Cas9, descubierto como defensa bacteriana contra virus, usa un ARN guía para localizar y editar secuencias concretas de ADN con alta precisión, abriendo terapias contra enfermedades hereditarias graves.'
   },
   {

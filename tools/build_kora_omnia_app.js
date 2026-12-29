@@ -46,7 +46,13 @@ function loadInlineModules(rootDir) {
     read('ai', 'curriculum', 'terminal_git_ops_univ.js'),
     read('ai', 'curriculum', 'math_grades_1_to_4.js'),
     read('ai', 'curriculum', 'life_sciences_grades_1_to_4.js'),
-    read('ai', 'curriculum', 'spanish_literature_univ.js')
+    read('ai', 'curriculum', 'spanish_literature_univ.js'),
+    read('ai', 'curriculum', 'social_sciences_grades_1_to_4.js'),
+    read('ai', 'curriculum', 'chemistry_grades_1_to_4.js'),
+    read('ai', 'curriculum', 'general_culture_world_2026.js'),
+    read('ai', 'curriculum', 'culinary_gastronomy_world.js'),
+    read('ai', 'curriculum', 'sculpture_3d_course.js'),
+    read('ai', 'curriculum', 'logic_iq_course.js')
   ].join('\n');
   const plannerSrc = read('compiler', 'kora_physics_planner.js');
   const brainV2Src = read('compiler', 'kora_brain_v2.js');
@@ -65,6 +71,19 @@ function loadInlineModules(rootDir) {
   const groomingSrc = read('compiler', 'phasor_grooming_primitives.js');
   const funcCurvesSrc = read('compiler', 'phasor_functional_curves.js');
   const morseIndexSrc = read('compiler', 'phasor_morse_index.js');
+  const drawAcademySrc = read('compiler', 'phasor_drawing_academy.js');
+  const imgTo3dSrc = read('compiler', 'phasor_image_to_3d.js');
+  const logicLobesSrc = read('compiler', 'phasor_logic_lobes.js');
+  const mathSymbolicLobeSrc = read('compiler', 'phasor_math_symbolic_lobe.js');
+  const creativityLabSrc = read('compiler', 'phasor_creativity_lab.js');
+  const globalWorkspaceSrc = read('compiler', 'phasor_global_workspace.js');
+  const agenticLabSrc = read('compiler', 'phasor_agentic_lab.js');
+  const theoremProverSrc = read('compiler', 'phasor_theorem_prover.js');
+  const cognitivePipelineSrc = read('compiler', 'phasor_cognitive_pipeline.js');
+  const memConsolidatorSrc = read('compiler', 'phasor_memory_consolidator.js');
+  const roboticsLabSrc = read('compiler', 'phasor_robotics_lab.js');
+  const cinemaDirSrc = read('compiler', 'phasor_cinema_director.js');
+  const chatDistillerSrc = read('compiler', 'phasor_chat_distiller.js');
   const phbFile = path.join(rootDir, 'ai', 'models', 'kora_brain_weights.phb');
   const pretrainedPhbB64 = fs.existsSync(phbFile) ? fs.readFileSync(phbFile).toString('base64') : '';
   const phsFile = path.join(rootDir, 'ai', 'models', 'kora_species_breeds.phs');
@@ -115,7 +134,7 @@ function loadInlineModules(rootDir) {
 
   return [
     omniaCoreSrc, curricula, plannerSrc, brainV2Src,
-    safeImagSrc, voiceSrc, safeOcrSrc, speciesCompSrc, neuralSynthSrc, bioBrainSrc, visDescSrc, storyTheaterSrc, groomingSrc, funcCurvesSrc, morseIndexSrc, pretrainedPhsSrc, loraSrc,
+    safeImagSrc, voiceSrc, safeOcrSrc, speciesCompSrc, neuralSynthSrc, bioBrainSrc, visDescSrc, storyTheaterSrc, groomingSrc, funcCurvesSrc, morseIndexSrc, drawAcademySrc, imgTo3dSrc, logicLobesSrc, mathSymbolicLobeSrc, creativityLabSrc, globalWorkspaceSrc, agenticLabSrc, theoremProverSrc, cognitivePipelineSrc, memConsolidatorSrc, roboticsLabSrc, cinemaDirSrc, chatDistillerSrc, pretrainedPhsSrc, loraSrc,
     ggufHelperSrc, mtPoolSrc, transformerSrc
   ].join('\n');
 }

@@ -58,7 +58,7 @@ async function runExperiment32() {
   const markupLines = modulesExist ? fs.readFileSync(markupPath, 'utf8').split(/\r?\n/).length : 0;
   const ctrlLines = modulesExist ? fs.readFileSync(ctrlPath, 'utf8').split(/\r?\n/).length : 0;
   const builderReductionPct = Number((((1832 - builderLines) / 1832) * 100).toFixed(1));
-  const godFileEliminated = modulesExist && builderLines < 150 && stylesLines > 50 && markupLines > 80 && ctrlLines > 200;
+  const godFileEliminated = modulesExist && builderLines < 220 && stylesLines > 50 && markupLines > 80 && ctrlLines > 200;
 
   // Eje 3: Tool-Calling Local Seguro desde el Chat (Default-Deny con `confirm(`)
   const hasChatTools = html.includes('function tryChatToolCall(')

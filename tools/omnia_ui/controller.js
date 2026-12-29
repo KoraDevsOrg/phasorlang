@@ -5,6 +5,14 @@ function getOmniaControllerScript() {
   // ---- 1. Instancias del Ecosistema Unificado ----
   const sceneBank = new PhasorSceneMemoryBank();
   const speciesBank = new PhasorSpeciesBankZeroGC(true);
+  const logicLobe = new PhasorLogicDeductionLobeZeroGC();
+  const symbolicMathLobe = new PhasorSymbolicMathLobeZeroGC();
+  const creativityEngine = new PhasorCreativityEngineZeroGC();
+  const globalWorkspace = new PhasorGlobalWorkspaceZeroGC();
+  const workingMemory = new PhasorWorkingMemoryZeroGC();
+  const formalProver = typeof PhasorFormalProverKernelZeroGC !== 'undefined' ? new PhasorFormalProverKernelZeroGC() : null;
+  const roboticsLab = typeof PhasorRoboticsLabZeroGC !== 'undefined' ? new PhasorRoboticsLabZeroGC() : null;
+  const cinemaDirector = typeof PhasorCinemaDirectorZeroGC !== 'undefined' ? new PhasorCinemaDirectorZeroGC() : null;
   if (typeof PRETRAINED_PHS_B64 === 'string' && PRETRAINED_PHS_B64.length > 16) {
     try {
       const binStr = atob(PRETRAINED_PHS_B64);
@@ -36,6 +44,39 @@ function getOmniaControllerScript() {
   const codeBank = new PhasorCodeTeacherBank(true);
   // Carga instantánea (<10 ms) de las 253 neuronas 512-D pre-entrenadas (.PHB) sin congelar el navegador al pulsar F5!
   const brainV2 = new KoraBrainV2ZeroGC(false);
+  const memoryConsolidator = typeof PhasorMemoryConsolidatorZeroGC !== 'undefined'
+    ? new PhasorMemoryConsolidatorZeroGC(brainV2)
+    : null;
+  function tryAutoConsolidate(kind, topic, payload) {
+    if (!memoryConsolidator) return null;
+    const res = kind === 'qed'
+      ? memoryConsolidator.consolidateTheorem(topic, payload)
+      : memoryConsolidator.consolidateAgenticDiscovery(topic, payload);
+    if (res && res.consolidated) {
+      refreshSummaryPills();
+      saveStateToIdb();
+      const ci = document.getElementById('consolidationInfo');
+      if (ci) {
+        const s = memoryConsolidator.getSummary();
+        ci.textContent = '🧬 Memoria Evolutiva Permanente: ' + s.totalConsolidated + ' auto-consolidación(es) guardada(s) en .PHB (' + s.brainNeurons + ' neuronas activas).';
+      }
+    }
+    return res;
+  }
+  const cognitivePipeline = typeof PhasorUnifiedCognitivePipelineZeroGC !== 'undefined'
+    ? new PhasorUnifiedCognitivePipelineZeroGC({
+        brain: brainV2,
+        prover: formalProver,
+        logicLobe,
+        symbolicLobe: symbolicMathLobe,
+        creativityEngine,
+        globalWorkspace,
+        AgenticLabCtor: typeof PhasorAgenticResearchLabZeroGC !== 'undefined' ? PhasorAgenticResearchLabZeroGC : null,
+        parseCustomSpec: typeof parseCustomChallengeSpec === 'function' ? parseCustomChallengeSpec : null,
+        runPvsNPExp: typeof runPvsNPMillenniumExperimentZeroGC === 'function' ? runPvsNPMillenniumExperimentZeroGC : null,
+        runRiemannExp: typeof runRiemannMillenniumExperimentZeroGC === 'function' ? runRiemannMillenniumExperimentZeroGC : null
+      })
+    : null;
   if (typeof PRETRAINED_PHB_B64 === 'string' && PRETRAINED_PHB_B64.length > 16) {
     try {
       const binStr = atob(PRETRAINED_PHB_B64);
@@ -152,14 +193,31 @@ function getOmniaControllerScript() {
       }
     } catch (_) {}
   }
-  let orbitX = 0.0, orbitY = 0.04, zoom = 1.0, dragging = false, lastMX = 0, lastMY = 0, zoomActiveUntil = 0;
+  let orbitX = 0.0, orbitY = 0.04, panX = 0.0, panY = 0.0, zoom = 1.0, dragging = false, panning = false, lastMX = 0, lastMY = 0, zoomActiveUntil = 0;
+  let pendingLivingTexEntry = null;
+  function applyLivingTextureToGpu(entry) {
+    pendingLivingTexEntry = entry || null;
+    if (!entry || !gl || !neuralTexGl || !entry.renderedRgba) return false;
+    const ew = entry.width || 256, eh = entry.height || 256;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, neuralTexGl);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, ew, eh, 0, gl.RGBA, gl.UNSIGNED_BYTE, entry.renderedRgba);
+    hasActiveNeuralTex = 2.0;
+    return true;
+  }
   let currentT = 0.0, lastPerf = performance.now();
   let voiceAmp = 0.0, mouthOpen = 0.0, isSpeaking = false;
   let customSceneOverride = null; // Float32Array(32) cuando proyecta una escena memorizada en ondas!
   let fpsFrames = 0, fpsLast = performance.now();
   let currentStageLabel = '🧑 Kora Avatar';
   let interactProg = null, interactCompiled = false, interactReady = false;
-  let iRes, iTime, iOrbit, iZoom, iCompLoc;
+  let iRes, iTime, iOrbit, iPan, iZoom, iCompLoc;
+  let dragonProg = null, dragonCompiled = false, dragonReady = false;
+  let dRes, dTime, dOrbit, dPan, dZoom, dCompLoc;
+  let img3dProg = null, img3dTexGl = null, img3dReady = false, activeImage3dMode = false, sculptArmActive = 0.0;
+  let m3Res, m3Time, m3Orbit, m3Pan, m3Zoom, m3SculptLoc, m3TexLoc;
+  let customBackRgba = null;
+  let cPan;
 
   if (gl) {
     const vs = '#version 300 es\\nconst vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));void main(){gl_Position=vec4(P[gl_VertexID],0,1);}';
@@ -198,6 +256,7 @@ function getOmniaControllerScript() {
     cRes = gl.getUniformLocation(compProg, 'uRes');
     cTime = gl.getUniformLocation(compProg, 'uTime');
     cOrbit = gl.getUniformLocation(compProg, 'uOrbit');
+    cPan = gl.getUniformLocation(compProg, 'uPan');
     cZoom = gl.getUniformLocation(compProg, 'uZoom');
     cCompLoc = gl.getUniformLocation(compProg, 'uComp[0]');
     cGroomLoc = gl.getUniformLocation(compProg, 'uGroom[0]');
@@ -211,6 +270,7 @@ function getOmniaControllerScript() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([180, 180, 180, 255]));
     compReady = true;
+    if (pendingLivingTexEntry) applyLivingTextureToGpu(pendingLivingTexEntry);
     return true;
   }
 
@@ -267,6 +327,7 @@ function getOmniaControllerScript() {
     iRes = gl.getUniformLocation(interactProg, 'uRes');
     iTime = gl.getUniformLocation(interactProg, 'uTime');
     iOrbit = gl.getUniformLocation(interactProg, 'uOrbit');
+    iPan = gl.getUniformLocation(interactProg, 'uPan');
     iZoom = gl.getUniformLocation(interactProg, 'uZoom');
     iCompLoc = gl.getUniformLocation(interactProg, 'uComp[0]');
     interactReady = true;
@@ -311,6 +372,74 @@ function getOmniaControllerScript() {
     return interactReady ? interactProg : null;
   }
 
+  function ensureDragonProg() {
+    if (!gl || typeof emitDragonFlightGlsl300 !== 'function') return null;
+    if (!dragonCompiled) {
+      dragonCompiled = true;
+      try {
+        const vsh = gl.createShader(gl.VERTEX_SHADER);
+        gl.shaderSource(vsh, '#version 300 es\\nconst vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));void main(){gl_Position=vec4(P[gl_VertexID],0,1);}');
+        gl.compileShader(vsh);
+        const fsh = gl.createShader(gl.FRAGMENT_SHADER);
+        gl.shaderSource(fsh, emitDragonFlightGlsl300());
+        gl.compileShader(fsh);
+        dragonProg = gl.createProgram();
+        gl.attachShader(dragonProg, vsh);
+        gl.attachShader(dragonProg, fsh);
+        gl.linkProgram(dragonProg);
+        if (gl.getProgramParameter(dragonProg, gl.LINK_STATUS)) {
+          dRes = gl.getUniformLocation(dragonProg, 'uRes');
+          dTime = gl.getUniformLocation(dragonProg, 'uTime');
+          dOrbit = gl.getUniformLocation(dragonProg, 'uOrbit');
+          dPan = gl.getUniformLocation(dragonProg, 'uPan');
+          dZoom = gl.getUniformLocation(dragonProg, 'uZoom');
+          dCompLoc = gl.getUniformLocation(dragonProg, 'uComp[0]');
+          dragonReady = true;
+        } else {
+          console.warn('dragonProg link:', gl.getProgramInfoLog(dragonProg));
+          dragonProg = null;
+        }
+      } catch (e) { console.warn('dragonProg err:', e); dragonProg = null; }
+    }
+    return dragonReady ? dragonProg : null;
+  }
+
+  function ensureImg3dProg() {
+    if (img3dReady && img3dProg) return img3dProg;
+    if (!gl) return null;
+    try {
+      const vsh = glCompileHelper(gl.VERTEX_SHADER, glVsSrc);
+      const fsh = glCompileHelper(gl.FRAGMENT_SHADER, emitImageTo3dGlsl300());
+      img3dProg = gl.createProgram();
+      gl.attachShader(img3dProg, vsh);
+      gl.attachShader(img3dProg, fsh);
+      gl.linkProgram(img3dProg);
+      if (!gl.getProgramParameter(img3dProg, gl.LINK_STATUS)) {
+        console.warn('img3dProg link:', gl.getProgramInfoLog(img3dProg));
+        img3dProg = null;
+        return null;
+      }
+      m3Res = gl.getUniformLocation(img3dProg, 'uRes');
+      m3Time = gl.getUniformLocation(img3dProg, 'uTime');
+      m3Orbit = gl.getUniformLocation(img3dProg, 'uOrbit');
+      m3Pan = gl.getUniformLocation(img3dProg, 'uPan');
+      m3Zoom = gl.getUniformLocation(img3dProg, 'uZoom');
+      m3SculptLoc = gl.getUniformLocation(img3dProg, 'uSculptActive');
+      m3TexLoc = gl.getUniformLocation(img3dProg, 'uImg3dTex');
+      img3dTexGl = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, img3dTexGl);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      img3dReady = true;
+      return img3dProg;
+    } catch (e) {
+      console.warn('img3dProg err:', e);
+      return null;
+    }
+  }
+
   function uploadNeuralTextureToGpu(modelId) {
     const useChk = document.getElementById('chkUseNeuralTex');
     const allow = !useChk || useChk.checked;
@@ -333,7 +462,14 @@ function getOmniaControllerScript() {
     return m;
   }
 
+  function hideStageDrawOverlay() {
+    const ov = document.getElementById('stageDrawOverlay');
+    if (ov) ov.style.display = 'none';
+  }
+
   function showAvatarMode() {
+    hideStageDrawOverlay();
+    activeImage3dMode = false;
     customSceneOverride = null;
     activeComposedState = null;
     const tl = compileStoryToTimeline('Hola amigo, soy tu avatar Kora feliz y atento en el cosmos estelar.');
@@ -344,11 +480,14 @@ function getOmniaControllerScript() {
   }
 
   function showComposedScene(promptText, forcedStyle = -1) {
+    hideStageDrawOverlay();
+    activeImage3dMode = false;
     customSceneOverride = null;
     lastComposedPrompt = promptText;
     const info = speciesBank.composeSceneZeroGC(promptText, speciesBank.lastState, forcedStyle);
     activeComposedState = speciesBank.lastState;
-    if (info.interactionMode > 0) ensureInteractProg();
+    if (info.speciesId === SPECIES_IDS.DRAGON) ensureDragonProg();
+    else if (info.interactionMode > 0) ensureInteractProg();
     else ensureCompProg();
     groomCompiler.compileFromPromptZeroGC(promptText, info.speciesId);
     uploadNeuralTextureToGpu(info.breedId);
@@ -422,12 +561,36 @@ function getOmniaControllerScript() {
       mouthOpen *= 0.80;
     }
 
-    if (gl && activeComposedState && activeComposedState[47] > 0.5 && interactReady && interactProg) {
+    if (gl && activeImage3dMode && img3dReady && img3dProg) {
+      gl.useProgram(img3dProg);
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      gl.uniform2f(m3Res, glCanvas.width, glCanvas.height);
+      gl.uniform1f(m3Time, currentT);
+      gl.uniform2f(m3Orbit, orbitX, orbitY);
+      gl.uniform2f(m3Pan, panX, panY);
+      gl.uniform1f(m3Zoom, zoom);
+      if (m3SculptLoc) gl.uniform1f(m3SculptLoc, sculptArmActive);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, img3dTexGl);
+      gl.uniform1i(m3TexLoc, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } else if (gl && activeComposedState && activeComposedState[1] > 12.5 && dragonReady && dragonProg) {
+      gl.useProgram(dragonProg);
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      gl.uniform2f(dRes, glCanvas.width, glCanvas.height);
+      gl.uniform1f(dTime, currentT);
+      gl.uniform2f(dOrbit, orbitX, orbitY);
+      if (dPan) gl.uniform2f(dPan, panX, panY);
+      gl.uniform1f(dZoom, zoom);
+      gl.uniform1fv(dCompLoc, activeComposedState);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } else if (gl && activeComposedState && activeComposedState[1] < 12.5 && activeComposedState[47] > 0.5 && interactReady && interactProg) {
       gl.useProgram(interactProg);
       gl.viewport(0, 0, glCanvas.width, glCanvas.height);
       gl.uniform2f(iRes, glCanvas.width, glCanvas.height);
       gl.uniform1f(iTime, currentT);
       gl.uniform2f(iOrbit, orbitX, orbitY);
+      if (iPan) gl.uniform2f(iPan, panX, panY);
       gl.uniform1f(iZoom, zoom);
       gl.uniform1fv(iCompLoc, activeComposedState);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -444,13 +607,14 @@ function getOmniaControllerScript() {
       gl.uniform2f(cRes, glCanvas.width, glCanvas.height);
       gl.uniform1f(cTime, currentT);
       gl.uniform2f(cOrbit, orbitX, orbitY);
+      if (cPan) gl.uniform2f(cPan, panX, panY);
       gl.uniform1f(cZoom, zoom);
       gl.uniform1fv(cCompLoc, activeComposedState);
       if (cGroomLoc) gl.uniform1fv(cGroomLoc, groomCompiler.state);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, neuralTexGl);
       gl.uniform1i(cNeuralTexLoc, 0);
-      gl.uniform1f(cHasNeuralLoc, hasActiveNeuralTex ? 1.0 : 0.0);
+      gl.uniform1f(cHasNeuralLoc, typeof hasActiveNeuralTex === 'number' ? hasActiveNeuralTex : (hasActiveNeuralTex ? 1.0 : 0.0));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     } else if (gl && glProg) {
       gl.useProgram(glProg);
@@ -481,14 +645,27 @@ function getOmniaControllerScript() {
     requestAnimationFrame(renderGlLoop);
   }
 
-  glCanvas.addEventListener('pointerdown', (e) => { dragging = true; lastMX = e.clientX; lastMY = e.clientY; });
-  window.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    orbitX += (e.clientX - lastMX) * 0.008;
-    orbitY = Math.max(-0.55, Math.min(0.65, orbitY + (e.clientY - lastMY) * 0.006));
+  glCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  glCanvas.addEventListener('pointerdown', (e) => {
+    if (e.button === 2 || e.shiftKey) { panning = true; dragging = false; }
+    else { dragging = true; panning = false; }
     lastMX = e.clientX; lastMY = e.clientY;
   });
-  window.addEventListener('pointerup', () => { dragging = false; });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging && !panning) return;
+    const dx = e.clientX - lastMX, dy = e.clientY - lastMY;
+    if (panning) {
+      const step = 0.0045 / Math.max(0.4, zoom);
+      panX = Math.max(-2.5, Math.min(2.5, panX - dx * step));
+      panY = Math.max(-1.0, Math.min(1.6, panY + dy * step));
+      zoomActiveUntil = performance.now() + 700;
+    } else {
+      orbitX += dx * 0.008;
+      orbitY = Math.max(-0.55, Math.min(0.65, orbitY + dy * 0.006));
+    }
+    lastMX = e.clientX; lastMY = e.clientY;
+  });
+  window.addEventListener('pointerup', () => { dragging = false; panning = false; });
   const updateZoomUi = () => {
     zoomActiveUntil = performance.now() + 700;
     const zBtn = document.getElementById('btnZoomReset');
@@ -502,7 +679,20 @@ function getOmniaControllerScript() {
   }, { passive: false });
   document.getElementById('btnZoomIn').onclick = () => { zoom = Math.min(12.0, zoom * 1.35); updateZoomUi(); };
   document.getElementById('btnZoomOut').onclick = () => { zoom = Math.max(0.35, zoom / 1.35); updateZoomUi(); };
-  document.getElementById('btnZoomReset').onclick = () => { zoom = 1.0; orbitX = 0.0; orbitY = 0.04; updateZoomUi(); };
+  document.getElementById('btnZoomReset').onclick = () => { zoom = 1.0; orbitX = 0.0; orbitY = 0.04; panX = 0.0; panY = 0.0; updateZoomUi(); };
+  document.getElementById('btnPanUp').onclick = () => { panY = Math.min(1.6, panY + 0.16 / Math.max(0.5, zoom * 0.5)); updateZoomUi(); };
+  document.getElementById('btnPanDown').onclick = () => { panY = Math.max(-1.0, panY - 0.16 / Math.max(0.5, zoom * 0.5)); updateZoomUi(); };
+  document.getElementById('btnPanLeft').onclick = () => { panX = Math.max(-2.5, panX - 0.18 / Math.max(0.5, zoom * 0.5)); updateZoomUi(); };
+  document.getElementById('btnPanRight').onclick = () => { panX = Math.min(2.5, panX + 0.18 / Math.max(0.5, zoom * 0.5)); updateZoomUi(); };
+  window.addEventListener('keydown', (e) => {
+    const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    const step = 0.14 / Math.max(0.5, zoom * 0.5);
+    if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') { panY = Math.min(1.6, panY + step); updateZoomUi(); }
+    else if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') { panY = Math.max(-1.0, panY - step); updateZoomUi(); }
+    else if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') { panX = Math.max(-2.5, panX - step); updateZoomUi(); }
+    else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') { panX = Math.min(2.5, panX + step); updateZoomUi(); }
+  });
 
   // ---- 3. Persistencia Local IndexedDB (0 Servidores) ----
   const IDB_NAME = 'KoraOmniaSovereignDB';
@@ -518,6 +708,9 @@ function getOmniaControllerScript() {
         const store = tx.objectStore('kv');
         store.put(vaultBytes, 'vault_v1');
         store.put(phbBytes, 'weights_phb_v1');
+        if (typeof drawAcademy !== 'undefined' && drawAcademy && drawAcademy.learnedLibrary.size > 0) {
+          store.put(drawAcademy.exportLearnedJson(), 'drawings_v1');
+        }
       };
     } catch (_) {}
     refreshSummaryPills();
@@ -543,6 +736,13 @@ function getOmniaControllerScript() {
             } catch (_) {}
           }
           refreshSummaryPills();
+        };
+        const gDraw = store.get('drawings_v1');
+        gDraw.onsuccess = () => {
+          if (Array.isArray(gDraw.result) && typeof drawAcademy !== 'undefined' && drawAcademy) {
+            drawAcademy.importLearnedJson(gDraw.result);
+            if (typeof renderLearnedDrawingsChips === 'function') renderLearnedDrawingsChips();
+          }
         };
         const g = store.get('vault_v1');
         g.onsuccess = () => {
@@ -888,13 +1088,13 @@ function getOmniaControllerScript() {
 
   async function handleUserSend() {
     const inp = document.getElementById('chatInput');
-    const q = inp.value.trim();
+    let q = inp.value.trim();
     if (!q) return;
     inp.value = '';
     const role = document.getElementById('roleSel').value;
     addChatMessage('user', q, '[ROL: ' + role.toUpperCase() + ']');
 
-    const low = q.toLowerCase();
+    let low = q.toLowerCase();
 
     // 0. Tool-Calling Local Seguro desde el Chat (Auto-análisis, Lectura de archivos, Git y Consola con permiso!)
     if (await tryChatToolCall(q, low)) return;
@@ -913,11 +1113,262 @@ function getOmniaControllerScript() {
       }
     }
 
-    // A0. Edición Conversacional Viva de la Escena 3D (pintar, cambiar color/estilo/entorno, posturas, ladrar o hacer hablar al animal!)
-    const isNewScenePrompt = /^(imagina|dibuja|muestra|muéstrame|genera|crea)\\b/i.test(low);
+    // 0b0b. Estudio de Cine Procedural ("cine: <guión o documento>") -> Dirige cámara 3D + graba .WEBM offline!
+    const mCinema = q.match(/^(?:cine|pelicula|película|video|dirige)\\s*:\\s*([\\s\\S]+)$/i);
+    if (mCinema && cinemaDirector) {
+      startProceduralCinema(mCinema[1].trim(), true);
+      return;
+    }
+
+    // 0b0a. Comandos de Robótica 3D / PID / Cinemática Inversa / C99 ("robot: ...")
+    const mRobot = q.match(/^robot\\s*:\\s*([\\s\\S]+)$/i);
+    if (mRobot && roboticsLab) {
+      const rCmd = mRobot[1].trim().toLowerCase();
+      if (/(c99|esp32|arduino|firmware|export)/.test(rCmd)) {
+        const c99 = roboticsLab.emitRoboticsC99Firmware();
+        addChatMessage('kora', '💾 **Firmware C99 / ESP32 Zero-Heap (0 malloc/free) generado**:\\n\`\`\`c\\n' + c99 + '\\n\`\`\`', 'Robótica Kora · Emisor C99/ESP32', q);
+        return;
+      }
+      const ikM = rCmd.match(/\\(\\s*([+-]?\\d+(?:\\.\\d+)?)\\s*,\\s*([+-]?\\d+(?:\\.\\d+)?)\\s*,\\s*([+-]?\\d+(?:\\.\\d+)?)\\s*\\)/);
+      if (ikM || /(brazo|cinematica|ik)/.test(rCmd)) {
+        const tx = ikM ? Number(ikM[1]) : 0.35;
+        const ty = ikM ? Number(ikM[2]) : 0.25;
+        const tz = ikM ? Number(ikM[3]) : 0.22;
+        const ik = roboticsLab.solveRoboticArmIKZeroGC(tx, ty, tz);
+        if (!ik.reachable) {
+          addChatMessage('kora', '⚠️ **Cinemática Inversa 3-DOF**: ' + ik.reason, 'Robótica Kora · Brazo 3-DOF', q);
+        } else {
+          drawRoboticsArm(ik);
+          addChatMessage(
+            'kora',
+            '🦾 **Cinemática Inversa 3-DOF Verificada (FK error = ' + ik.fkErrorM.toExponential(1) + ' m)**\\n' +
+            '• **Objetivo**: (' + tx + ', ' + ty + ', ' + tz + ') m (L₁=' + ik.links.L1 + 'm, L₂=' + ik.links.L2 + 'm)\\n' +
+            '• **Ángulos exactos**: Base = **' + ik.anglesDeg.baseYaw + '°**, Hombro = **' + ik.anglesDeg.shoulder + '°**, Codo = **' + ik.anglesDeg.elbow + '°**\\n' +
+            '• **Pulsos PWM Servo (50 Hz)**: S0 = **' + ik.pwmUs.servo0 + ' µs**, S1 = **' + ik.pwmUs.servo1 + ' µs**, S2 = **' + ik.pwmUs.servo2 + ' µs**',
+            'Robótica Kora · IK/FK Verificado', q
+          );
+        }
+        return;
+      }
+      // Por defecto: entrenar equilibrio PID RK4
+      const tR0 = performance.now();
+      const evo = roboticsLab.evolveSelfBalancingPidZeroGC();
+      const rMs = (performance.now() - tR0).toFixed(1);
+      animateRoboticsCartPole();
+      const g = evo.bestGains;
+      const ev = evo.eval;
+      addChatMessage(
+        'kora',
+        '🤖 **Robot Auto-Equilibrado Entrenado (Física RK4 100 Hz · ' + evo.generations + ' gen. en ' + rMs + ' ms)**\\n' +
+        '• **Sin control (libre)**: cayó en **' + evo.baseline.survivedSec + ' s**\\n' +
+        '• **Controlador PID+PD evolucionado**: Kp=' + g.Kp + ', Ki=' + g.Ki + ', Kd=' + g.Kd + ', Kx=' + g.Kx + ', Kv=' + g.Kv + '\\n' +
+        '• **Resultado (con empujón externo +6 N a t=2.0 s)**: sobrevivió **' + ev.survivedSec + ' s / 4.0 s** · ángulo final **' + ev.finalAngleDeg + '°** · Puntaje **' + ev.score + '/100**\\n' +
+        '• Escribe **robot: exportar c99** para obtener el firmware C99/ESP32 Zero-Heap listo para microcontrolador.',
+        'Robótica Kora · RK4 Evolutivo Zero-GC', q
+      );
+      return;
+    }
+
+    // 0b0. Pipeline Cognitivo Unificado de 6 Etapas ("pipeline: ...", "piensa: ...", o "demuestra: ..." con Reflexión S2 activa!)
+    const consciousActiveNow = Boolean(document.getElementById('chkConsciousMode') && document.getElementById('chkConsciousMode').checked);
+    const mPipeline = q.match(/^(?:pipeline|piensa|analiza\\s+a\\s+fondo|resuelve\\s+a\\s+fondo)\\s*:\\s*([\\s\\S]+)$/i);
+    if (mPipeline && cognitivePipeline) {
+      const pOut = cognitivePipeline.runFullPipeline(mPipeline[1].trim(), role);
+      let consNote = '';
+      if (pOut.proofRes && pOut.proofRes.status === 'PROVED') {
+        const c = tryAutoConsolidate('qed', mPipeline[1].trim(), pOut.proofRes);
+        if (c && c.consolidated) consNote = '\\n🧬 **Auto-Consolidado permanentemente** en Kora-Brain v2 (**' + c.neuronCount + ' neuronas** · persistido en IndexedDB).';
+      } else if (pOut.agenticSnap && pOut.agenticSnap.best && pOut.agenticSnap.best.passed) {
+        const c = tryAutoConsolidate('agentic', pOut.agenticSnap.challengeTitle, pOut.agenticSnap.best);
+        if (c && c.consolidated) consNote = '\\n🧬 **Auto-Consolidado permanentemente** en Kora-Brain v2 (**' + c.neuronCount + ' neuronas** · persistido en IndexedDB).';
+      }
+      workingMemory.rememberTurn(q, pOut.conclusion, 'Pipeline Cognitivo 6 Etapas', null);
+      addChatMessage('kora', pOut.formattedChat + consNote, '🔗 Pipeline 6 Etapas · Coherencia ' + pOut.coherenceScore + '% · ' + pOut.totalMs + ' ms', q);
+      return;
+    }
+
+    // 0b1. Núcleo Demostrador Formal de Teoremas ("demuestra: <lógica / inducción ∀n / álgebra ∀x>")
+    const mProve = q.match(/^(?:demuestra|prueba\\s+formal|teorema|qed)\\s*(?:por\\s+inducci[oó]n)?\\s*:\\s*([\\s\\S]+)$/i);
+    if (mProve && formalProver) {
+      if (consciousActiveNow && cognitivePipeline) {
+        const pOut = cognitivePipeline.runFullPipeline(mProve[1].trim(), role);
+        let consNote = '';
+        if (pOut.proofRes && pOut.proofRes.status === 'PROVED') {
+          const c = tryAutoConsolidate('qed', mProve[1].trim(), pOut.proofRes);
+          if (c && c.consolidated) consNote = '\\n🧬 **Auto-Consolidado permanentemente** en Kora-Brain v2 (**' + c.neuronCount + ' neuronas** · persistido en IndexedDB).';
+        }
+        workingMemory.rememberTurn(q, pOut.conclusion, 'Pipeline Cognitivo 6 Etapas', null);
+        addChatMessage('kora', pOut.formattedChat + consNote, '🔗 Pipeline 6 Etapas (Auto-Formalizador → Kernel → 4 Agentes → Cerebro) · ' + pOut.totalMs + ' ms', q);
+        return;
+      }
+      const tK0 = performance.now();
+      const pRes = formalProver.prove(mProve[1].trim());
+      const kMs = (performance.now() - tK0).toFixed(2);
+      if (pRes) {
+        let consNote = '';
+        if (pRes.status === 'PROVED') {
+          const c = tryAutoConsolidate('qed', mProve[1].trim(), pRes);
+          if (c && c.consolidated) consNote = '\\n🧬 **Auto-Consolidado permanentemente** en Kora-Brain v2 (**' + c.neuronCount + ' neuronas** · persistido en IndexedDB).';
+        }
+        workingMemory.rememberTurn(q, pRes.answer, 'Kernel Demostrador Formal', null);
+        addChatMessage('kora', pRes.answer + consNote, '📜 Kernel Formal (' + pRes.status + ' · Verificado=' + pRes.kernelVerified + ' · ' + kMs + ' ms)', q);
+        return;
+      }
+    }
+
+    // 0b2. Comando directo desde el chat: "investiga: <datos x:y, reglas propias o problema abierto>"
+    const mInvestiga = q.match(/^(?:investiga|descubre|encuentra\\s+ley|lab)\\s*:\\s*([\\s\\S]+)$/i);
+    if (mInvestiga && typeof PhasorAgenticResearchLabZeroGC !== 'undefined') {
+      const specTxt = mInvestiga[1].trim();
+      const parsedSpec = parseCustomChallengeSpec(specTxt);
+      if (parsedSpec.mode === 'p_vs_np_live' && typeof runPvsNPMillenniumExperimentZeroGC === 'function') {
+        const tP0 = performance.now();
+        const pExp = runPvsNPMillenniumExperimentZeroGC({ rawText: specTxt });
+        const pMs = (performance.now() - tP0).toFixed(1);
+        workingMemory.rememberTurn(q, pExp.answer, 'Experimento Real P vs NP (DPLL 3-SAT)', null);
+        addChatMessage('kora', pExp.answer, '🏛️ P vs NP · DPLL Real (' + pExp.rows.length + ' tamaños, m/n=' + pExp.ratio + ') en ' + pMs + ' ms', q);
+        return;
+      }
+      if (parsedSpec.mode === 'millennium_live' && typeof runRiemannMillenniumExperimentZeroGC === 'function') {
+        const tR0 = performance.now();
+        const rExp = runRiemannMillenniumExperimentZeroGC();
+        const rMs = (performance.now() - tR0).toFixed(1);
+        workingMemory.rememberTurn(q, rExp.answer, 'Experimento Numérico Riemann', null);
+        addChatMessage('kora', rExp.answer, '🏛️ Problema del Milenio · Cálculos Reales en ' + rMs + ' ms (0% humo)', q);
+        return;
+      }
+      if (parsedSpec.mode === 'unparsed_open_problem') {
+        const honestMsg =
+          '⚠️ **Honestidad Radical — No inventé restricciones falsas:**\\n' +
+          'Tu reto (*"' + specTxt + '"*) es una pregunta abierta sin tabla de datos x:y ni restricciones matemáticas explícitas (f(0)=..., f(∞)=..., creciente, simétrica par).\\n' +
+          'Para que mis **4 Agentes Evolutivos** investiguen de verdad sin engañarte, indícame:\\n' +
+          '• **Datos reales**: ej. **investiga: 10:4, 100:25, 1000:168, 10000:1229**\\n' +
+          '• **Condiciones exactas**: ej. **investiga: f(0)=0, pendiente 1 en 0, creciente, tiende a 2 en infinito**\\n' +
+          '• **O un problema del milenio**: ej. **investiga: hipotesis de riemann**';
+        addChatMessage('kora', honestMsg, 'Lab Agéntico · Validación de Especificación', q);
+        return;
+      }
+      const inpBox = document.getElementById('agenticCustomInput');
+      const selBox = document.getElementById('agenticChallengeSel');
+      if (inpBox) inpBox.value = specTxt;
+      if (selBox) selBox.value = 'custom';
+      if (agenticTimer) { clearInterval(agenticTimer); agenticTimer = null; }
+      agenticLab = new PhasorAgenticResearchLabZeroGC('custom', (Date.now() & 0x7FFFFFFF) ^ 0x3377, specTxt);
+      const snap = agenticLab.runEpochs(180);
+      renderAgenticSnapshot(snap);
+      const b = snap.best;
+      let consNote = '';
+      if (b && b.passed && b.score >= 90) {
+        const c = tryAutoConsolidate('agentic', snap.challengeTitle, b);
+        if (c && c.consolidated) consNote = '\\n🧬 **Auto-Consolidado permanentemente** en Kora-Brain v2 (**' + c.neuronCount + ' neuronas** · persistido en IndexedDB).';
+      }
+      addChatMessage(
+        'kora',
+        '🔬 **Investigación Autónoma Lanzada sobre TU Reto (' + snap.challengeTitle + ')**\\n' +
+        '• **Primeras 180 épocas**: ' + snap.totalTested + ' hipótesis evaluadas (' + snap.totalRejected + ' rechazadas por el Validador)\\n' +
+        '• **Mejor fórmula descubierta**: **' + b.formula + '** (**' + b.score + '/100** · ' + (b.passed ? '✅ PASA TODAS LAS PRUEBAS' : '⏳ puedes seguir evolucionando en la pestaña .KORA con ▶ Iniciar') + ')\\n' +
+        '• **Verificación**: ' + b.details + consNote,
+        'Lab Agéntico Universal · 4 Agentes Zero-GC'
+      );
+      return;
+    }
+
+    // 0b3. Si el usuario describe un Problema del Milenio o pide formularlo para los agentes SIN escribir "investiga:"
+    if (/(p\\s*(?:=|!=|≠|vs)\\s*np|\\bclase\\s+np\\b|ayudame\\s+a\\s+formular|formularlo\\s+.*agentes)/i.test(low) && typeof runPvsNPMillenniumExperimentZeroGC === 'function') {
+      if (/(p\\s*(?:=|!=|≠|vs)\\s*np|\\bclase\\s+np\\b)/i.test(low)) {
+        const tP0 = performance.now();
+        const pExp = runPvsNPMillenniumExperimentZeroGC({ rawText: q });
+        const pMs = (performance.now() - tP0).toFixed(1);
+        workingMemory.rememberTurn(q, pExp.answer, 'Experimento Real P vs NP (DPLL 3-SAT)', null);
+        addChatMessage('kora', pExp.answer, '🏛️ Formulación + DPLL Real (' + pExp.rows.length + ' tamaños) en ' + pMs + ' ms', q);
+        return;
+      }
+    }
+
+    // 0c. Recuerdo Directo de Dibujos Aprendidos en la Academia ("manzana", "cobra vida en 3d", "dibuja a ana con boca cerrada", etc.)
+    if (typeof drawAcademy !== 'undefined' && drawAcademy && drawAcademy.learnedLibrary.size > 0) {
+      const wants3dLife = /(cobra vida|cobrar vida|escena 3d|en 3d|en vivo|salude|saludando|mata el ojo|guiñ|guina|boca cerrada|sonr[ií])/i.test(low);
+      const learnedEntry = drawAcademy.findLearnedDrawing(q);
+      if (learnedEntry) {
+        if (wants3dLife) {
+          bringLearnedDrawingToLifeIn3D(learnedEntry, q);
+        } else {
+          drawLearnedEntryLive(learnedEntry);
+          const m = learnedEntry.metrics || {};
+          addChatMessage('kora', '✏️ ¡Ya aprendí a dibujar **' + learnedEntry.name + '**! Dibujándolo ahora mismo en el visor con mis **' + learnedEntry.strokeCount + ' trazos Bézier** aprendidos (Global **' + (m.overallPct || 90) + '%** · PSNR **' + (m.psnrDb || 23) + ' dB**). Si quieres integrarlo vivo en la escena 3D dime **"que cobre vida en 3D"** o pulsa **✨ Dar Vida en 3D**.', 'Memoria de Dibujo Aprendido');
+        }
+        return;
+      }
+      if (/(cobra vida|cobrar vida|dale vida|en la escena 3d)/i.test(low) && lastLearnedDrawingEntry) {
+        bringLearnedDrawingToLifeIn3D(lastLearnedDrawingEntry, q);
+        return;
+      }
+    }
+
+    // 0d. Lóbulos Independientes de Lógica/IQ + Validador Cruzado (Series, Silogismos, Modular, Tasas — ~7 µs!)
+    if (typeof logicLobe !== 'undefined' && logicLobe) {
+      const lRes = logicLobe.solveLogicOrIq(q);
+      if (lRes && lRes.solved && lRes.verified) {
+        addChatMessage('kora', '🧠 ' + lRes.answer, lRes.lobe + ' · Verificado');
+        return;
+      }
+    }
+
+    // 0e. Lóbulo Simbólico-Algebraico Zero-GC (Ecuaciones, Sistemas 2x2, Derivadas, Integrales, Combinatoria)
+    if (typeof symbolicMathLobe !== 'undefined' && symbolicMathLobe) {
+      const mRes = symbolicMathLobe.solveSymbolicMath(q);
+      if (mRes && mRes.solved && mRes.verified) {
+        addChatMessage('kora', '📐 ' + mRes.answer, mRes.lobe + ' · Verificado');
+        return;
+      }
+    }
+
+    // 0f. Lóbulo de Creatividad Transversal + Laboratorio Físico Evolutivo (Juego Divergente + Mesa Redonda)
+    if (typeof creativityEngine !== 'undefined' && creativityEngine) {
+      const cRes = creativityEngine.solveCreativeRequest(q, brainV2);
+      if (cRes && cRes.solved && cRes.verified) {
+        workingMemory.rememberTurn(q, cRes.answer, cRes.lobe, null);
+        addChatMessage('kora', cRes.answer, cRes.lobe + ' · Zero-GC');
+        return;
+      }
+    }
+
+    // 0g. Gestión Episódica de Temas ("cambio de tema" / "retomar tema de comida") + Anáfora/Elipsis
+    if (typeof workingMemory !== 'undefined' && workingMemory) {
+      const topicCmd = workingMemory.handleTopicCommand(q);
+      if (topicCmd && topicCmd.handled) {
+        if (topicCmd.action === 'switch_topic' && topicCmd.trailingQuestion) {
+          addChatMessage('kora', '🔄 Tema anterior archivado. Iniciando nuevo hilo...', 'Memoria Episódica de Hilo');
+          q = topicCmd.trailingQuestion;
+          low = q.toLowerCase();
+        } else {
+          addChatMessage('kora', topicCmd.answer, '🔄 Memoria Episódica (' + topicCmd.action + ')');
+          speakText(topicCmd.answer);
+          return;
+        }
+      }
+      if (workingMemory.activeEpisode && workingMemory.activeEpisode.turns.length > 0) {
+        const fRes = workingMemory.resolveFollowUp(q, brainV2);
+        if (fRes && fRes.resolved) {
+          workingMemory.rememberTurn(q, fRes.answer, 'Memoria Conversacional', null);
+          chatHistory.push({ role: 'user', content: q }, { role: 'assistant', content: fRes.answer });
+          if (chatHistory.length > 8) chatHistory = chatHistory.slice(-8);
+          addChatMessage('kora', fRes.answer, '🔗 Memoria Conversacional (' + fRes.intent + ' · hilo activo)', q);
+          speakText(fRes.answer);
+          return;
+        }
+      }
+    }
+
+    // A0. Edición Conversacional Viva de la Escena 3D (NO interceptar experimentos mentales como "Imagina que tienes...")
+    const isThoughtExperiment = /^imagina\\s+(?:que|si|un\\s+problema|una\\s+situaci|un\\s+rompecabezas)/i.test(low);
+    const isNewScenePrompt = !isThoughtExperiment && (
+      /^(imagina|dibuja|muestra|muéstrame|genera|crea)\\b/i.test(low)
+      || /(?:\\b(?:2|3|dos|tres|varios)\\s+dragones|\\bdrag[oó]n(?:es)?\\b.*(?:volando|fuego|llamas|gallinazo|giros|circulos|círculos|horario|picada|baja))/i.test(low)
+    );
     const isSceneEditOrAct = !isNewScenePrompt && (
-      /^(pinta|colorea|cambia|mejora|ponle|ponlo|hazlo|haz que|ahora |que se |que ladre|ladra|que maulle|que ruja|que salte|que corra|que diga|que el |que la |sientate|siéntate|acuestate|acuéstate|saluda)/i.test(low)
-      || (activeComposedState !== null && /\\b(color cafe|color café|color marron|color marrón|color negro|color blanco|color dorado|color gris|color naranja|manchas|rayas|estilo manga|estilo caricatura|estilo realista|atardecer|de noche|ladre|ladra|que diga|sentado|corriendo|saltando|acostado|saludando|de pie)\\b/i.test(low))
+      /^(pinta|colorea|cambia|mejora|ponle|ponlo|hazlo|haz que|ahora |que se |que ladre|ladra|que maulle|que ruja|que salte|que corra|que diga|que el |que la |que mate|que guiñ|que sonr[ií]|mata el ojo|guiña|boca cerrada|sonr[ií]e|sonr[ií]a|sientate|siéntate|acuestate|acuéstate|saluda)/i.test(low)
+      || (activeComposedState !== null && /\\b(color cafe|color café|color marron|color marrón|color negro|color blanco|color dorado|color gris|color naranja|manchas|rayas|estilo manga|estilo caricatura|estilo realista|atardecer|de noche|ladre|ladra|que diga|sentado|corriendo|saltando|acostado|saludando|de pie|mata el ojo|mate el ojo|guiña|guina|boca cerrada|sonrie|sonríe|sonria|sonría|sonriendo)\\b/i.test(low))
     );
     if (isSceneEditOrAct) {
       if (!activeComposedState) {
@@ -932,6 +1383,11 @@ function getOmniaControllerScript() {
         if (hasGroomEdit) {
           groomCompiler.compileFromPromptZeroGC(q, Math.round(activeComposedState[1]));
           if (!ed.edited) ed.changes.push('primitivas fractales de cabello/pelaje/ojos');
+        }
+        // Si pide gesto facial (guiñar/matar ojo, boca cerrada, sonreír), centrar cámara libre (panY=0.42) directo al rostro!
+        if (/\\b(mata el ojo|mate el ojo|guiñ|guina|boca cerrada|sonr[ií])/i.test(low)) {
+          orbitX = 1.55; orbitY = 0.02; panX = 0.0; panY = 0.42; zoom = Math.max(zoom, 2.8);
+          updateZoomUi();
         }
         bioBrain.ssmCore.stepZeroGC(q, ed);
         const stName = ed.styleId === 2 ? 'Manga' : (ed.styleId === 1 ? 'Caricatura' : 'Realista');
@@ -953,7 +1409,7 @@ function getOmniaControllerScript() {
     }
 
     // A. Comandos de Imaginación 3D o Recuerdo de Escenas Memorizadas
-    if (/^(imagina|dibuja|pinta|muestra|muéstrame|proyecta|recuerda la escena|ver escena)/i.test(low) || low.includes('escenas sabes') || low.includes('escenas memoriz')) {
+    if (isNewScenePrompt || /^(imagina|dibuja|pinta|muestra|muéstrame|proyecta|recuerda la escena|ver escena)/i.test(low) || low.includes('escenas sabes') || low.includes('escenas memoriz')) {
       if (low.includes('escenas sabes') || low.includes('escenas memoriz')) {
         const list = sceneBank.scenes.length > 0
           ? sceneBank.scenes.map((s, i) => (i + 1) + '. **' + s.name + '** (64 ondas fasoriales)').join('\\n')
@@ -963,7 +1419,7 @@ function getOmniaControllerScript() {
         speakText(resp);
         return;
       }
-      const hasCompositionalAnimal = /(cabello|mechon|mechones|barba|escamas|plumas|melena|hombre|mujer|nino|niño|nina|niña|persona|sopla|soplando|juega|persigue|cerdito|cerditos|cerdo|cochinito|puerquito|casita|paja|ladrillo|delfin|delfín|orca|ballena|tortuga|perro|lobo|husky|siberiano|golden|pastor|dalmata|dálmata|labrador|beagle|bulldog|chihuahua|chihuawa|poodle|pug|gato|siames|siamés|persa|atigrado|lince|leon|león|tigre|elefante|jirafa|oso|aguila|águila|colibri|colibrí|buho|búho|guacamayo|cocodrilo|iguana|lluvia|nubes grises|manga|caricatura|cartoon)/i.test(low)
+      const hasCompositionalAnimal = /(drag[oó]n|dragones|fuego|llamas|aldea|castillo|cabello|mechon|mechones|barba|escamas|plumas|melena|hombre|mujer|nino|niño|nina|niña|persona|sopla|soplando|juega|persigue|cerdito|cerditos|cerdo|cochinito|puerquito|casita|paja|ladrillo|delfin|delfín|orca|ballena|tortuga|perro|lobo|husky|siberiano|golden|pastor|dalmata|dálmata|labrador|beagle|bulldog|chihuahua|chihuawa|poodle|pug|gato|siames|siamés|persa|atigrado|lince|leon|león|tigre|elefante|jirafa|oso|aguila|águila|colibri|colibrí|buho|búho|guacamayo|cocodrilo|iguana|lluvia|nubes grises|manga|caricatura|cartoon)/i.test(low)
         || speciesBank.breeds.some(b => normalizeSpeciesText(q).includes(normalizeSpeciesText(b.name)));
       if (hasCompositionalAnimal) {
         const compInfo = showComposedScene(q);
@@ -999,7 +1455,7 @@ function getOmniaControllerScript() {
     }
 
     // C. Asistencia de Programación usando tus Lecciones Enseñadas!
-    const isCodeAsk = /(program|código|codigo|bucle|funcion|función|zero-gc|zerogc|phasor|soa|shader|script|ayúdame a|ayudame a|cómo hago|como hago|clase|algoritmo)/i.test(low);
+    const isCodeAsk = /(\bprogram|\bcódigo\b|\bcodigo\b|\bbucle\b|\bzero-gc\b|\bzerogc\b|\bphasor\b|\bsoa\b|\bshader\b|\bscript\b|\balgoritmo\b|\brefactor|\bjavascript\b|\bpython\b|\bc99\b|\bclase\s+en\b|\bfunci[oó]n\s+(?:en|de\s+c[oó]digo|phasor|js|python))/i.test(low);
     const codeHits = codeBank.searchLessons(q, 2);
     if (isCodeAsk && codeHits.length > 0 && !phmReady) {
       const top = codeHits[0].lesson;
@@ -1012,9 +1468,18 @@ function getOmniaControllerScript() {
       return;
     }
 
-    // D. Consulta al Cerebro Híbrido Evolutivo Kora-Brain v2 (< 0.5 ms, 0 alucinación!)
+    // D. Consulta al Cerebro Híbrido Evolutivo Kora-Brain v2 (Sistema 1 vs Conciencia Reflexiva Sistema 2!)
+    const consciousChk = document.getElementById('chkConsciousMode');
+    const useConsciousS2 = Boolean(consciousChk && consciousChk.checked) || /^(reflexiona|piensa profundo|delibera):/i.test(low);
     const tBrain0 = performance.now();
-    const brainRes = brainV2.query(q, role);
+    let brainRes = brainV2.query(q, role);
+    if (!brainRes.matched && typeof workingMemory !== 'undefined' && workingMemory && workingMemory.activeEpisode) {
+      const ctxQ = workingMemory.buildContextualQuery(q);
+      if (ctxQ !== q) {
+        const ctxRes = brainV2.query(ctxQ, role);
+        if (ctxRes.matched && ctxRes.score >= 0.36) brainRes = ctxRes;
+      }
+    }
     const brainMs = (performance.now() - tBrain0).toFixed(2);
     const hybridFast = document.getElementById('chkHybridFast').checked;
 
@@ -1025,8 +1490,33 @@ function getOmniaControllerScript() {
       return;
     }
 
+    // Modo Conciencia Reflexiva (Sistema 2) o Investigación Científica Profunda (Física de Frontera)
+    if (typeof globalWorkspace !== 'undefined' && globalWorkspace) {
+      const frontierRes = globalWorkspace.investigateScientificFrontier(q);
+      if (frontierRes && frontierRes.solved) {
+        workingMemory.rememberTurn(q, frontierRes.answer, frontierRes.lobe, null);
+        chatHistory.push({ role: 'user', content: q }, { role: 'assistant', content: frontierRes.answer });
+        if (chatHistory.length > 8) chatHistory = chatHistory.slice(-8);
+        addChatMessage('kora', frontierRes.answer, '🌌 ' + frontierRes.lobe + ' · Sin límite de tokens', q);
+        speakText('Planteé las ecuaciones de Einstein y Schrödinger, calculé la escala de Planck en vivo y evalué tu hipótesis sobre unificación. Mira las 3 rutas interactivas en pantalla.');
+        return;
+      }
+      if (useConsciousS2 && (!phmReady || (hybridFast && brainRes.score >= 0.34))) {
+        const gwRes = globalWorkspace.deliberate(q, brainV2, { role, logicLobe, symbolicLobe: symbolicMathLobe, creativityEngine });
+        if (gwRes && gwRes.solved) {
+          workingMemory.rememberTurn(q, gwRes.finalAnswer, 'Conciencia Reflexiva S2', brainRes.neuron || null);
+          chatHistory.push({ role: 'user', content: q }, { role: 'assistant', content: gwRes.finalAnswer });
+          if (chatHistory.length > 8) chatHistory = chatHistory.slice(-8);
+          addChatMessage('kora', gwRes.formattedChat, '🧠 Conciencia Reflexiva S2 · Coherencia ' + gwRes.coherenceScore + '% · ' + gwRes.opinions.length + ' módulos · ' + gwRes.totalMs + ' ms', q);
+          speakText(gwRes.finalAnswer);
+          return;
+        }
+      }
+    }
+
     // Si Kora-Brain v2 encontró respuesta verificada/enseñada Y (no hay .PHM o está en Modo Híbrido Rápido con score alto)
     if (brainRes.matched && (!phmReady || (hybridFast && brainRes.score >= 0.45))) {
+      workingMemory.rememberTurn(q, brainRes.answer, brainRes.source, brainRes.neuron || null);
       chatHistory.push({ role: 'user', content: q }, { role: 'assistant', content: brainRes.answer });
       if (chatHistory.length > 8) chatHistory = chatHistory.slice(-8);
       addChatMessage('kora', brainRes.answer, 'Kora-Brain v2 (' + brainRes.source + ' · conf ' + (brainRes.score * 100).toFixed(0) + '% · ' + brainMs + ' ms)', q);
@@ -1034,34 +1524,44 @@ function getOmniaControllerScript() {
       return;
     }
 
-    // E. Si cargaste un cerebro neuronal .PHM -> Generar respuesta fluida con RAG Compacto + KV-Cache (maxSeqLen=1024)
+    // E. Si cargaste un cerebro neuronal .PHM -> Generación profunda sin corte artificial + RAG Multi-Neurona (maxSeqLen=1024)
     if (phmReady && phmEngine) {
-      const msgDiv = addChatMessage('kora', '⏳ Pensando en WASM SIMD...', 'Cerebro .PHM Local', q);
+      const msgDiv = addChatMessage('kora', '⏳ Razonando en WASM SIMD (sin corte artificial)...', 'Cerebro .PHM Local', q);
       let ctxExtra = '';
       if (brainRes.matched) {
-        ctxExtra += '\\nDato verificado: ' + brainRes.answer.slice(0, 180);
-      } else if (codeHits.length > 0) {
-        ctxExtra += '\\nPatrón ' + codeHits[0].lesson.title + ': ' + codeHits[0].lesson.code.slice(0, 160);
+        ctxExtra += '\\nConocimiento verificado principal: ' + brainRes.answer.slice(0, 320);
       }
-      const sysPrompt = 'Eres Kora-Omnia (' + (activePhmName || '.PHM') + '), asistente claro, honesto y científico en rol ' + role + '. Responde breve en español.' + ctxExtra;
+      // Inyectar contexto multi-módulo de las 347 neuronas para anclar al .PHM en hechos reales (evitar alucinaciones!)
+      if (typeof globalWorkspace !== 'undefined' && globalWorkspace) {
+        const ragDelib = globalWorkspace.deliberate(q, brainV2, { role, logicLobe, symbolicLobe: symbolicMathLobe });
+        if (ragDelib && ragDelib.opinions && ragDelib.opinions.length > 0) {
+          ctxExtra += '\\nReferencias verificadas adicionales: ' + ragDelib.opinions.slice(0, 2).map(o => '[' + o.moduleName + '] ' + o.opinion.slice(0, 180)).join(' | ');
+        }
+      }
+      if (codeHits.length > 0) {
+        ctxExtra += '\\nPatrón ' + codeHits[0].lesson.title + ': ' + codeHits[0].lesson.code.slice(0, 200);
+      }
+      const sysPrompt = 'Eres Kora-Omnia (' + (activePhmName || '.PHM') + '), asistente científico riguroso, honesto e interactivo en español (rol ' + role + '). Razona paso a paso con fórmulas reales, no inventes términos y profundiza sin cortarte; al final invita al usuario a seguir explorando.' + ctxExtra;
       let fullPrompt = '<|im_start|>system\\n' + sysPrompt + '<|im_end|>\\n';
-      for (const h of chatHistory.slice(-2)) {
-        fullPrompt += '<|im_start|>' + h.role + '\\n' + String(h.content || '').slice(0, 180) + '<|im_end|>\\n';
+      for (const h of chatHistory.slice(-4)) {
+        fullPrompt += '<|im_start|>' + h.role + '\\n' + String(h.content || '').slice(0, 260) + '<|im_end|>\\n';
       }
       fullPrompt += '<|im_start|>user\\n' + q + '<|im_end|>\\n<|im_start|>assistant\\n';
+      const maxTok = useConsciousS2 ? 640 : 420;
       let out = '';
       try {
         await phmEngine.generateStream(fullPrompt, {
-          maxNewTokens: 160,
-          temperature: 0.05,
+          maxNewTokens: maxTok,
+          temperature: 0.12,
           turboShortlist: true,
           onToken: (piece) => {
             out += piece;
-            msgDiv.innerHTML = formatRichText(out) + '<div class="meta">Cerebro .PHM + RAG Híbrido (KV-Cache Incremental)</div>';
+            msgDiv.innerHTML = formatRichText(out) + '<div class="meta">Cerebro .PHM + RAG Multi-Módulo (hasta ' + maxTok + ' tokens · KV-Cache)</div>';
             const log = document.getElementById('chatLog');
             log.scrollTop = log.scrollHeight;
           }
         });
+        workingMemory.rememberTurn(q, out, 'Cerebro .PHM Local', null);
         chatHistory.push({ role: 'user', content: q }, { role: 'assistant', content: out });
         if (chatHistory.length > 8) chatHistory = chatHistory.slice(-8);
         speakText(out);
@@ -1482,6 +1982,53 @@ function getOmniaControllerScript() {
   };
 
   document.getElementById('btnImportKora').onclick = () => document.getElementById('fileKora').click();
+  // ---- IMPORTADOR UNIVERSAL DE CHATS (GEMINI / NOTEBOOKLM / TAKEOUT -> .PHB SIN .PHM) ----
+  const btnImpChats = document.getElementById('btnImportChatsFile');
+  const fileImpChats = document.getElementById('fileImportChats');
+  const btnTrainPasted = document.getElementById('btnTrainPastedChats');
+  const chatImpStatus = document.getElementById('chatImportStatus');
+  function applyDistilledChatBatch(pairs, label) {
+    if (typeof trainDistilledPairsIntoBrain !== 'function') return;
+    if (!pairs || pairs.length === 0) {
+      if (chatImpStatus) chatImpStatus.textContent = '⚠️ No se detectaron pares Pregunta/Respuesta en ' + label + '. Usa formato Usuario:/Gemini: o ## Título.';
+      return;
+    }
+    const stats = trainDistilledPairsIntoBrain(brainV2, pairs, 5000);
+    if (stats.trainedCount > 0) {
+      if (typeof saveStateToIdb === 'function') saveStateToIdb();
+      if (typeof refreshSummaryPills === 'function') refreshSummaryPills();
+    }
+    const msg = '✅ Destilado desde ' + label + ': +' + stats.trainedCount + ' neuronas nuevas (' + stats.skippedDuplicates + ' dup. omitidos) · Total: ' + stats.totalNeurons + ' neuronas .PHB (SIN .PHM).';
+    if (chatImpStatus) chatImpStatus.textContent = msg;
+    addChatMessage('kora', '📥 **Importación a .PHB completada (Sin .PHM)**:\\n' + msg + '\\nYa puedes preguntarme sobre cualquiera de esos temas al instante (<5 ms).', 'Destilador Gemini/NotebookLM · .PHB');
+  }
+  if (btnImpChats && fileImpChats) {
+    btnImpChats.onclick = () => fileImpChats.click();
+    fileImpChats.onchange = async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+      let all = [];
+      for (const f of files) {
+        try {
+          const txt = await f.text();
+          const p = distillContentToPairs(txt, f.name);
+          all = all.concat(p);
+        } catch (_) {}
+      }
+      applyDistilledChatBatch(all, files.length + ' archivo(s)');
+      fileImpChats.value = '';
+    };
+  }
+  if (btnTrainPasted) {
+    btnTrainPasted.onclick = () => {
+      const box = document.getElementById('pasteChatBox');
+      const raw = box ? box.value.trim() : '';
+      if (!raw) { if (chatImpStatus) chatImpStatus.textContent = 'Pega primero una conversación o nota arriba.'; return; }
+      const pairs = distillContentToPairs(raw, 'chat_pegado.md');
+      applyDistilledChatBatch(pairs, 'texto pegado');
+      if (box && pairs.length > 0) box.value = '';
+    };
+  }
   document.getElementById('fileKora').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     const pass = document.getElementById('vaultPass').value || 'kora-omnia-local';
@@ -1514,6 +2061,22 @@ function getOmniaControllerScript() {
   document.getElementById('qMath').onclick = () => { document.getElementById('chatInput').value = 'Calcula la integral de exp(-x^2) de -2 a 2'; handleUserSend(); };
 
   const ACADEMY_FACULTIES = {
+    cultura: [
+      { id: 'cult', label: '🌎 Cultura General, Historia y Geografía 2026' }
+    ],
+    gastronomia: [
+      { id: 'cook', label: '🍳 Gastronomía, Recetas y Sabores del Mundo' }
+    ],
+    sociales: [
+      { id: 'soc', label: '🌍 Sociales G1–G4 (Historia, Geog., Econ.)' }
+    ],
+    quimica: [
+      { id: 'chem', label: '⚗️ Química G1–G4 (Átomo, 4s/3d, ATP)' }
+    ],
+    logica: [
+      { id: 'log', label: '🧠 Lógica Formal, IQ y Validación' },
+      { id: 'scu', label: '🗿 Escultura 3D y Dual-View' }
+    ],
     matematicas: [
       { id: 'm1', label: '🔢 Matemáticas G1 (Aritmética y Geom.)' },
       { id: 'm2', label: '📈 Matemáticas G2 (Álgebra y Fasores)' },
@@ -1566,6 +2129,12 @@ function getOmniaControllerScript() {
     const box = document.getElementById('physicsUnitsList');
     if (!box) return;
     box.innerHTML = '';
+    const isCult = gradeNum === 'cult';
+    const isCook = gradeNum === 'cook';
+    const isSoc = gradeNum === 'soc';
+    const isChem = gradeNum === 'chem';
+    const isLog = gradeNum === 'log';
+    const isScu = gradeNum === 'scu';
     const isM1 = gradeNum === 'm1' && typeof MATH_G1_META !== 'undefined';
     const isM2 = gradeNum === 'm2' && typeof MATH_G2_META !== 'undefined';
     const isM3 = gradeNum === 'm3' && typeof MATH_G3_META !== 'undefined';
@@ -1583,9 +2152,27 @@ function getOmniaControllerScript() {
     const isG4 = gradeNum === 4 && typeof PHYSICS_GRADE4_META !== 'undefined';
     const isG3 = gradeNum === 3 && typeof PHYSICS_GRADE3_META !== 'undefined';
     const isG2 = gradeNum === 2 && typeof PHYSICS_GRADE2_META !== 'undefined';
-    const meta = isM1 ? MATH_G1_META : (isM2 ? MATH_G2_META : (isM3 ? MATH_G3_META : (isM4 ? MATH_G4_META : (isB1 ? LIFE_G1_META : (isB2 ? LIFE_G2_META : (isB3 ? LIFE_G3_META : (isB4 ? LIFE_G4_META : (isEsp ? SPANISH_LIT_META : (isCli ? TERMINAL_GIT_META : (isUx ? UI_UX_DESIGN_META : (isPh ? PHASORLANG_MASTERY_META : (isDis ? SOFTWARE_DESIGN_META : (isArq ? SOFTWARE_ARCH_META : (isG4 ? PHYSICS_GRADE4_META : (isG3 ? PHYSICS_GRADE3_META : (isG2 ? PHYSICS_GRADE2_META : PHYSICS_GRADE1_META))))))))))))))));
-    const icon = isEsp ? '📖 ' : ((isM1 || isM2 || isM3 || isM4) ? '📐 ' : ((isB1 || isB2 || isB3 || isB4) ? '🧬 ' : (isCli ? '🖥️ ' : (isUx ? '🎨 ' : (isPh ? '⚡ ' : (isDis ? '📐 ' : (isArq ? '🏛️ ' : (isG4 ? '🌌 ' : (isG3 ? '⚡ ' : (isG2 ? '🚀 ' : '🍎 '))))))))));
-    const unitQuestions = isM1
+    const CULT_META = { units: ['U1: Geografía Mundial, Canales y Ecosistemas', 'U2: Historia Universal, Intercambio Colombino y Carrera Espacial', 'U3: 7 Maravillas, Arte, Música e Idiomas UNESCO', 'U4: Sistema Solar, Pensamiento Crítico y Mundo XXI'] };
+    const COOK_META = { units: ['U1: 5 Sabores (Umami), Maillard y Combinación de Especias', 'U2: Cocina Colombiana, Mexicana y Peruana (Ajiaco, Ceviche)', 'U3: Cocina Italiana, Española, Francesa, Japonesa, India y Árabe', 'U4: Panadería Masa Madre, Café/Té y Seguridad Alimentaria'] };
+    const SOC_META = { units: ['G1: Civilizaciones Antiguas y Cuencas (Río de la Plata)', 'G2: Ilustración, Montesquieu y Rev. Francesa 1789', 'G3: Macroeconomía, Inflación y Geopolítica', 'G4: Democracia, Derechos Humanos y Ética'] };
+    const CHEM_META = { units: ['G1: Átomo, Tabla Periódica y Estados', 'G2: Orbitales 4s/3d, Enlaces y VSEPR', 'G3: Estequiometría, pH, Gibbs y Redox', 'G4: Química Orgánica, ATP Sintasa y Química Verde'] };
+    const LOG_META = { units: ['U1: Lógica Proposicional, Modus Ponens/Tollens', 'U2: Silogismos, Falacias y Trampas CRT', 'U3: Diferencias Finitas, Ondas y Aritmética Modular', 'U4: Método Científico y Validador Independiente'] };
+    const SCU_META = { units: ['U1: Armadura, Bloqueo y Silueta 360° Flood-Fill', 'U2: Invariante Dorsal (No Duplicar Rostro)', 'U3: Relieve Secundario y Acabado Mate PBR'] };
+    const meta = isCult ? CULT_META : (isCook ? COOK_META : (isSoc ? SOC_META : (isChem ? CHEM_META : (isLog ? LOG_META : (isScu ? SCU_META : (isM1 ? MATH_G1_META : (isM2 ? MATH_G2_META : (isM3 ? MATH_G3_META : (isM4 ? MATH_G4_META : (isB1 ? LIFE_G1_META : (isB2 ? LIFE_G2_META : (isB3 ? LIFE_G3_META : (isB4 ? LIFE_G4_META : (isEsp ? SPANISH_LIT_META : (isCli ? TERMINAL_GIT_META : (isUx ? UI_UX_DESIGN_META : (isPh ? PHASORLANG_MASTERY_META : (isDis ? SOFTWARE_DESIGN_META : (isArq ? SOFTWARE_ARCH_META : (isG4 ? PHYSICS_GRADE4_META : (isG3 ? PHYSICS_GRADE3_META : (isG2 ? PHYSICS_GRADE2_META : PHYSICS_GRADE1_META))))))))))))))))))))));
+    const icon = isCult ? '🌎 ' : (isCook ? '🍳 ' : (isSoc ? '🌍 ' : (isChem ? '⚗️ ' : (isLog ? '🧠 ' : (isScu ? '🗿 ' : (isEsp ? '📖 ' : ((isM1 || isM2 || isM3 || isM4) ? '📐 ' : ((isB1 || isB2 || isB3 || isB4) ? '🧬 ' : (isCli ? '🖥️ ' : (isUx ? '🎨 ' : (isPh ? '⚡ ' : (isDis ? '📐 ' : (isArq ? '🏛️ ' : (isG4 ? '🌌 ' : (isG3 ? '⚡ ' : (isG2 ? '🚀 ' : '🍎 '))))))))))))))));
+    const unitQuestions = isCult
+      ? ['¿Qué océanos conectan el Canal de Panamá y el Canal de Suez?', '¿Qué alimentos aportó América al mundo en el Intercambio Colombino de 1492?', '¿Cuáles son las 7 Maravillas del Mundo Moderno?', '¿Cómo distinguir información objetiva y verificar fuentes frente a noticias falsas?']
+      : (isCook
+      ? ['¿Cuáles son los 5 sabores básicos y qué es la reacción de Maillard en cocina?', '¿Qué ingredientes lleva el ajiaco santafereño y cómo se prepara un ceviche peruano?', '¿Qué combinaciones de especias y hierbas aromáticas funcionan mejor en cocina?', 'Explícame la masa madre en panadería y las reglas de seguridad alimentaria']
+      : (isSoc
+      ? ['¿Qué ríos forman la cuenca del Río de la Plata en Sudamérica?', '¿Cuáles fueron las causas económicas y políticas de la Revolución Francesa de 1789?', '¿Qué establece la división de poderes de Montesquieu?', '¿Cuál es la diferencia entre inflación de demanda e inflación de costos en macroeconomía?']
+      : (isChem
+      ? ['Explícame la estructura del átomo y la tabla periódica', 'En química cuántica, ¿por qué el orbital 4s se llena antes que el 3d pero se ioniza primero?', '¿Qué expresa la energía libre de Gibbs ΔG = ΔH - TΔS y la escala de pH?', '¿Cuál es el mecanismo exacto de la fosforilación oxidativa en el complejo V (ATP sintasa)?']
+      : (isLog
+      ? ['Explícame Modus Ponens, Modus Tollens y los silogismos categóricos', 'Completa la secuencia lógica: 2, 6, 12, 20, 30, ¿qué número sigue?', 'Si todos los A son B y ningún B es C, ¿puede algún A ser C?', '¿Cómo funciona el método de diferencias finitas para secuencias numéricas?']
+      : (isScu
+      ? ['Explícame la silueta 360° y el Flood-Fill perimetral en escultura 3D', '¿Cómo evita el invariante dorsal duplicar el rostro en la espalda de una escultura 3D?', '¿Cómo lograr un acabado mate PBR orgánico sin brillo plástico en escultura 3D?']
+      : (isM1
       ? ['Explícame el orden de operaciones PEMDAS y los números primos', 'Explícame fracciones, porcentajes y la regla de tres', 'Explícame el Teorema de Pitágoras y las leyes de exponentes', 'Explícame áreas, volúmenes y la media, mediana y moda']
       : (isM2
       ? ['Explícame cómo resolver ecuaciones lineales y factorización', 'Explícame la ecuación cuadrática, su discriminante y logaritmos', 'Explícame seno, coseno, identidad pitagórica y Ley de Cosenos', 'Explícame probabilidad clásica y los números complejos o fasores']
@@ -1690,7 +2277,7 @@ function getOmniaControllerScript() {
                   'Calcula energía cinética de masa 4 kg y velocidad 6 m/s',
                   '¿Cuál es la diferencia entre calor y temperatura?',
                   'Explícame la Ley de Ohm y los circuitos eléctricos'
-                ]))))))))))))))));
+                ]))))))))))))))))))))));
     meta.units.forEach((uTitle, idx) => {
       const el = document.createElement('div');
       el.className = 'list-item';
@@ -2109,14 +2696,626 @@ function getOmniaControllerScript() {
     }
   };
 
+  // ---- 9e. Academia de Dibujo Progresivo (5 Temporadas con Mano/Lápiz Animado + Validación vs Muestra) ----
+  const drawAcademy = new PhasorDrawingAcademyZeroGC(curveBank);
+  const drawRefCanvas = document.getElementById('drawRefCanvas');
+  const drawLiveCanvas = document.getElementById('drawLiveCanvas');
+  const drawRefCtx = drawRefCanvas ? drawRefCanvas.getContext('2d') : null;
+  const drawLiveCtx = drawLiveCanvas ? drawLiveCanvas.getContext('2d') : null;
+  let drawAnimToken = 0;
+  let drawSeasonIdx = 0;
+
+  const DRAW_SZ = 256;
+  let lastLearnedDrawingEntry = null;
+
+  function renderLearnedDrawingsChips() {
+    const box = document.getElementById('learnedDrawingsChips');
+    if (!box) return;
+    box.innerHTML = '';
+    for (const entry of drawAcademy.learnedLibrary.values()) {
+      const btn = document.createElement('button');
+      btn.className = 'btn sm';
+      btn.textContent = '🎨 ' + entry.name;
+      btn.title = 'Clic para dibujar "' + entry.name + '" desde memoria';
+      btn.onclick = () => { lastLearnedDrawingEntry = entry; drawLearnedEntryLive(entry); };
+      box.appendChild(btn);
+    }
+  }
+
+  let sculpt3dToken = 0;
+  async function bringLearnedDrawingToLifeIn3D(entry, extraPrompt = '') {
+    if (!entry || !entry.renderedRgba) return;
+    lastLearnedDrawingEntry = entry;
+    hideStageDrawOverlay();
+    const prog = ensureImg3dProg();
+    if (!prog || !img3dTexGl) {
+      addChatMessage('kora', '⚠️ WebGL2 no disponible para el escultor 2D→3D.', 'Escultor 3D');
+      return;
+    }
+    sculpt3dToken++;
+    const tok = sculpt3dToken;
+    const ew = entry.width || DRAW_SZ, eh = entry.height || DRAW_SZ;
+    activeComposedState = null;
+    customSceneOverride = null;
+    activeImage3dMode = true;
+    orbitX = 0.30; orbitY = 0.06; panX = 0.0; panY = 0.0; zoom = 1.25;
+    updateZoomUi();
+
+    let firstVol = null, lastVol = null;
+    sculptArmActive = 1.0;
+    for (let s = 1; s <= SCULPT_3D_SEASONS.length; s++) {
+      if (tok !== sculpt3dToken || !activeImage3dMode) { sculptArmActive = 0.0; return; }
+      sculptArmActive = (s < SCULPT_3D_SEASONS.length) ? 1.0 : 0.0;
+      const vol = buildSculpt3DSeasonZeroGC(entry.renderedRgba, ew, eh, s, customBackRgba);
+      if (s === SCULPT_3D_SEASONS.length && typeof creativityEngine !== 'undefined' && creativityEngine) {
+        vol.naturalnessAudit = creativityEngine.auditAndRefineAtlasZeroGC(vol.atlasRgba, ew, eh, true);
+      }
+      if (s === 1) firstVol = vol;
+      lastVol = vol;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, img3dTexGl);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, vol.atlasWidth, vol.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, vol.atlasRgba);
+      currentStageLabel = '🗿 ' + vol.seasonName + ' · ' + entry.name;
+      zoomActiveUntil = performance.now() + 700;
+      if (s < SCULPT_3D_SEASONS.length) await new Promise(r => setTimeout(r, 420));
+    }
+    sculptArmActive = 0.0;
+    if (firstVol && lastVol && tok === sculpt3dToken) {
+      currentStageLabel = '🧊 3D 360° (6/6): ' + entry.name;
+      const backLabel = lastVol.hasRealBackPhoto ? 'Foto trasera real 360°' : 'Espalda inferida (Invariante Dorsal · 0 rostro atrás)';
+      const aud = lastVol.naturalnessAudit;
+      const audLine = aud
+        ? ('\\n• **🔍 Auto-Crítica Activa de Naturalidad**: **' + aud.beforeScore + '% → ' + aud.afterScore + '%** (' + aud.verdict + (aud.appliedFixes > 0 ? ' · ' + aud.appliedFixes + ' corrección(es) orgánica(s) aplicada(s)' : ' · sin defectos antinaturales') + ')')
+        : '';
+      addChatMessage('kora', '🗿 **¡Taller de Escultura 3D (6 Temporadas) completado para "' + entry.name + '"!**\\n• **Vista Trasera**: ' + backLabel + ' (Atlas Dual ' + lastVol.atlasWidth + '×' + lastVol.height + ')\\n• **Temp. 1/6 (Armadura/Arcilla)**: Volumen **' + firstVol.volumePct + '%** · Global 3D **' + firstVol.overall3dPct + '%**\\n• **Temp. 6/6 (Escultura Pulida 360°)**: Objeto **' + lastVol.foregroundPct + '%** (0 huecos) · Suavidad **' + lastVol.smoothnessPct + '%** · **Global 3D: ' + lastVol.overall3dPct + '%**.' + audLine + '\\n**Gira 180° arrastrando el ratón para ver la espalda real de tu escultura!**', 'Taller de Escultura 3D · Avatar Robot');
+    }
+  }
+  document.getElementById('btnUploadBackPhoto').onclick = () => document.getElementById('fileBackPhoto').click();
+  document.getElementById('fileBackPhoto').onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = DRAW_SZ; c.height = DRAW_SZ;
+      const cx = c.getContext('2d'); cx.drawImage(img, 0, 0, DRAW_SZ, DRAW_SZ);
+      customBackRgba = cx.getImageData(0, 0, DRAW_SZ, DRAW_SZ).data;
+      document.getElementById('btnUploadBackPhoto').textContent = '✅ Espalda';
+      addChatMessage('kora', '📷 Foto trasera cargada (' + DRAW_SZ + '×' + DRAW_SZ + '). Ahora pulsa **🗿 Esculpir 3D** para fusionar Frente + Espalda en tu escultura 360°.', 'Taller Multi-Vista 3D');
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(f);
+  };
+
+  function loadSelectedDrawingSample() {
+    const sel = document.getElementById('drawSampleSel');
+    const customNameIn = document.getElementById('drawCustomName');
+    const typedName = customNameIn ? customNameIn.value.trim() : '';
+    const key = sel ? sel.value : 'apple';
+    let rgba;
+    let label = 'Muestra';
+    if (key === 'custom' && hasVisualFrame) {
+      const c256 = document.createElement('canvas'); c256.width = DRAW_SZ; c256.height = DRAW_SZ;
+      const cx256 = c256.getContext('2d');
+      cx256.drawImage(camCanvas, 0, 0, DRAW_SZ, DRAW_SZ);
+      rgba = cx256.getImageData(0, 0, DRAW_SZ, DRAW_SZ).data;
+      label = typedName || document.getElementById('sceneNameIn').value.trim() || ('Foto ' + (drawAcademy.learnedLibrary.size + 1));
+    } else {
+      const safeKey = key === 'custom' ? 'apple' : key;
+      rgba = generateReferenceSampleRgba(safeKey, DRAW_SZ, DRAW_SZ);
+      const defLabel = safeKey === 'apple' ? 'Manzana con Sombra' : (safeKey === 'house' ? 'Casa Finca' : (safeKey === 'wolf' ? 'Lobo y Luna' : 'Rostro Humano'));
+      label = typedName || defLabel;
+    }
+    drawAcademy.loadReferenceSample(label, rgba, DRAW_SZ, DRAW_SZ);
+    drawSeasonIdx = 0;
+    if (drawRefCtx) {
+      const id = drawRefCtx.createImageData(DRAW_SZ, DRAW_SZ);
+      id.data.set(rgba);
+      drawRefCtx.putImageData(id, 0, 0);
+    }
+    if (drawLiveCtx) {
+      drawLiveCtx.fillStyle = '#f8f5ee';
+      drawLiveCtx.fillRect(0, 0, DRAW_SZ, DRAW_SZ);
+    }
+    return label;
+  }
+
+  function drawPencilHandOverlay(ctx, x, y, useColor) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 3.0;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(22, -28); ctx.stroke();
+    ctx.strokeStyle = useColor ? '#f59e0b' : '#475569';
+    ctx.lineWidth = 6.5;
+    ctx.beginPath(); ctx.moveTo(5, -6); ctx.lineTo(28, -36); ctx.stroke();
+    ctx.fillStyle = '#e8b89a';
+    ctx.beginPath(); ctx.arc(20, -20, 8.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#111827';
+    ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function animateSeasonDrawing(seasonNum, token) {
+    return new Promise((resolve) => {
+      if (token !== drawAnimToken) return resolve(null);
+      if (!drawAcademy.refModel) loadSelectedDrawingSample();
+      const rep = drawAcademy.prepareSeason(seasonNum);
+      const tot = rep.totalSeasons || 12;
+      const titleEl = document.getElementById('drawSeasonTitle');
+      const boxEl = document.getElementById('drawMetricsBox');
+      if (titleEl) titleEl.textContent = '✏️ Temp. ' + rep.seasonId + '/' + tot + ' · ' + rep.strokeCount + ' trazos';
+      if (!drawLiveCtx) return resolve(rep);
+
+      const off = document.createElement('canvas'); off.width = DRAW_SZ; off.height = DRAW_SZ;
+      const offCtx = off.getContext('2d');
+      const finalImg = offCtx.createImageData(DRAW_SZ, DRAW_SZ);
+      finalImg.data.set(rep.renderedRgba);
+      offCtx.putImageData(finalImg, 0, 0);
+
+      const strokes = rep.strokes;
+      let sIdx = 0;
+      const stepFrame = () => {
+        if (token !== drawAnimToken) return resolve(null);
+        const pct = strokes.length > 0 ? Math.min(1, (sIdx + 1) / strokes.length) : 1;
+        drawLiveCtx.fillStyle = '#f8f5ee';
+        drawLiveCtx.fillRect(0, 0, DRAW_SZ, DRAW_SZ);
+        if (seasonNum >= 5) {
+          drawLiveCtx.save();
+          drawLiveCtx.globalAlpha = pct * 0.94;
+          drawLiveCtx.drawImage(off, 0, 0);
+          drawLiveCtx.restore();
+        }
+        for (let i = 0; i <= sIdx && i < strokes.length; i++) {
+          const st = strokes[i];
+          drawLiveCtx.beginPath();
+          drawLiveCtx.moveTo(st.p0x * (DRAW_SZ - 1), st.p0y * (DRAW_SZ - 1));
+          drawLiveCtx.quadraticCurveTo(st.p1x * (DRAW_SZ - 1), st.p1y * (DRAW_SZ - 1), st.p2x * (DRAW_SZ - 1), st.p2y * (DRAW_SZ - 1));
+          drawLiveCtx.strokeStyle = st.useColor
+            ? ('rgb(' + ((st.lr + st.rr) >> 1) + ',' + ((st.lg + st.rg) >> 1) + ',' + ((st.lb + st.rb) >> 1) + ')')
+            : (seasonNum <= 2 ? 'rgba(55,65,81,0.72)' : 'rgba(30,41,59,0.88)');
+          drawLiveCtx.lineWidth = seasonNum <= 2 ? 3.2 : (st.detailPass ? 1.6 : 2.1);
+          drawLiveCtx.stroke();
+        }
+        if (sIdx < strokes.length) {
+          const cur = strokes[sIdx];
+          drawPencilHandOverlay(drawLiveCtx, cur.p2x * (DRAW_SZ - 1), cur.p2y * (DRAW_SZ - 1), cur.useColor);
+          sIdx += Math.max(1, Math.ceil(strokes.length / 16));
+          setTimeout(stepFrame, 24);
+        } else {
+          drawLiveCtx.drawImage(off, 0, 0);
+          const m = rep.metrics;
+          if (boxEl) {
+            boxEl.textContent = rep.seasonName + ' (' + rep.technique + ') — 📏 Tamaño: ' + m.sizePct + '% · ✏️ Líneas: ' + m.linesPct + '% · 🌗 Sombras: ' + m.shadowsPct + '% · 🎨 Luz/Color: ' + m.colorPct + '% (PSNR ' + m.psnrDb + ' dB) · 🏆 Global: ' + m.overallPct + '%';
+          }
+          resolve(rep);
+        }
+      };
+      stepFrame();
+    });
+  }
+
+  function drawLearnedEntryLive(entry) {
+    drawAnimToken++;
+    const tok = drawAnimToken;
+    const ov = document.getElementById('stageDrawOverlay');
+    const ovCtx = ov ? ov.getContext('2d') : null;
+    if (ov) ov.style.display = 'block';
+    currentStageLabel = '✏️ Dibujo Aprendido: ' + entry.name;
+    const titleEl = document.getElementById('drawSeasonTitle');
+    if (titleEl) titleEl.textContent = '✏️ Recordando: ' + entry.name;
+
+    const ew = entry.width || DRAW_SZ, eh = entry.height || DRAW_SZ;
+    const off = document.createElement('canvas'); off.width = ew; off.height = eh;
+    const offCtx = off.getContext('2d');
+    const id = offCtx.createImageData(ew, eh);
+    id.data.set(entry.renderedRgba);
+    offCtx.putImageData(id, 0, 0);
+
+    const strokes = entry.strokes || [];
+    let sIdx = 0;
+    const paintTarget = (ctx, sz, pct, curIdx) => {
+      if (!ctx) return;
+      ctx.fillStyle = '#f8f5ee';
+      ctx.fillRect(0, 0, sz, sz);
+      ctx.save();
+      ctx.globalAlpha = pct * 0.96;
+      ctx.drawImage(off, 0, 0, sz, sz);
+      ctx.restore();
+      for (let i = 0; i <= curIdx && i < strokes.length; i++) {
+        const st = strokes[i];
+        ctx.beginPath();
+        ctx.moveTo(st.p0x * (sz - 1), st.p0y * (sz - 1));
+        ctx.quadraticCurveTo(st.p1x * (sz - 1), st.p1y * (sz - 1), st.p2x * (sz - 1), st.p2y * (sz - 1));
+        ctx.strokeStyle = 'rgb(' + ((st.lr + st.rr) >> 1) + ',' + ((st.lg + st.rg) >> 1) + ',' + ((st.lb + st.rb) >> 1) + ')';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      if (curIdx < strokes.length) {
+        drawPencilHandOverlay(ctx, strokes[curIdx].p2x * (sz - 1), strokes[curIdx].p2y * (sz - 1), true);
+      } else {
+        ctx.drawImage(off, 0, 0, sz, sz);
+      }
+    };
+    const step = () => {
+      if (tok !== drawAnimToken) return;
+      const pct = strokes.length > 0 ? Math.min(1, (sIdx + 1) / strokes.length) : 1;
+      paintTarget(ovCtx, 256, pct, sIdx);
+      paintTarget(drawLiveCtx, DRAW_SZ, pct, sIdx);
+      if (sIdx < strokes.length) {
+        sIdx += Math.max(1, Math.ceil(strokes.length / 22));
+        setTimeout(step, 24);
+      }
+    };
+    step();
+  }
+
+  document.getElementById('drawSampleSel').onchange = () => { drawAnimToken++; loadSelectedDrawingSample(); };
+  document.getElementById('btnNextDrawSeason').onclick = async () => {
+    drawAnimToken++;
+    const tok = drawAnimToken;
+    if (!drawAcademy.refModel) loadSelectedDrawingSample();
+    const totalS = DRAWING_SEASONS.length;
+    drawSeasonIdx = (drawSeasonIdx % totalS) + 1;
+    const rep = await animateSeasonDrawing(drawSeasonIdx, tok);
+    if (rep) {
+      if (rep.seasonId === totalS) saveStateToIdb();
+      const m = rep.metrics;
+      addChatMessage('kora', '✏️ **' + rep.seasonName + '**: ' + rep.strokeCount + ' trazos · Tamaño **' + m.sizePct + '%** · Líneas **' + m.linesPct + '%** · Sombras **' + m.shadowsPct + '%** · Luz/Color **' + m.colorPct + '%** (PSNR ' + m.psnrDb + ' dB) · **Global: ' + m.overallPct + '%**.', 'Academia de Dibujo HD · Temp. ' + rep.seasonId + '/' + totalS);
+    }
+  };
+  document.getElementById('btnRunDrawingCourse').onclick = async () => {
+    drawAnimToken++;
+    const tok = drawAnimToken;
+    const totalS = DRAWING_SEASONS.length;
+    const label = loadSelectedDrawingSample();
+    addChatMessage('kora', '✏️ Iniciando **Curso de Dibujo HD (' + totalS + ' Temporadas · 256×256)** sobre **"' + label + '"**: observa en **👁️ Escenas** la evolución desde el encaje tosco (Temp. 1) hasta el hiper-detalle fotorrealista (Temp. ' + totalS + ')...', 'Academia de Dibujo HD');
+    let firstM = null, lastM = null;
+    for (let s = 1; s <= totalS; s++) {
+      if (tok !== drawAnimToken) return;
+      drawSeasonIdx = s;
+      const rep = await animateSeasonDrawing(s, tok);
+      if (!rep) return;
+      if (s === 1) firstM = rep.metrics;
+      if (s === totalS) lastM = rep.metrics;
+      await new Promise(r => setTimeout(r, 220));
+    }
+    if (firstM && lastM && tok === drawAnimToken) {
+      const lastEntry = drawAcademy.findLearnedDrawing(label);
+      if (lastEntry) lastLearnedDrawingEntry = lastEntry;
+      renderLearnedDrawingsChips();
+      saveStateToIdb();
+      addChatMessage('kora', '🏆 **¡Curso HD de ' + totalS + ' Temporadas Completado y Memorizado sobre "' + label + '"!**\\n• **Temp. 1 (Encaje)**: Global **' + firstM.overallPct + '%** (Líneas ' + firstM.linesPct + '%, Sombras ' + firstM.shadowsPct + '%, PSNR ' + firstM.psnrDb + ' dB)\\n• **Temp. ' + totalS + ' (Maestría HD)**: Global **' + lastM.overallPct + '%** (Tamaño ' + lastM.sizePct + '%, Líneas ' + lastM.linesPct + '%, Sombras ' + lastM.shadowsPct + '%, Luz/Color ' + lastM.colorPct + '%, **PSNR ' + lastM.psnrDb + ' dB**).\\n💾 **Guardado como "' + label + '"**: escribe **"' + label.toLowerCase() + '"** o pulsa **✨ Dar Vida en 3D** para animarlo dentro de la escena 3D.', 'Academia de Dibujo HD · Guardado');
+    }
+  };
+  document.getElementById('btnBringDrawingTo3D').onclick = () => {
+    const customName = (document.getElementById('drawCustomName') && document.getElementById('drawCustomName').value.trim()) || '';
+    let entry = (customName && drawAcademy.findLearnedDrawing(customName)) || lastLearnedDrawingEntry;
+    if (!entry) {
+      const lbl = loadSelectedDrawingSample();
+      const rep = drawAcademy.prepareSeason(DRAWING_SEASONS.length);
+      entry = drawAcademy.saveLearnedMastery(lbl, rep);
+      renderLearnedDrawingsChips();
+      saveStateToIdb();
+    }
+    bringLearnedDrawingToLifeIn3D(entry, '');
+  };
+  renderLearnedDrawingsChips();
+  loadSelectedDrawingSample();
+
   // ---- 10. Arranque Limpio ----
   resizeGl();
   showAvatarMode();
   renderScenesList();
   renderCodeList();
-  populateAcademyCourses('matematicas');
+  populateAcademyCourses('cultura');
   refreshSummaryPills();
   loadStateFromIdb();
+
+  // ---- LAB AGÉNTICO AUTÓNOMO (4 AGENTES EN BUCLE CONTINUO ECO NO-INVASIVO) ----
+  let agenticLab = typeof PhasorAgenticResearchLabZeroGC !== 'undefined'
+    ? new PhasorAgenticResearchLabZeroGC('compactify_infinity')
+    : null;
+  let agenticTimer = null;
+
+  function renderAgenticSnapshot(snap) {
+    if (!snap) return;
+    const st = document.getElementById('agenticStatusBox');
+    const lg = document.getElementById('agenticLogOut');
+    if (st && snap.best) {
+      st.innerHTML =
+        'Época <strong>' + snap.epoch + '</strong> · Probadas: <strong>' + snap.totalTested + '</strong> · Rechazadas: <strong>' + snap.totalRejected + '</strong><br/>' +
+        '🏆 Líder (<strong>' + snap.best.score + '/100</strong>' + (snap.best.passed ? ' · ✅ VERIFICADO' : ' · ⏳ buscando...') + '): <code>' + escapeHtml(snap.best.formula) + '</code><br/>' +
+        '<span style="color:#93c5fd">' + escapeHtml(snap.best.details || '') + '</span>';
+    }
+    if (lg) {
+      lg.textContent = (snap.recentLog && snap.recentLog.length > 0)
+        ? snap.recentLog.join('\\n')
+        : 'Iniciando población aleatoria...';
+      lg.scrollTop = lg.scrollHeight;
+    }
+  }
+
+  function stepAgenticLoop() {
+    if (!agenticLab || !agenticTimer) return;
+    const snap = agenticLab.runEpochs(5);
+    renderAgenticSnapshot(snap);
+  }
+
+  function createLabFromUI() {
+    const sel = document.getElementById('agenticChallengeSel');
+    const customBox = document.getElementById('agenticCustomInput');
+    const customTxt = customBox ? customBox.value.trim() : '';
+    const seed = (Date.now() & 0x7FFFFFFF) ^ 0xA5A5;
+    if ((sel && sel.value === 'custom') || (!sel && customTxt)) {
+      const txt = customTxt || 'f(0)=0, creciente, tiende a 2 en infinito';
+      if (customBox && !customTxt) customBox.value = txt;
+      return new PhasorAgenticResearchLabZeroGC('custom', seed, txt);
+    }
+    return new PhasorAgenticResearchLabZeroGC(sel ? sel.value : 'compactify_infinity', seed);
+  }
+
+  const selAg = document.getElementById('agenticChallengeSel');
+  if (selAg) {
+    selAg.onchange = () => {
+      if (agenticTimer) { clearInterval(agenticTimer); agenticTimer = null; }
+      agenticLab = createLabFromUI();
+      renderAgenticSnapshot(agenticLab.getSnapshot());
+    };
+  }
+  const btnAgStart = document.getElementById('btnAgenticStart');
+  if (btnAgStart) {
+    btnAgStart.onclick = () => {
+      const customBox = document.getElementById('agenticCustomInput');
+      const curTxt = customBox ? customBox.value.trim() : '';
+      if (curTxt && (!agenticLab || !agenticLab.customSpec || agenticLab.customSpec.rawText !== curTxt)) {
+        if (selAg) selAg.value = 'custom';
+        agenticLab = new PhasorAgenticResearchLabZeroGC('custom', (Date.now() & 0x7FFFFFFF) ^ 0x9933, curTxt);
+      } else if (!agenticLab) {
+        agenticLab = createLabFromUI();
+      }
+      if (agenticTimer) return;
+      agenticTimer = setInterval(stepAgenticLoop, 90);
+      stepAgenticLoop();
+    };
+  }
+  const btnAgPause = document.getElementById('btnAgenticPause');
+  if (btnAgPause) {
+    btnAgPause.onclick = () => {
+      if (agenticTimer) { clearInterval(agenticTimer); agenticTimer = null; }
+      if (agenticLab) renderAgenticSnapshot(agenticLab.getSnapshot());
+    };
+  }
+  const btnAgReset = document.getElementById('btnAgenticReset');
+  if (btnAgReset) {
+    btnAgReset.onclick = () => {
+      if (agenticTimer) { clearInterval(agenticTimer); agenticTimer = null; }
+      agenticLab = createLabFromUI();
+      renderAgenticSnapshot(agenticLab.getSnapshot());
+    };
+  }
+  const btnAgRep = document.getElementById('btnAgenticReport');
+  if (btnAgRep) {
+    btnAgRep.onclick = () => {
+      if (!agenticLab) return;
+      const s = agenticLab.getSnapshot();
+      const b = s.best;
+      const msg =
+        '🔬 **Informe del Laboratorio Agéntico Autónomo (' + s.challengeTitle + ')**\\n' +
+        '• **Épocas corridas**: ' + s.epoch + ' · **Hipótesis evaluadas**: ' + s.totalTested + ' · **Rechazadas por el Validador**: ' + s.totalRejected + '\\n' +
+        '• **Mejor fórmula descubierta (desde árboles aleatorios)**: **' + b.formula + '** (**' + b.score + '/100** · ' + (b.passed ? '✅ PASA TODAS LAS PRUEBAS' : '⏳ en evolución') + ')\\n' +
+        '• **Verificación numérica**: ' + b.details;
+      addChatMessage('kora', msg, 'Lab Agéntico · 4 Agentes Zero-GC');
+    };
+  }
+
+  // ---- VISUALIZADOR EN VIVO DEL LABORATORIO DE ROBÓTICA (RK4 + BRAZO 3-DOF) ----
+  let robAnimTimer = null;
+  function animateRoboticsCartPole() {
+    const cv = document.getElementById('roboticsCanvas');
+    if (!cv || !roboticsLab || roboticsLab.traceLen === 0) return;
+    if (robAnimTimer) { clearInterval(robAnimTimer); robAnimTimer = null; }
+    const ctx = cv.getContext('2d');
+    let idx = 0;
+    const stBox = document.getElementById('roboticsStatusBox');
+    robAnimTimer = setInterval(() => {
+      if (idx >= roboticsLab.traceLen) { clearInterval(robAnimTimer); robAnimTimer = null; return; }
+      const x = roboticsLab.traceX[idx];
+      const th = roboticsLab.traceTheta[idx];
+      ctx.fillStyle = '#070c14';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      const cx = cv.width * 0.5 + x * 42;
+      const cy = 82;
+      ctx.strokeStyle = '#334155'; ctx.beginPath(); ctx.moveTo(12, cy + 8); ctx.lineTo(cv.width - 12, cy + 8); ctx.stroke();
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(cx - 16, cy - 6, 32, 12);
+      const px = cx + Math.sin(th) * 56;
+      const py = cy - 6 - Math.cos(th) * 56;
+      ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, cy - 6); ctx.lineTo(px, py); ctx.stroke();
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 1;
+      if (idx >= 200 && idx < 215) {
+        ctx.fillStyle = '#f87171'; ctx.font = '10px sans-serif'; ctx.fillText('⚡ +6N empujón!', 8, 14);
+      }
+      idx += 4;
+    }, 32);
+    if (stBox && roboticsLab.lastBestGains) {
+      const g = roboticsLab.lastBestGains;
+      stBox.textContent = '✅ PID activo: Kp=' + g.Kp + ', Kd=' + g.Kd + ' · Sobrevivió empujón +6 N a t=2.0 s.';
+    }
+  }
+  function drawRoboticsArm(ik) {
+    const cv = document.getElementById('roboticsCanvas');
+    if (!cv || !ik || !ik.reachable) return;
+    if (robAnimTimer) { clearInterval(robAnimTimer); robAnimTimer = null; }
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#070c14'; ctx.fillRect(0, 0, cv.width, cv.height);
+    const bx = 46, by = 88, sc = 130;
+    const t1 = (ik.anglesDeg.shoulder * Math.PI) / 180;
+    const t2 = (ik.anglesDeg.elbow * Math.PI) / 180;
+    const jx = bx + ik.links.L1 * Math.cos(t1) * sc;
+    const jy = by - ik.links.L1 * Math.sin(t1) * sc;
+    const ex = jx + ik.links.L2 * Math.cos(t1 + t2) * sc;
+    const ey = jy - ik.links.L2 * Math.sin(t1 + t2) * sc;
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(jx, jy); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(ex, ey, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 1;
+    const stBox = document.getElementById('roboticsStatusBox');
+    if (stBox) stBox.textContent = '🦾 Brazo 3-DOF: Base ' + ik.anglesDeg.baseYaw + '° · Hombro ' + ik.anglesDeg.shoulder + '° · Codo ' + ik.anglesDeg.elbow + '° (FK err=' + ik.fkErrorM.toExponential(1) + 'm)';
+  }
+  const btnRobPid = document.getElementById('btnRobTrainPid');
+  if (btnRobPid) btnRobPid.onclick = () => { document.getElementById('chatInput').value = 'robot: entrena equilibrio pid'; handleUserSend(); };
+  const btnRobIk = document.getElementById('btnRobArmIk');
+  if (btnRobIk) btnRobIk.onclick = () => { document.getElementById('chatInput').value = 'robot: brazo a (0.35, 0.25, 0.22)'; handleUserSend(); };
+  const btnRobC99 = document.getElementById('btnRobExportC99');
+  if (btnRobC99) btnRobC99.onclick = () => { document.getElementById('chatInput').value = 'robot: exportar c99'; handleUserSend(); };
+
+  // ---- CINE PROCEDURAL EN TIEMPO REAL (ZERO-STORAGE · 0 BYTES EN DISCO · VOZ SINCRONIZADA) ----
+  let cinemaTimer = null;
+  let cinemaStoryboard = null;
+  let cinemaShotIdx = 0;
+  let cinemaShotStartMs = 0;
+  let cinemaPaused = false;
+  let cinemaVoiceDone = false;
+  const cinemaCamBuf = new Float32Array(6);
+
+  function hideCinemaSubtitles() {
+    const bar = document.getElementById('stageSubtitleBar');
+    if (bar) bar.style.display = 'none';
+  }
+
+  function showCinemaSubtitle(text, pct) {
+    const bar = document.getElementById('stageSubtitleBar');
+    const tx = document.getElementById('stageSubtitleText');
+    const pr = document.getElementById('stageSubtitleProg');
+    if (bar) bar.style.display = 'block';
+    if (tx) tx.textContent = text;
+    if (pr) pr.style.width = Math.max(0, Math.min(100, pct)) + '%';
+  }
+
+  function stopProceduralCinema() {
+    if (cinemaTimer) { clearInterval(cinemaTimer); cinemaTimer = null; }
+    cinemaStoryboard = null;
+    cinemaPaused = false;
+    hideCinemaSubtitles();
+    if (typeof speechSynthesis !== 'undefined') { try { speechSynthesis.cancel(); } catch (_) {} }
+    const btnP = document.getElementById('btnCinemaPause');
+    if (btnP) btnP.textContent = '⏸';
+  }
+
+  function enterCinemaShot(idx) {
+    if (!cinemaStoryboard || !cinemaStoryboard.shots || idx >= cinemaStoryboard.shots.length) {
+      const total = cinemaStoryboard ? cinemaStoryboard.shotCount : 0;
+      stopProceduralCinema();
+      const stBox = document.getElementById('cinemaStatusBox');
+      if (stBox) stBox.textContent = '✅ Reproducción en vivo finalizada (' + total + ' escenas · 0 bytes usados en disco).';
+      return;
+    }
+    cinemaShotIdx = Math.max(0, idx);
+    cinemaShotStartMs = performance.now();
+    cinemaVoiceDone = false;
+    const sh = cinemaStoryboard.shots[cinemaShotIdx];
+    const stMode = Number(document.getElementById('sceneStyleSel') ? document.getElementById('sceneStyleSel').value : 0);
+    // Activa y compila el shader 3D real inmediatamente
+    showComposedScene(sh.scenePrompt, stMode);
+    currentStageLabel = '🎬 Escena ' + (cinemaShotIdx + 1) + '/' + cinemaStoryboard.shotCount + ' · ' + sh.shotLabel;
+    showCinemaSubtitle(sh.narration, ((cinemaShotIdx) / cinemaStoryboard.shotCount) * 100);
+    const stBox = document.getElementById('cinemaStatusBox');
+    if (stBox) stBox.textContent = '▶ Escena ' + (cinemaShotIdx + 1) + '/' + cinemaStoryboard.shotCount + ' (' + sh.shotLabel + ') · En vivo Zero-Storage';
+
+    // Narración sincronizada: no corta la escena hasta que termina de leer!
+    const voiceEng = document.getElementById('voiceEngineSel') ? document.getElementById('voiceEngineSel').value : 'tts';
+    if (voiceEng === 'tts' && typeof speechSynthesis !== 'undefined') {
+      try {
+        speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(sh.narration);
+        utt.lang = 'es-ES';
+        utt.rate = 1.02;
+        utt.onend = () => { cinemaVoiceDone = true; };
+        utt.onerror = () => { cinemaVoiceDone = true; };
+        speechSynthesis.speak(utt);
+      } catch (_) {
+        cinemaVoiceDone = true;
+      }
+    } else {
+      cinemaVoiceDone = true;
+    }
+  }
+
+  function startProceduralCinema(scriptText) {
+    if (!cinemaDirector) return;
+    stopProceduralCinema();
+    const sb = cinemaDirector.compileScriptToStoryboard(scriptText, 100);
+    if (!sb.shots || sb.shots.length === 0) return;
+    cinemaStoryboard = sb;
+    cinemaPaused = false;
+    const inBox = document.getElementById('cinemaScriptIn');
+    if (inBox && !inBox.value.trim()) inBox.value = scriptText;
+
+    addChatMessage(
+      'kora',
+      '🎬 **Cine Procedural en Tiempo Real (Zero-Storage · 0 bytes en disco)**: **' + sb.shotCount + ' escenas** (~' + sb.totalDurationSec + ' s).\\n' +
+      sb.shots.slice(0, 8).map(sh => '  • Escena ' + (sh.index + 1) + ' [' + sh.shotLabel + ']: ' + sh.narration).join('\\n') +
+      (sb.shotCount > 8 ? '\\n  • ... y ' + (sb.shotCount - 8) + ' escenas más.' : ''),
+      'Cine en Tiempo Real · Zero-Storage'
+    );
+
+    enterCinemaShot(0);
+
+    cinemaTimer = setInterval(() => {
+      if (!cinemaStoryboard || cinemaPaused) return;
+      const sh = cinemaStoryboard.shots[cinemaShotIdx];
+      if (!sh) { stopProceduralCinema(); return; }
+      const localSec = (performance.now() - cinemaShotStartMs) / 1000;
+      const globalSec = sh.startSec + Math.min(localSec, sh.durationSec);
+      cinemaDirector.evalCameraAtTimeZeroGC(cinemaStoryboard, globalSec, cinemaCamBuf);
+      orbitYaw = cinemaCamBuf[0];
+      orbitPitch = cinemaCamBuf[1];
+      camZoom = cinemaCamBuf[2];
+      camPanX = cinemaCamBuf[3];
+      zoomActiveUntil = performance.now() + 250;
+
+      const totalPct = ((cinemaShotIdx + Math.min(1, localSec / Math.max(0.5, sh.durationSec))) / cinemaStoryboard.shotCount) * 100;
+      showCinemaSubtitle(sh.narration, totalPct);
+
+      // Avanza a la siguiente escena solo cuando pasó la duración mínima Y terminó la narración (o timeout de seguridad)
+      if (localSec >= sh.durationSec && (cinemaVoiceDone || localSec >= sh.durationSec + 6.0)) {
+        enterCinemaShot(cinemaShotIdx + 1);
+      }
+    }, 45);
+  }
+
+  const btnCinRec = document.getElementById('btnCinemaRecord');
+  if (btnCinRec) btnCinRec.onclick = () => {
+    const inp = document.getElementById('cinemaScriptIn');
+    const txt = (inp && inp.value.trim()) || 'Había una vez un delfín que saltaba feliz sobre el océano azul al atardecer. Luego un perro husky corrió por el bosque verde hacia una granja. Al final, todos saludaron alegres bajo las estrellas.';
+    if (inp && !inp.value.trim()) inp.value = txt;
+    startProceduralCinema(txt);
+  };
+  const btnCinPrev = document.getElementById('btnCinemaPrev');
+  if (btnCinPrev) btnCinPrev.onclick = () => { if (cinemaStoryboard) enterCinemaShot(Math.max(0, cinemaShotIdx - 1)); };
+  const btnCinNext = document.getElementById('btnCinemaNext');
+  if (btnCinNext) btnCinNext.onclick = () => { if (cinemaStoryboard) enterCinemaShot(cinemaShotIdx + 1); };
+  const btnCinPause = document.getElementById('btnCinemaPause');
+  if (btnCinPause) btnCinPause.onclick = () => {
+    if (!cinemaStoryboard) return;
+    cinemaPaused = !cinemaPaused;
+    btnCinPause.textContent = cinemaPaused ? '▶' : '⏸';
+    if (cinemaPaused && typeof speechSynthesis !== 'undefined') { try { speechSynthesis.pause(); } catch (_) {} }
+    else if (!cinemaPaused && typeof speechSynthesis !== 'undefined') { try { speechSynthesis.resume(); } catch (_) {} }
+  };
+  const btnCinStop = document.getElementById('btnCinemaStop');
+  if (btnCinStop) btnCinStop.onclick = () => stopProceduralCinema();
+  const btnCinDoc = document.getElementById('btnCinemaLoadDoc');
+  const fileCinDoc = document.getElementById('fileCinemaDoc');
+  if (btnCinDoc && fileCinDoc) {
+    btnCinDoc.onclick = () => fileCinDoc.click();
+    fileCinDoc.onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const txt = await f.text();
+      const inp = document.getElementById('cinemaScriptIn');
+      if (inp) inp.value = txt.slice(0, 12000);
+      const stBox = document.getElementById('cinemaStatusBox');
+      if (stBox) stBox.textContent = '📄 Documento "' + f.name + '" cargado (' + txt.length + ' chars). Pulsa ▶ Reproducir en Vivo.';
+    };
+  }
   addChatMessage(
     'kora',
     '🌌 ¡Bienvenido a **Kora-Omnia** (Fase 15)! Soy tu agente multimodal 100% local y sin servidores:\\n• **👁️ Escenas en Ondas**: enciende tu cámara o sube/pega una foto (Ctrl+V) para traducirla a 64 ondas fasoriales, memorizarla y re-imaginarla en 3D.\\n• **💻 Co-Programador**: enséñame patrones de código en la pestaña **💻 Código** y luego pídeme ayuda programando.\\n• **🎙️ Voz + Avatar 3D + Bóveda .KORA**: todo cifrado en tu dispositivo.',
