@@ -63,6 +63,8 @@ function loadInlineModules(rootDir) {
   const visDescSrc = read('compiler', 'phasor_visual_descriptor.js');
   const storyTheaterSrc = read('compiler', 'phasor_story_theater.js');
   const groomingSrc = read('compiler', 'phasor_grooming_primitives.js');
+  const funcCurvesSrc = read('compiler', 'phasor_functional_curves.js');
+  const morseIndexSrc = read('compiler', 'phasor_morse_index.js');
   const phbFile = path.join(rootDir, 'ai', 'models', 'kora_brain_weights.phb');
   const pretrainedPhbB64 = fs.existsSync(phbFile) ? fs.readFileSync(phbFile).toString('base64') : '';
   const phsFile = path.join(rootDir, 'ai', 'models', 'kora_species_breeds.phs');
@@ -113,7 +115,7 @@ function loadInlineModules(rootDir) {
 
   return [
     omniaCoreSrc, curricula, plannerSrc, brainV2Src,
-    safeImagSrc, voiceSrc, safeOcrSrc, speciesCompSrc, neuralSynthSrc, bioBrainSrc, visDescSrc, storyTheaterSrc, groomingSrc, pretrainedPhsSrc, loraSrc,
+    safeImagSrc, voiceSrc, safeOcrSrc, speciesCompSrc, neuralSynthSrc, bioBrainSrc, visDescSrc, storyTheaterSrc, groomingSrc, funcCurvesSrc, morseIndexSrc, pretrainedPhsSrc, loraSrc,
     ggufHelperSrc, mtPoolSrc, transformerSrc
   ].join('\n');
 }

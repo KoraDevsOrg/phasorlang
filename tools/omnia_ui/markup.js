@@ -13,6 +13,11 @@ function getOmniaMarkup() {
       </div>
       <div class="stage-actions">
         <button class="btn sm" id="btnBackAvatar" style="background:rgba(15,23,42,0.82)">🧑 Avatar</button>
+        <div style="display:flex;gap:3px">
+          <button class="btn sm" id="btnZoomOut" title="Alejar (rueda abajo)" style="background:rgba(15,23,42,0.85);padding:3px 7px">➖</button>
+          <button class="btn sm" id="btnZoomReset" title="Restablecer zoom 1x" style="background:rgba(15,23,42,0.85);padding:3px 7px">1.0×</button>
+          <button class="btn sm" id="btnZoomIn" title="Acercar hasta 12x Macro (rueda arriba)" style="background:rgba(15,23,42,0.85);padding:3px 7px">➕</button>
+        </div>
         <button class="btn sm ok" id="btnSnapStage" style="background:rgba(5,150,105,0.85)">📸 Foto HD</button>
       </div>
     </div>
@@ -86,9 +91,30 @@ function getOmniaMarkup() {
             <button class="btn sm" id="btnGroomWoman">💇 Cabello Largo</button>
             <button class="btn sm" id="btnGroomMan">🧔 Hombre Barba</button>
             <button class="btn sm" id="btnGroomLion">🦁 Melena León</button>
-            <button class="btn sm" id="btnGroomCroc">🐊 Escamas</button>
+            <button class="btn sm" id="btnGroomCroc">🐊 Cocodrilo</button>
+            <button class="btn sm primary" id="btnEnvCity">🏙️ Ciudad 3D</button>
+            <button class="btn sm ok" id="btnEnvFarm">🏡 Casa Finca</button>
+            <button class="btn sm" id="btnSceneHandsRing">💍 Manos + Anillo</button>
+            <button class="btn sm" id="btnSceneHandshake">🤝 Dándose la Mano</button>
+            <button class="btn sm primary" id="btnSceneWedding">💒 Boda + Cura y Biblia</button>
           </div>
           <div class="hint" id="phsBankInfo">Bio-Cerebro Phasor: Hipotálamo · Corteza Motora (6 posturas) · Visual Fractal · SSM Híbrido.</div>
+        </div>
+
+        <div class="card">
+          <h4>📐 Visión Funcional por Curvas (.PHC · 4-5 px → Bézier)</h4>
+          <div class="row" style="align-items:center">
+            <canvas id="phcPreviewCanvas" width="128" height="128" style="width:76px;height:76px;border-radius:8px;border:1px solid #26364d;background:#070c14;flex-shrink:0"></canvas>
+            <div style="flex:1;display:flex;flex-direction:column;gap:4px">
+              <div class="hint" id="phcMetricsInfo">Convierte cadenas de 4-5 píxeles en funciones Bézier continuas (bordes ultra-nítidos, resolución infinita y 0.0 B Heap).</div>
+              <div class="row">
+                <button class="btn sm ok" id="btnExtractPhc" style="flex:1">📐 Foto → Curvas (.PHC)</button>
+                <button class="btn sm" id="btnSavePhc" title="Guardar curvas funcionales .PHC">💾 .PHC</button>
+                <button class="btn sm" id="btnLoadPhc" title="Cargar curvas funcionales .PHC">📂 .PHC</button>
+                <input type="file" id="fileLoadPhc" accept=".phc" style="display:none" />
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="card">

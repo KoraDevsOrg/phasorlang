@@ -152,12 +152,14 @@ function getOmniaControllerScript() {
       }
     } catch (_) {}
   }
-  let orbitX = 0.0, orbitY = 0.04, zoom = 1.0, dragging = false, lastMX = 0, lastMY = 0;
+  let orbitX = 0.0, orbitY = 0.04, zoom = 1.0, dragging = false, lastMX = 0, lastMY = 0, zoomActiveUntil = 0;
   let currentT = 0.0, lastPerf = performance.now();
   let voiceAmp = 0.0, mouthOpen = 0.0, isSpeaking = false;
   let customSceneOverride = null; // Float32Array(32) cuando proyecta una escena memorizada en ondas!
   let fpsFrames = 0, fpsLast = performance.now();
   let currentStageLabel = '🧑 Kora Avatar';
+  let interactProg = null, interactCompiled = false, interactReady = false;
+  let iRes, iTime, iOrbit, iZoom, iCompLoc;
 
   if (gl) {
     const vs = '#version 300 es\\nconst vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));void main(){gl_Position=vec4(P[gl_VertexID],0,1);}';
@@ -255,6 +257,60 @@ function getOmniaControllerScript() {
     return compReady ? compProg : null;
   }
 
+  function finalizeInteractProgUniforms() {
+    if (!interactProg || interactReady || !gl) return interactReady;
+    if (!gl.getProgramParameter(interactProg, gl.LINK_STATUS)) {
+      console.warn('interactProg link:', gl.getProgramInfoLog(interactProg));
+      interactProg = null;
+      return false;
+    }
+    iRes = gl.getUniformLocation(interactProg, 'uRes');
+    iTime = gl.getUniformLocation(interactProg, 'uTime');
+    iOrbit = gl.getUniformLocation(interactProg, 'uOrbit');
+    iZoom = gl.getUniformLocation(interactProg, 'uZoom');
+    iCompLoc = gl.getUniformLocation(interactProg, 'uComp[0]');
+    interactReady = true;
+    return true;
+  }
+
+  function ensureInteractProg() {
+    if (!gl) return null;
+    if (!interactCompiled) {
+      interactCompiled = true;
+      try {
+        compParExt = compParExt || gl.getExtension('KHR_parallel_shader_compile');
+        const vsh = gl.createShader(gl.VERTEX_SHADER);
+        gl.shaderSource(vsh, glVsSrc);
+        gl.compileShader(vsh);
+        const fsh = gl.createShader(gl.FRAGMENT_SHADER);
+        gl.shaderSource(fsh, emitInteractionGlsl300());
+        gl.compileShader(fsh);
+        interactProg = gl.createProgram();
+        gl.attachShader(interactProg, vsh);
+        gl.attachShader(interactProg, fsh);
+        gl.linkProgram(interactProg);
+        if (compParExt) {
+          const pollI = () => {
+            if (!interactProg || interactReady) return;
+            if (gl.getProgramParameter(interactProg, compParExt.COMPLETION_STATUS_KHR)) finalizeInteractProgUniforms();
+            else setTimeout(pollI, 120);
+          };
+          setTimeout(pollI, 120);
+        } else {
+          finalizeInteractProgUniforms();
+        }
+      } catch (e) {
+        console.warn('interactProg err:', e);
+        interactProg = null;
+      }
+    }
+    if (interactReady) return interactProg;
+    if (interactProg && (!compParExt || gl.getProgramParameter(interactProg, compParExt.COMPLETION_STATUS_KHR))) {
+      finalizeInteractProgUniforms();
+    }
+    return interactReady ? interactProg : null;
+  }
+
   function uploadNeuralTextureToGpu(modelId) {
     const useChk = document.getElementById('chkUseNeuralTex');
     const allow = !useChk || useChk.checked;
@@ -288,11 +344,12 @@ function getOmniaControllerScript() {
   }
 
   function showComposedScene(promptText, forcedStyle = -1) {
-    ensureCompProg();
     customSceneOverride = null;
     lastComposedPrompt = promptText;
     const info = speciesBank.composeSceneZeroGC(promptText, speciesBank.lastState, forcedStyle);
     activeComposedState = speciesBank.lastState;
+    if (info.interactionMode > 0) ensureInteractProg();
+    else ensureCompProg();
     groomCompiler.compileFromPromptZeroGC(promptText, info.speciesId);
     uploadNeuralTextureToGpu(info.breedId);
     bioBrain.ssmCore.stepZeroGC(promptText, info);
@@ -344,7 +401,7 @@ function getOmniaControllerScript() {
 
     // En modo Ecológico, cuando el Avatar descansa sin hablar ni orbitar, baja a ~20 FPS (ahorra ~65% GPU!)
     const pMode = document.getElementById('powerModeSel') ? document.getElementById('powerModeSel').value : 'eco';
-    const isActiveScene = isSpeaking || dragging || customSceneOverride !== null || currentStageLabel.includes('Imaginación');
+    const isActiveScene = isSpeaking || dragging || (now < zoomActiveUntil) || customSceneOverride !== null || currentStageLabel.includes('Imaginación');
     const minFrameMs = (pMode === 'eco' || pMode === 'single') && !isActiveScene ? 48 : 0;
     if (minFrameMs > 0 && (now - lastRenderMs) < minFrameMs) {
       requestAnimationFrame(renderGlLoop);
@@ -365,7 +422,16 @@ function getOmniaControllerScript() {
       mouthOpen *= 0.80;
     }
 
-    if (gl && activeComposedState && compReady && compProg) {
+    if (gl && activeComposedState && activeComposedState[47] > 0.5 && interactReady && interactProg) {
+      gl.useProgram(interactProg);
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      gl.uniform2f(iRes, glCanvas.width, glCanvas.height);
+      gl.uniform1f(iTime, currentT);
+      gl.uniform2f(iOrbit, orbitX, orbitY);
+      gl.uniform1f(iZoom, zoom);
+      gl.uniform1fv(iCompLoc, activeComposedState);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } else if (gl && activeComposedState && compReady && compProg) {
       // Sincronizar mandíbula (uComp[29]) y rebote (uComp[30]) con ladrido o voz hablada!
       const barkActive = now < animalBarkUntil;
       const animMouth = barkActive
@@ -423,10 +489,20 @@ function getOmniaControllerScript() {
     lastMX = e.clientX; lastMY = e.clientY;
   });
   window.addEventListener('pointerup', () => { dragging = false; });
+  const updateZoomUi = () => {
+    zoomActiveUntil = performance.now() + 700;
+    const zBtn = document.getElementById('btnZoomReset');
+    if (zBtn) zBtn.textContent = zoom.toFixed(1) + '×';
+  };
   glCanvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    zoom = Math.max(0.55, Math.min(1.85, zoom + e.deltaY * 0.0008));
+    const factor = Math.exp(-e.deltaY * 0.0016);
+    zoom = Math.max(0.35, Math.min(12.0, zoom * factor));
+    updateZoomUi();
   }, { passive: false });
+  document.getElementById('btnZoomIn').onclick = () => { zoom = Math.min(12.0, zoom * 1.35); updateZoomUi(); };
+  document.getElementById('btnZoomOut').onclick = () => { zoom = Math.max(0.35, zoom / 1.35); updateZoomUi(); };
+  document.getElementById('btnZoomReset').onclick = () => { zoom = 1.0; orbitX = 0.0; orbitY = 0.04; updateZoomUi(); };
 
   // ---- 3. Persistencia Local IndexedDB (0 Servidores) ----
   const IDB_NAME = 'KoraOmniaSovereignDB';
@@ -1801,6 +1877,11 @@ function getOmniaControllerScript() {
   document.getElementById('btnGroomMan').onclick = () => runQuickCompose('un hombre con cabello corto negro y barba soplando en el parque');
   document.getElementById('btnGroomLion').onclick = () => runQuickCompose('un león con melena larga dorada y ojos ámbar en la sabana');
   document.getElementById('btnGroomCroc').onclick = () => runQuickCompose('un cocodrilo con escamas verdes brillantes en el mar');
+  document.getElementById('btnEnvCity').onclick = () => runQuickCompose('una mujer con cabello largo rizado dorado en una ciudad con calles y edificios');
+  document.getElementById('btnEnvFarm').onclick = () => runQuickCompose('un perro golden retriever sentado en una casa finca en el campo');
+  document.getElementById('btnSceneHandsRing').onclick = () => runQuickCompose('primer plano de dos manos con cinco dedos y arrugas poniéndose los anillos de boda');
+  document.getElementById('btnSceneHandshake').onclick = () => runQuickCompose('dos personas dándose las manos en la pradera');
+  document.getElementById('btnSceneWedding').onclick = () => runQuickCompose('dos novios casándose en una iglesia frente al cura sosteniendo la biblia en el altar');
   document.getElementById('btnTeachChild').onclick = () => {
     if (!hasVisualFrame) {
       addChatMessage('kora', '👶 Primero sube una foto arriba (botón **Subir Imagen** o pega con Ctrl+V) y luego pulsa **👶 Enseñar Como a un Niño**.', 'Aprendizaje Bio-Cerebro');
@@ -1976,6 +2057,57 @@ function getOmniaControllerScript() {
     }
   };
   refreshPhnSelector();
+
+  // ---- 9d. Visión Funcional por Curvas Bézier (.PHC · 4-5 px -> Función Continua Zero-GC) ----
+  const curveBank = new PhasorFunctionalCurveBankZeroGC();
+  const phcCanvas = document.getElementById('phcPreviewCanvas');
+  const phcCtx = phcCanvas ? phcCanvas.getContext('2d') : null;
+  const phcReconBuf = new Uint8ClampedArray(128 * 128 * 4);
+  function renderPhcModelToPreview(model) {
+    if (!model || !phcCtx) return;
+    curveBank.reconstructToRgbaZeroGC(model, phcReconBuf, 128, 128);
+    const imgData = phcCtx.createImageData(128, 128);
+    imgData.data.set(phcReconBuf);
+    phcCtx.putImageData(imgData, 0, 0);
+    const el = document.getElementById('phcMetricsInfo');
+    if (el) {
+      const kb = ((24 + PHC_GRID * PHC_GRID * 3 + model.curveCount * 38) / 1024).toFixed(1);
+      el.textContent = '✅ ' + model.curveCount + ' funciones Bézier · PSNR ' + model.psnrDb + ' dB · Bordes ' + model.edgeFidelityPct + '% · ' + kb + ' KB (' + model.compressionRatio + 'x compresión · 0.0 B Heap)';
+    }
+  }
+  function extractPhcFromCurrentFrame() {
+    if (!hasVisualFrame) loadDemoVisualScene(0);
+    const c128 = document.createElement('canvas'); c128.width = 128; c128.height = 128;
+    const cx128 = c128.getContext('2d');
+    cx128.drawImage(camCanvas, 0, 0, 128, 128);
+    const rgba128 = cx128.getImageData(0, 0, 128, 128).data;
+    const label = (document.getElementById('sceneNameIn').value.trim() || 'Escena Funcional');
+    const t0 = performance.now();
+    const m = curveBank.extractFromRgba('phc_' + label.toLowerCase().replace(/[^a-z0-9]+/g, '_'), label, rgba128, 128, 128);
+    const ms = (performance.now() - t0).toFixed(1);
+    renderPhcModelToPreview(m);
+    addChatMessage('kora', '📐 **Foto convertida a Funciones Bézier (.PHC) en ' + ms + ' ms**: extraje **' + m.curveCount + ' curvas analíticas** (desde cadenas de 4-5 px) · **PSNR ' + m.psnrDb + ' dB** · **Fidelidad de Bordes ' + m.edgeFidelityPct + '%** · Compresión **' + m.compressionRatio + 'x** (resolución infinita, 0.0 B Heap).', 'Visión Funcional .PHC');
+  }
+  document.getElementById('btnExtractPhc').onclick = extractPhcFromCurrentFrame;
+  document.getElementById('btnSavePhc').onclick = () => {
+    if (curveBank.models.length === 0) extractPhcFromCurrentFrame();
+    const bin = curveBank.exportPhcBinary();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bin], { type: 'application/octet-stream' }));
+    a.download = 'kora_functional_curves.phc';
+    a.click();
+  };
+  document.getElementById('btnLoadPhc').onclick = () => document.getElementById('fileLoadPhc').click();
+  document.getElementById('fileLoadPhc').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const info = curveBank.importPhcBinary(new Uint8Array(await f.arrayBuffer()));
+      if (curveBank.models.length > 0) renderPhcModelToPreview(curveBank.models[curveBank.models.length - 1]);
+      addChatMessage('kora', '📦 Archivo funcional **' + f.name + '** cargado (' + info.count + ' escenas en curvas Bézier).', 'Visión Funcional .PHC');
+    } catch (err) {
+      addChatMessage('kora', '⚠️ Error cargando .PHC: ' + err.message, 'Visión Funcional .PHC');
+    }
+  };
 
   // ---- 10. Arranque Limpio ----
   resizeGl();

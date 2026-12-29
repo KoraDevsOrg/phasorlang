@@ -63,10 +63,9 @@ class PhasorGroomingCompilerZeroGC {
 
     // 1. Seleccionar primitiva activa según especie o mención explícita
     let groomType = GROOM_IDS.NONE;
-    let explicitHair = 0.0;
+    const isFemale = /\b(mujer|chica|nina|dama|senora|ella|femenina|princesa|reina|madre|mama|hija|hermana)\b/.test(low) ? 1.0 : 0.0;
     if (speciesId === 12 || /\b(cabello|pelo humano|mechon|mechones|melena humana|flequillo|barba|bigote|mujer|hombre|nina|nino)\b/.test(low)) {
       groomType = GROOM_IDS.HAIR_TUFT;
-      explicitHair = 1.0;
     } else if (speciesId === 5 || /\b(melena)\b/.test(low)) {
       groomType = GROOM_IDS.LION_MANE;
     } else if (speciesId === 7 || speciesId === 10 || /\b(escama|escamas|reptil|cocodrilo|iguana)\b/.test(low)) {
@@ -132,7 +131,7 @@ class PhasorGroomingCompilerZeroGC {
     outVec[7] = kajiyaSheen;
     outVec[8] = hr; outVec[9] = hg; outVec[10] = hb;
     outVec[11] = ir; outVec[12] = ig; outVec[13] = ib;
-    outVec[14] = explicitHair;
+    outVec[14] = isFemale;
     outVec[15] = wetSpecular;
 
     return {

@@ -31,7 +31,9 @@ const ENV_IDS = {
   DESERT: 4,
   MEADOW: 5,
   CITY: 6,
-  COSMOS: 7
+  COSMOS: 7,
+  FARM: 8,      // Campo / Casa Finca / Granja con techo de teja, cerca de madera y árboles 3D
+  CHURCH: 9     // Interior de Iglesia / Catedral 3D con alfombra roja, altar de mármol, arcos, velas y cruz dorada
 };
 
 // Catálogo de especies anatómicas 3D
@@ -258,6 +260,18 @@ const DEFAULT_SPECIES_SEEDS = [
     secondaryRgb: [0.92, 0.76, 0.64],
     accentRgb: [0.24, 0.18, 0.14],
     source: 'Base Anatómica Humana Phasor'
+  },
+  {
+    id: 'reptile_cocodrilo',
+    name: 'Cocodrilo',
+    speciesId: SPECIES_IDS.REPTILE,
+    triggers: 'cocodrilo caiman lagarto reptil cocodrilos pantano',
+    defaultEnv: ENV_IDS.OCEAN,
+    anatomy: [1.35, 0.45, 1.35, 0.0, 0.0, COAT_PATTERNS.SOLID, 1.05, 0.30],
+    primaryRgb: [0.20, 0.36, 0.18],
+    secondaryRgb: [0.42, 0.50, 0.28],
+    accentRgb: [0.10, 0.18, 0.09],
+    source: 'Base Anatómica Orgánica Phasor'
   }
 ];
 
@@ -546,12 +560,14 @@ class PhasorSpeciesBankZeroGC {
 
     // 2. Detectar Entorno Explícito
     let envId = ENV_IDS.AUTO;
-    if (/\b(mar|oceano|playa|agua|ola|olas|costa|arrecife)\b/.test(norm)) envId = ENV_IDS.OCEAN;
+    if (/\b(iglesia|catedral|templo|capilla|altar|misa)\b/.test(norm)) envId = ENV_IDS.CHURCH;
+    else if (/\b(finca|casa finca|granja|campo|rancho|hacienda|pueblo|rural)\b/.test(norm)) envId = ENV_IDS.FARM;
+    else if (/\b(ciudad|calle|calles|avenida|urbano|edificio|edificios|rascacielos|futurista|cyber)\b/.test(norm)) envId = ENV_IDS.CITY;
+    else if (/\b(mar|oceano|playa|agua|ola|olas|costa|arrecife)\b/.test(norm)) envId = ENV_IDS.OCEAN;
     else if (/\b(bosque|selva|arboles|pino|pinos)\b/.test(norm)) envId = ENV_IDS.FOREST;
     else if (/\b(montana|montanas|nieve|nevado|alpes|cumbre)\b/.test(norm)) envId = ENV_IDS.MOUNTAINS;
     else if (/\b(desierto|duna|dunas|sabana|arena)\b/.test(norm)) envId = ENV_IDS.DESERT;
-    else if (/\b(pradera|campo|parque|jardin|cesped|pasto|verde)\b/.test(norm)) envId = ENV_IDS.MEADOW;
-    else if (/\b(ciudad|calle|urbano|edificio|futurista|cyber)\b/.test(norm)) envId = ENV_IDS.CITY;
+    else if (/\b(pradera|parque|jardin|cesped|pasto|verde)\b/.test(norm)) envId = ENV_IDS.MEADOW;
     else if (/\b(espacio|cosmos|galaxia|planeta|estrellas)\b/.test(norm)) envId = ENV_IDS.COSMOS;
 
     // 3. Detectar Sujeto 1 y Sujeto 2 (Interacción Multi-Personaje: "el lobo sopla al cerdito", "un hombre con un perro")
@@ -619,6 +635,28 @@ class PhasorSpeciesBankZeroGC {
     else if (/\b(madera|cabana)\b/.test(norm)) propId = 2;
     else if (/\b(ladrillo|ladrillos|casa|casita)\b/.test(norm)) propId = 3;
 
+    // 4b. Escenas Multi-Personaje Interactivas (2-3 humanos) + Director de Cámara (Primer Plano / Entero / Paisaje)
+    let interactionMode = 0; // 0=normal, 1=Primer Plano Manos 5 Dedos + Anillo, 2=2 Personas dándose la mano, 3=Boda 3 personajes (Novios + Cura + Biblia)
+    let camMode = 0;         // 0=plano entero, 1=primer plano macro, 2=cámara paisaje/lejos
+    if (/\b(primer plano|de cerca|cinco dedos|5 dedos|dedos|arrugas)\b/.test(norm)) camMode = 1;
+    else if (/\b(paisaje|de lejos|panoramica|plano general|lejos)\b/.test(norm)) camMode = 2;
+
+    if (/\b(cura|sacerdote|padre|biblia|casandose|casando|boda|matrimonio|altar|novios)\b/.test(norm)) {
+      if (camMode === 1 && /\b(anillo|anillos|dedos|mano|manos)\b/.test(norm)) {
+        interactionMode = 1; // Primer plano macro: manos con 5 dedos poniéndose el anillo!
+      } else {
+        interactionMode = 3; // 3 personajes: Novia + Novio + Cura sosteniendo la Biblia!
+        if (camMode === 0 && /\b(cura|sacerdote|biblia|lejos|paisaje|iglesia|catedral)\b/.test(norm)) camMode = 2;
+      }
+      if (envId === ENV_IDS.OCEAN || envId === ENV_IDS.AUTO) envId = ENV_IDS.CHURCH;
+    } else if (/\b(anillo|anillos|cinco dedos|5 dedos|arrugas)\b/.test(norm) || (camMode === 1 && /\b(mano|manos)\b/.test(norm))) {
+      interactionMode = 1;
+      camMode = 1;
+    } else if (/\b(dandose las manos|dandose la mano|darse la mano|apreton de manos|tomados de la mano|de la mano)\b/.test(norm)) {
+      interactionMode = (camMode === 1) ? 1 : 2;
+      if (envId === ENV_IDS.OCEAN) envId = ENV_IDS.MEADOW;
+    }
+
     // 5. Escribir en buffer plano `Float32Array(48)` Zero-GC
     for (let k = 0; k < PHS_STATE_LEN; k++) outState[k] = 0;
     outState[0] = envId;
@@ -638,8 +676,11 @@ class PhasorSpeciesBankZeroGC {
       outState[38] = breed2.primaryRgb[2];
       outState[39] = fxActionId === 1 ? 3 : 5; // Reacción del 2do personaje (salta si le soplan, saluda si juegan!)
     }
-    // Paleta cielo/agua/terreno
-    if (weatherId === 1) {
+    // Paleta cielo/agua/terreno (o interior cálido dorado/marfil para Iglesia/Catedral!)
+    if (envId === ENV_IDS.CHURCH) {
+      outState[6] = 0.86; outState[7] = 0.78; outState[8] = 0.64; // bóveda marfil cálida
+      outState[9] = 0.96; outState[10] = 0.90; outState[11] = 0.78; // luz dorada del altar
+    } else if (weatherId === 1) {
       // Cielo nublado gris de lluvia!
       outState[6] = 0.28; outState[7] = 0.32; outState[8] = 0.38;
       outState[9] = 0.56; outState[10] = 0.60; outState[11] = 0.65;
@@ -661,16 +702,20 @@ class PhasorSpeciesBankZeroGC {
       outState[20] = breed.primaryRgb[0]; outState[21] = breed.primaryRgb[1]; outState[22] = breed.primaryRgb[2];
       outState[23] = breed.secondaryRgb[0]; outState[24] = breed.secondaryRgb[1]; outState[25] = breed.secondaryRgb[2];
       outState[26] = breed.accentRgb[0]; outState[27] = breed.accentRgb[1]; outState[28] = breed.accentRgb[2];
-      // [40..47] = resumen espectral 8-D (sin pisar [31..39]: postura, clima, casita, viento y 2do personaje!)
+      // [40..45] = resumen espectral 6-D; [46]=camMode, [47]=interactionMode
       const wOff = bestIdx * PHS_WAVE_DIM;
-      for (let w = 0; w < 8; w++) outState[40 + w] = this.waveMatrix[wOff + w];
+      for (let w = 0; w < 6; w++) outState[40 + w] = this.waveMatrix[wOff + w];
     }
+    outState[46] = camMode;
+    outState[47] = interactionMode;
 
     return {
       envId,
-      speciesId: breed ? breed.speciesId : SPECIES_IDS.NONE,
+      speciesId: breed ? breed.speciesId : (interactionMode > 0 ? SPECIES_IDS.HUMAN : SPECIES_IDS.NONE),
       breedId: breed ? breed.id : null,
-      breedName: breed ? breed.name : null,
+      breedName: interactionMode === 1 ? 'Manos 5 Dedos + Anillo (Macro)'
+        : (interactionMode === 2 ? 'Pareja Dándose las Manos'
+        : (interactionMode === 3 ? 'Boda: Novios + Cura y Biblia' : (breed ? breed.name : null))),
       breed2Id: breed2 ? breed2.id : null,
       breed2Name: breed2 ? breed2.name : null,
       styleId,
@@ -679,6 +724,8 @@ class PhasorSpeciesBankZeroGC {
       weatherId,
       propId,
       fxActionId,
+      camMode,
+      interactionMode,
       timeOfDay
     };
   }
@@ -738,12 +785,14 @@ class PhasorSpeciesBankZeroGC {
     else if (/\b(mas pequeno|pequeno|chico|cachorro)\b/.test(norm)) { state[18] = Math.max(0.55, (state[18] || 1.0) * 0.8); changes.push('tamaño más pequeño'); }
 
     // 4. Entorno e iluminación
-    if (/\b(mar|oceano|playa)\b/.test(norm)) { state[0] = ENV_IDS.OCEAN; changes.push('entorno océano'); }
+    if (/\b(iglesia|catedral|templo|capilla|altar)\b/.test(norm)) { state[0] = ENV_IDS.CHURCH; changes.push('entorno iglesia/catedral'); }
+    else if (/\b(finca|casa finca|granja|campo|rancho|hacienda|pueblo)\b/.test(norm)) { state[0] = ENV_IDS.FARM; changes.push('entorno campo/casa finca'); }
+    else if (/\b(ciudad|calle|calles|avenida|urbano|edificio)\b/.test(norm)) { state[0] = ENV_IDS.CITY; changes.push('entorno ciudad'); }
+    else if (/\b(mar|oceano|playa)\b/.test(norm)) { state[0] = ENV_IDS.OCEAN; changes.push('entorno océano'); }
     else if (/\b(bosque|selva)\b/.test(norm)) { state[0] = ENV_IDS.FOREST; changes.push('entorno bosque'); }
-    else if (/\b(pradera|parque|campo|pasto)\b/.test(norm)) { state[0] = ENV_IDS.MEADOW; changes.push('entorno pradera'); }
+    else if (/\b(pradera|parque|pasto)\b/.test(norm)) { state[0] = ENV_IDS.MEADOW; changes.push('entorno pradera'); }
     else if (/\b(montana|nieve)\b/.test(norm)) { state[0] = ENV_IDS.MOUNTAINS; changes.push('entorno montañas'); }
     else if (/\b(desierto|arena)\b/.test(norm)) { state[0] = ENV_IDS.DESERT; changes.push('entorno desierto'); }
-    else if (/\b(ciudad|calle)\b/.test(norm)) { state[0] = ENV_IDS.CITY; changes.push('entorno ciudad'); }
 
     if (/\b(atardecer|ocaso|dorado)\b/.test(norm) && !changes.includes('color dorado')) {
       state[4] = 0.72;
@@ -767,7 +816,10 @@ class PhasorSpeciesBankZeroGC {
     else if (/\b(caricatura|cartoon|toon)\b/.test(norm)) { state[2] = STYLE_IDS.CARTOON; changes.push('estilo Caricatura'); }
     else if (/\b(realista|foto)\b/.test(norm)) { state[2] = STYLE_IDS.REALISTIC; changes.push('estilo Realista'); }
 
-    // 6. Acciones (ladrar, saltar, correr, hablar)
+    // 6. Acciones y Cámara Cinematográfica en Vivo
+    if (/\b(primer plano|de cerca|acerca)\b/.test(norm)) { state[46] = 1; changes.push('cámara primer plano'); }
+    else if (/\b(paisaje|de lejos|aleja|panoramica)\b/.test(norm)) { state[46] = 2; changes.push('cámara paisaje'); }
+    else if (/\b(plano entero|todo el personaje)\b/.test(norm)) { state[46] = 0; changes.push('plano entero'); }
     let triggerSound = null;
     if (/\b(sopla|soplo|soplando|soplar|sople)\b/.test(norm)) { state[34] = 1; triggerSound = 'blow'; changes.push('acción soplar viento 3D'); }
     else if (/\b(ladre|ladra|ladrar|guau)\b/.test(norm)) { triggerSound = 'bark'; changes.push('ladrido vivo'); }
@@ -847,6 +899,19 @@ float sdCapsule(vec3 p, vec3 a, vec3 b, float r) {
   float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
   return length(pa - ba * h) - r;
 }
+float sdTaperedCapsule(vec3 p, vec3 a, vec3 b, float r1, float r2) {
+  vec3 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
+  return length(pa - ba * h) - mix(r1, r2, h);
+}
+float sdBox(vec3 p, vec3 b) {
+  vec3 q = abs(p) - b;
+  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+}
+float sdTorus(vec3 p, vec2 t) {
+  vec2 q = vec2(length(p.xz) - t.x, p.y);
+  return length(q) - t.y;
+}
 float sdEllipsoid(vec3 p, vec3 r) {
   float k0 = length(p / r);
   float k1 = length(p / (r * r));
@@ -854,16 +919,67 @@ float sdEllipsoid(vec3 p, vec3 r) {
 }
 mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 
-// ---- SDF del Entorno (1=Océano, 2=Bosque, 3=Montañas, 4=Desierto, 5=Pradera, 6=Ciudad, 7=Cosmos) ----
+// ---- SDF del Entorno (1=Océano, 2=Bosque 3D, 3=Montañas, 4=Desierto, 5=Pradera, 6=Ciudad 3D, 7=Cosmos, 8=Campo/Casa Finca 3D) ----
 float sdEnvironment(vec3 p, float envId) {
-  if (envId > 6.5) return 1e5;
+  if (envId > 6.5 && envId < 7.5) return 1e5;
   if (envId < 1.5) {
     float w = sin(p.x * 1.4 + uTime * 1.8) * 0.08 + cos(p.z * 1.2 - uTime * 1.5) * 0.07;
     return p.y + 0.55 - w;
   }
+  if (envId > 5.5 && envId < 6.5) {
+    // CIUDAD 3D: Avenida asfaltada + aceras elevadas + bloques de edificios con variación de altura
+    float curb = (abs(p.x) > 1.38 && abs(p.z) > 1.38) ? 0.06 : 0.0;
+    float ground = p.y + 0.55 - curb;
+    if (abs(p.x) > 1.95 && abs(p.z) > 1.95) {
+      vec2 cid = floor(p.xz / 2.2);
+      vec2 rep = mod(p.xz, 2.2) - 1.1;
+      float bh = 1.15 + hash21(cid) * 2.65;
+      float bldg = sdBox(vec3(rep.x, p.y + 0.55 - bh * 0.5, rep.y), vec3(0.76, bh * 0.5, 0.76));
+      return min(ground, bldg);
+    }
+    return ground;
+  }
+  if (envId > 7.5) {
+    // CAMPO + CASA FINCA 3D: Colinas suaves, camino rural, Casa Finca con techo a dos aguas, cerca de madera y árboles
+    float path = smoothstep(0.45, 0.95, abs(p.x - 0.15));
+    float ground = p.y + 0.55 - fbm(p.xz * 0.25) * 0.28 * path;
+    // Casa Finca (atrás-izquierda para enmarcar al sujeto)
+    vec3 fh = p - vec3(-1.95, 0.08, -2.85);
+    float fWalls = sdBox(fh, vec3(0.95, 0.62, 0.72));
+    vec3 fr = fh - vec3(0.0, 0.80, 0.0);
+    float fRoof = max(max(abs(fr.z) * 0.85 + fr.y * 0.90 - 0.56, -fr.y - 0.18), abs(fr.x) - 1.08);
+    // Cerca de madera rural (z = -1.75)
+    vec3 fp = vec3(mod(p.x + 0.4, 0.8) - 0.4, p.y + 0.26, p.z + 1.75);
+    float fence = min(sdBox(fp, vec3(0.04, 0.30, 0.04)),
+                      sdBox(vec3(p.x, abs(p.y + 0.22) - 0.12, p.z + 1.75), vec3(8.0, 0.032, 0.025)));
+    // Árboles del campo (repetidos en el fondo z < -2.1)
+    float dTree = 1e5;
+    if (p.z < -2.0 && p.x > 0.35) {
+      vec2 tid = floor(p.xz / 2.4);
+      vec2 tr = mod(p.xz, 2.4) - 1.2;
+      float th = 0.75 + hash21(tid) * 0.45;
+      float trunk = sdTaperedCapsule(vec3(tr.x, p.y + 0.55, tr.y), vec3(0.0, 0.0, 0.0), vec3(0.0, th, 0.0), 0.10, 0.05);
+      float crown = sdEllipsoid(vec3(tr.x, p.y + 0.55 - th - 0.22, tr.y), vec3(0.55, 0.42, 0.55)) - fbm(p.xz * 2.5) * 0.06;
+      dTree = min(trunk, crown);
+    }
+    return min(min(ground, min(fWalls, fRoof)), min(fence, dTree));
+  }
+  if (envId < 2.5) {
+    // BOSQUE 3D con árboles y troncos alrededor del claro central
+    float ground = p.y + 0.55 - fbm(p.xz * 0.42) * 0.30;
+    if (length(p.xz) > 1.95) {
+      vec2 tid = floor(p.xz / 2.2);
+      vec2 tr = mod(p.xz, 2.2) - 1.1;
+      float th = 0.85 + hash21(tid) * 0.65;
+      float trunk = sdTaperedCapsule(vec3(tr.x, p.y + 0.55, tr.y), vec3(0.0, 0.0, 0.0), vec3(0.0, th, 0.0), 0.09, 0.04);
+      float pine = sdTaperedCapsule(vec3(tr.x, p.y + 0.55, tr.y), vec3(0.0, th * 0.65, 0.0), vec3(0.0, th + 0.95, 0.0), 0.48, 0.03);
+      return min(ground, min(trunk, pine));
+    }
+    return ground;
+  }
   if (envId < 3.5) {
     float ring = smoothstep(1.6, 4.5, length(p.xz));
-    return p.y + 0.55 - fbm(p.xz * 0.42) * (envId < 2.5 ? 0.35 : (0.25 + 2.0 * ring));
+    return p.y + 0.55 - fbm(p.xz * 0.42) * (0.25 + 2.0 * ring);
   }
   if (envId < 4.5) return p.y + 0.55 - sin(p.x * 0.65 + sin(p.z * 0.4)) * 0.22;
   return p.y + 0.55 - fbm(p.xz * 0.32) * 0.20;
@@ -907,23 +1023,83 @@ float sdAnimal(vec3 p, float speciesId, float actionId) {
     return smin(smin(body, head, 0.05), wings, 0.04) * sc;
   }
 
-  // 3. HUMANO / PERSONA (12)
+  // 3. HUMANO / PERSONA (12) — Anatomía orgánica diferenciada Mujer (uGroom[14]=1) vs Hombre + rostro esculpido
   if (speciesId > 11.5) {
+    float isFem  = uGroom[14];
     float isBlow = (uComp[34] > 0.5 && uComp[34] < 1.5) ? 1.0 : 0.0;
     float isWave = (uComp[31] > 4.5) ? 1.0 : 0.0;
     float lean = isBlow * 0.14 * sin(uTime * 5.0);
     q.y -= (-0.05);
     q /= sc;
-    float torso = sdCapsule(q, vec3(0.0, -0.12, 0.0), vec3(lean, 0.28, 0.0), 0.16);
-    float head = length(q - vec3(lean * 1.4, 0.48, 0.0)) - 0.15;
+    // Silueta diferenciada: Mujer (hombros delicados, busto, cintura estrecha, caderas curvas) vs Hombre (hombros anchos)
+    float shR = mix(0.155, 0.118, isFem);
+    float wstR = mix(0.122, 0.086, isFem);
+    float chest = sdTaperedCapsule(q, vec3(0.0, 0.01, 0.0), vec3(lean, 0.24, 0.0), wstR, shR);
+    if (isFem > 0.5) {
+      float bust = sdEllipsoid(vec3(q.x - (lean * 0.7 + 0.068), q.y - 0.155, abs(q.z) - 0.052), vec3(0.064, 0.056, 0.058));
+      chest = smin(chest, bust, 0.045);
+    }
+    float hips  = sdEllipsoid(q - vec3(0.0, -0.10, 0.0), vec3(mix(0.115, 0.118, isFem), 0.115, mix(0.132, 0.152, isFem)));
+    float neck  = sdTaperedCapsule(q, vec3(lean, 0.25, 0.0), vec3(lean * 1.25, 0.375, 0.0), mix(0.056, 0.044, isFem), mix(0.048, 0.039, isFem));
+    vec3 hc = vec3(lean * 1.35, 0.48, 0.0);
+    float head = smin(sdEllipsoid(q - hc, vec3(0.118, 0.140, 0.108)),
+                      sdTaperedCapsule(q, hc + vec3(0.02, -0.04, 0.0), hc + vec3(0.055, -0.118, 0.0), mix(0.072, 0.062, isFem), mix(0.040, 0.032, isFem)), 0.035);
+    float nose = sdTaperedCapsule(q, hc + vec3(0.105, 0.015, 0.0), hc + vec3(0.138, -0.025, 0.0), 0.016, 0.011);
     vec3 qp = vec3(q.x, q.y, abs(q.z));
-    float legs = sdCapsule(qp, vec3(0.0, -0.12, 0.08), vec3(sin(uTime * 3.0) * 0.05, -0.50, 0.09), 0.065);
-    float arms = sdCapsule(qp, vec3(lean, 0.22, 0.18), vec3(lean + (isWave > 0.5 ? 0.18 : 0.04), isWave > 0.5 ? 0.42 + sin(uTime * 7.0) * 0.08 : -0.06, 0.22), 0.052);
-    return smin(smin(torso, head, 0.06), min(legs, arms), 0.04) * sc;
+    float stride = sin(uTime * 3.0) * 0.04;
+    float hipZ = mix(0.082, 0.086, isFem);
+    float legs = smin(sdTaperedCapsule(qp, vec3(0.0, -0.12, hipZ), vec3(stride * 0.5, -0.32, hipZ * 0.94), mix(0.072, 0.068, isFem), mix(0.050, 0.044, isFem)),
+                      sdTaperedCapsule(qp, vec3(stride * 0.5, -0.32, hipZ * 0.94), vec3(stride, -0.50, hipZ * 0.88), mix(0.048, 0.042, isFem), mix(0.034, 0.028, isFem)), 0.025);
+    float feet = sdEllipsoid(qp - vec3(stride + 0.038, -0.515, hipZ * 0.88), vec3(0.072, 0.026, 0.038));
+    float shZ = mix(0.165, 0.138, isFem);
+    vec3 handP = vec3(lean + (isWave > 0.5 ? 0.18 : 0.03), isWave > 0.5 ? 0.42 + sin(uTime * 7.0) * 0.08 : -0.09, shZ + 0.055);
+    vec3 elbowP = mix(vec3(lean, 0.22, shZ), handP, 0.5) + vec3(-0.025, -0.025, 0.025);
+    float arms = smin(sdTaperedCapsule(qp, vec3(lean, 0.22, shZ), elbowP, mix(0.052, 0.042, isFem), mix(0.040, 0.033, isFem)),
+                      sdTaperedCapsule(qp, elbowP, handP, mix(0.038, 0.031, isFem), mix(0.027, 0.022, isFem)), 0.022);
+    return smin(smin(smin(chest, hips, 0.055), smin(neck, min(head, nose), 0.03), 0.035), min(min(legs, feet), arms), 0.028) * sc;
   }
 
-  // 4. CUADRÚPEDO UNIFICADO PARAMÉTRICO (Perros, Gatos, León, COCODRILO=7, ELEFANTE=8, JIRAFA=9, CERDITO DE CUENTO=11!)
-  float isCroc = (speciesId > 6.5 && speciesId < 7.5) ? 1.0 : 0.0;
+  // 4. COCODRILO / REPTIL ESCULPIDO ORGÁNICO (7) — Cola látigo ahusada con osteodermos, hocico plano en V con dientes, patas reptilianas
+  if (speciesId > 6.5 && speciesId < 7.5) {
+    float mouth = clamp(uComp[29], 0.0, 1.0);
+    float baseH = 0.14 * legH;
+    q.y -= (-0.52 + baseH);
+    q /= sc;
+    // Cuerpo muscular bajo y ancho + doble cresta dorsal serrada (osteodermos)
+    vec3 bq = vec3(q.x, q.y * 1.48, q.z * 0.86);
+    float body = sdTaperedCapsule(bq, vec3(-0.48, 0.0, 0.0), vec3(0.46, 0.02, 0.0), 0.145, 0.175);
+    float scutes = (q.y > 0.04 && abs(q.z) < 0.11 && q.x > -1.35 && q.x < 0.42) ? (sin(q.x * 28.0) * 0.011 * smoothstep(0.11, 0.02, abs(q.z))) : 0.0;
+    // Cráneo plano con arcos superciliares y hocico ancho en V (NO cilindro!)
+    vec3 hq = q - vec3(0.56, 0.04, 0.0);
+    float skull = sdEllipsoid(hq, vec3(0.17, 0.085, 0.135));
+    float brow  = sdEllipsoid(vec3(hq.x - 0.04, hq.y - 0.065, abs(hq.z) - 0.065), vec3(0.055, 0.032, 0.032));
+    // Hocico superior aplanado en V + fosas nasales elevadas en la punta
+    vec3 sq = vec3(hq.x, (hq.y - 0.01) * 1.68, hq.z * 0.86);
+    float upperJaw = sdTaperedCapsule(sq, vec3(0.06, 0.0, 0.0), vec3(0.44, -0.01, 0.0), 0.112, 0.052);
+    float nostrils = sdEllipsoid(hq - vec3(0.42, 0.032, 0.0), vec3(0.032, 0.022, 0.042));
+    // Mandíbula inferior separada + dientes triangulares serrados
+    float jawOpen = 0.02 + mouth * 0.08;
+    vec3 lq = vec3(hq.x, (hq.y + 0.045) * 1.75, hq.z * 0.90);
+    float lowerJaw = sdTaperedCapsule(lq, vec3(0.04, 0.0, 0.0), vec3(0.41, -jawOpen, 0.0), 0.095, 0.042);
+    float teeth = (hq.x > 0.10 && hq.x < 0.40 && abs(hq.y + 0.02) < 0.035 && abs(hq.z) > 0.03) ? (sin(hq.x * 62.0) * 0.008) : 0.0;
+    // Cola látigo ondulada en S, comprimida lateralmente, ahusada hasta punta fina (r2=0.008, CERO bola!)
+    float tailWave = sin(q.x * 3.0 + uTime * 1.8) * 0.14 * smoothstep(-0.35, -1.35, q.x);
+    vec3 tq = vec3(q.x, q.y * 1.15, (q.z - tailWave) * 1.55);
+    float tail1 = sdTaperedCapsule(tq, vec3(-0.42, 0.01, 0.0), vec3(-0.96, -0.01, 0.0), 0.135, 0.058);
+    float tail2 = sdTaperedCapsule(tq, vec3(-0.94, -0.01, 0.0), vec3(-1.46, -0.02, 0.0), 0.058, 0.008);
+    // Patas reptilianas dobladas hacia afuera (muslo + antebrazo + garra)
+    vec3 qp = vec3(q.x, q.y, abs(q.z));
+    float fLeg = smin(sdTaperedCapsule(qp, vec3(0.28, -0.02, 0.12), vec3(0.32, -0.06, 0.25), 0.052, 0.038),
+                      sdTaperedCapsule(qp, vec3(0.32, -0.06, 0.25), vec3(0.38, -0.14, 0.27), 0.038, 0.024), 0.02);
+    float bLeg = smin(sdTaperedCapsule(qp, vec3(-0.28, -0.02, 0.12), vec3(-0.32, -0.06, 0.25), 0.058, 0.042),
+                      sdTaperedCapsule(qp, vec3(-0.32, -0.06, 0.25), vec3(-0.28, -0.14, 0.27), 0.042, 0.026), 0.02);
+    float d = smin(body, smin(tail1, tail2, 0.05), 0.06) - scutes;
+    d = smin(d, smin(min(skull, brow), min(min(upperJaw, nostrils), lowerJaw) - teeth, 0.025), 0.045);
+    d = smin(d, min(fLeg, bLeg), 0.03);
+    return d * sc;
+  }
+
+  // 5. CUADRÚPEDO UNIFICADO PARAMÉTRICO ORGÁNICO (Perros, Gatos, León, ELEFANTE=8, JIRAFA=9, CERDITO=11)
   float isElef = (speciesId > 7.5 && speciesId < 8.5) ? 1.0 : 0.0;
   float isJir  = (speciesId > 8.5 && speciesId < 9.5) ? 1.0 : 0.0;
   float isPig  = (speciesId > 10.5 && speciesId < 11.5) ? 1.0 : 0.0;
@@ -938,52 +1114,64 @@ float sdAnimal(vec3 p, float speciesId, float actionId) {
   float walk = sin(uTime * (isRun > 0.5 ? 9.0 : 2.4)) * (isRun > 0.5 ? 0.22 : (isSit + isLie + isWave > 0.5 ? 0.0 : 0.03));
   float hop  = (isJump > 0.5 ? abs(sin(uTime * 4.2)) * 0.30 : 0.0) + uComp[30] * 0.09;
   float mouth = clamp(uComp[29], 0.0, 1.0);
-  float baseH = (isCroc > 0.5 ? 0.14 : (isLie > 0.5 ? 0.18 : (isSit > 0.5 ? 0.30 : 0.40))) * legH;
+  float baseH = (isLie > 0.5 ? 0.18 : (isSit > 0.5 ? 0.30 : 0.40)) * legH;
   q.y -= (-0.52 + baseH + hop);
   q /= sc;
 
-  float spinePitch = (1.0 - isCroc) * (isSit * 0.46 + isWave * 0.40 + isJump * 0.20 - isRun * 0.08);
+  float spinePitch = isSit * 0.46 + isWave * 0.40 + isJump * 0.20 - isRun * 0.08;
   vec3 sq = q;
   sq.xy = rot2(-spinePitch) * sq.xy;
 
-  float halfL = (0.36 * bodyLen) + isCroc * 0.22;
-  float radBody = 0.19 + isPig * 0.07 + isElef * 0.12 - isCroc * 0.06;
-  float torso = sdCapsule(sq, vec3(-halfL, 0.0, 0.0), vec3(halfL, 0.03, 0.0), radBody);
+  float halfL = 0.36 * bodyLen;
+  float rChest = 0.205 + isPig * 0.06 + isElef * 0.12;
+  float rWaist = 0.155 + isPig * 0.08 + isElef * 0.11;
+  float torso = sdTaperedCapsule(sq, vec3(-halfL, -0.01, 0.0), vec3(halfL, 0.03, 0.0), rWaist, rChest);
 
-  float neckH = 0.28 + isJir * 0.58 - isCroc * 0.22 - isPig * 0.12;
+  float neckH = 0.28 + isJir * 0.58 - isPig * 0.12;
   vec3 headPos = vec3(halfL + 0.18 - isSit * 0.07, neckH + isSit * 0.12 - isLie * 0.08 + uComp[30] * 0.04, 0.0);
-  float neck = sdCapsule(q, vec3(halfL * 0.65, 0.06, 0.0), headPos, 0.11 - isJir * 0.03 + isElef * 0.07);
-  float head = sdEllipsoid(q - headPos, vec3(0.16 + isElef * 0.08, 0.15 + isElef * 0.08, 0.14 + isElef * 0.08));
-  // Hocico / Trompa de Elefante / Hocico largo de Cocodrilo / Mandíbula articulada!
-  vec3 snoutTip = headPos + vec3(0.10 + (0.18 * snoutL + isCroc * 0.24 + isElef * 0.16), -0.03 - isElef * 0.36, 0.0);
-  float upperSnout = sdCapsule(q, headPos + vec3(0.08, -0.02, 0.0), snoutTip, 0.065 + isPig * 0.015);
-  float lowerJaw = sdCapsule(q, headPos + vec3(0.06, -0.06, 0.0), headPos + vec3(0.06 + 0.15 * snoutL, -0.07 - mouth * 0.085, 0.0), 0.042);
+  float neck = sdTaperedCapsule(q, vec3(halfL * 0.65, 0.05, 0.0), headPos, 0.125 - isJir * 0.03 + isElef * 0.07, 0.092 - isJir * 0.02 + isElef * 0.06);
+  float head = sdEllipsoid(q - headPos, vec3(0.155 + isElef * 0.08, 0.145 + isElef * 0.08, 0.135 + isElef * 0.08));
+  // Hocico ahusado orgánico (o Trompa ahusada de Elefante) + mandíbula inferior
+  vec3 snoutTip = headPos + vec3(0.10 + (0.18 * snoutL + isElef * 0.16), -0.035 - isElef * 0.36, 0.0);
+  float upperSnout = sdTaperedCapsule(q, headPos + vec3(0.07, -0.015, 0.0), snoutTip, 0.078 + isPig * 0.012, 0.038 + isPig * 0.025);
+  float lowerJaw = sdTaperedCapsule(q, headPos + vec3(0.05, -0.055, 0.0), headPos + vec3(0.06 + 0.15 * snoutL, -0.068 - mouth * 0.085, 0.0), 0.048, 0.024);
 
-  vec3 ep = vec3(q.x - (headPos.x - 0.04), q.y - (headPos.y + mix(0.01, 0.15, earUp)), abs(q.z) - (mix(0.14, 0.08, earUp) + isElef * 0.12));
-  float ears = sdEllipsoid(ep, vec3(0.06, 0.11 + isElef * 0.10, 0.035 + isElef * 0.10));
-
-  float legLen = (isCroc > 0.5 ? 0.14 : (isLie > 0.5 ? 0.14 : (isSit > 0.5 ? 0.27 : 0.38))) * legH;
+  // Orejas triangulares ahusadas (NO bolas ovaladas!)
+  vec3 earBase = vec3(headPos.x - 0.04, headPos.y + mix(0.05, 0.10, earUp), mix(0.12, 0.07, earUp) + isElef * 0.09);
+  vec3 earTip  = earBase + vec3(-0.02, mix(-0.14, 0.14, earUp), mix(0.04, 0.02, earUp) + isElef * 0.14);
   vec3 qp = vec3(q.x, q.y, abs(q.z));
+  float ears = sdTaperedCapsule(qp, earBase, earTip, 0.048 + isElef * 0.08, 0.012 + isElef * 0.05);
+
+  // Patas articuladas de 2 segmentos ahusados (muslo grueso -> tobillo fino -> zarpa)
+  float legLen = (isLie > 0.5 ? 0.14 : (isSit > 0.5 ? 0.27 : 0.38)) * legH;
   float fTopX = halfL * 0.60 - isSit * 0.07;
   float fBotX = fTopX + walk + isLie * 0.24;
-  float fLeg = sdCapsule(qp, vec3(fTopX, isSit * 0.08 - 0.03, 0.11), vec3(fBotX, -legLen, 0.11), 0.052 + isElef * 0.04);
+  vec3 fKnee = vec3(mix(fTopX, fBotX, 0.5) - 0.02, -legLen * 0.52, 0.11);
+  float fLeg = smin(sdTaperedCapsule(qp, vec3(fTopX, isSit * 0.08 - 0.02, 0.11), fKnee, 0.064 + isElef * 0.04, 0.044 + isElef * 0.03),
+                    sdTaperedCapsule(qp, fKnee, vec3(fBotX, -legLen, 0.11), 0.043 + isElef * 0.03, 0.031 + isElef * 0.025), 0.02);
   if (isWave > 0.5) {
     float waveY = 0.16 + sin(uTime * 7.5) * 0.08;
-    fLeg = min(sdCapsule(q, vec3(fTopX, 0.06, -0.11), vec3(fTopX + 0.03, -legLen, -0.11), 0.052),
-               sdCapsule(q, vec3(fTopX, 0.08, 0.11), vec3(fTopX + 0.26, waveY, 0.14), 0.050));
+    fLeg = min(sdTaperedCapsule(q, vec3(fTopX, 0.06, -0.11), vec3(fTopX + 0.03, -legLen, -0.11), 0.060, 0.032),
+               sdTaperedCapsule(q, vec3(fTopX, 0.08, 0.11), vec3(fTopX + 0.26, waveY, 0.14), 0.055, 0.030));
   }
-  float fPaw = sdEllipsoid(qp - vec3(fBotX + 0.02, -legLen, 0.11), vec3(0.068, 0.035, 0.050));
+  float fPaw = sdEllipsoid(qp - vec3(fBotX + 0.025, -legLen, 0.11), vec3(0.064, 0.030, 0.046));
   float bBotX = (isSit + isWave > 0.5) ? (-halfL * 0.22) : (-halfL * 0.68 - walk);
-  float bLeg = sdCapsule(qp, vec3(-halfL * 0.60, -0.02 - isSit * 0.12, 0.11), vec3(bBotX, -legLen, 0.11), 0.056 + isElef * 0.04);
+  vec3 bKnee = vec3(mix(-halfL * 0.60, bBotX, 0.48) - 0.04, -legLen * 0.48, 0.11);
+  float bLeg = smin(sdTaperedCapsule(qp, vec3(-halfL * 0.60, -0.01 - isSit * 0.12, 0.11), bKnee, 0.072 + isElef * 0.04, 0.046 + isElef * 0.03),
+                    sdTaperedCapsule(qp, bKnee, vec3(bBotX, -legLen, 0.11), 0.044 + isElef * 0.03, 0.032 + isElef * 0.025), 0.02);
+  float bPaw = sdEllipsoid(qp - vec3(bBotX + 0.02, -legLen, 0.11), vec3(0.060, 0.028, 0.044));
 
+  // Cola ahusada hasta punta fina unida orgánicamente a la pelvis (sq) en las 6 posturas (CERO extremo esférico!)
   float wag = sin(uTime * (mouth > 0.05 || isWave > 0.5 ? 14.0 : 5.0)) * 0.08;
   float tFluff = max(1.0, uGroom[6]);
-  float tail = sdCapsule(q, vec3(-halfL - 0.06, 0.04 - isSit * 0.18, 0.0), vec3(-halfL - 0.28 - isCroc * 0.45 + 0.16 * tailC, 0.14 + 0.18 * tailC, wag), (0.042 + isCroc * 0.03) * tFluff);
+  float tail = sdTaperedCapsule(sq, vec3(-halfL + 0.04, 0.01, 0.0),
+                                    vec3(-halfL - 0.28 + 0.16 * tailC, 0.14 + 0.18 * tailC, wag),
+                                    0.050 * tFluff, 0.012 * tFluff);
 
-  float d = smin(smin(torso, neck, 0.08), head, 0.055);
-  d = smin(d, min(upperSnout, lowerJaw), 0.04);
-  d = smin(d, min(ears, tail), 0.035);
-  d = smin(d, min(min(fLeg, fPaw), bLeg), 0.045);
+  float d = smin(smin(torso, neck, 0.07), head, 0.05);
+  d = smin(d, min(upperSnout, lowerJaw), 0.035);
+  d = smin(d, min(ears, tail), 0.03);
+  d = smin(d, min(min(fLeg, fPaw), min(bLeg, bPaw)), 0.04);
   return d * sc;
 }
 
@@ -1030,19 +1218,21 @@ float sdHairTufts(vec3 p) {
   float thk = max(0.30, uGroom[2]);
   float curl = uGroom[3];
   if (gt < 1.5 && uComp[1] > 11.5) {
-    // Cabello humano en mechones fractales sobre la cabeza (0, 0.43, 0) + caída hasta len!
+    // Cabello humano en coronilla, lados y espalda (-X, +Y, ±Z) — NUNCA tapando el rostro frontal (+X)!
     vec3 h = p - vec3(0.0, 0.43, 0.0);
     float ang = atan(h.z, h.x);
-    float strandWave = sin(ang * (12.0 + uGroom[4] * 10.0) + h.y * (8.0 + curl * 22.0)) * (0.012 + thk * 0.018);
-    float crown = length(h - vec3(-0.02, 0.05, 0.0)) - (0.165 + strandWave);
-    // Caída de mechones traseros y laterales según largo (corto vs largo/ondulado/rizado)
-    float dropH = len * 0.46;
-    float fall = sdCapsule(h, vec3(-0.05, 0.06, 0.0), vec3(-0.08 - curl * 0.04, 0.06 - dropH, 0.0), 0.145 + strandWave);
-    // Despejar el rostro frontal (+X)
-    float dHair = max(min(crown, fall), -(h.x - 0.095));
+    float strandWave = sin(ang * (14.0 + uGroom[4] * 10.0) + h.y * (10.0 + curl * 22.0)) * (0.008 + thk * 0.012);
+    // Casquete superior y trasero que envuelve el cráneo sin tapar la cara
+    float crown = sdEllipsoid(h - vec3(-0.025, 0.045, 0.0), vec3(0.145 + strandWave, 0.145 + strandWave, 0.132 + strandWave));
+    // Caída de mechones traseros y laterales según largo (corto=nuca/bob, largo=hombros/espalda)
+    float dropH = max(0.06, (len - 0.18) * 0.42);
+    float fall = sdTaperedCapsule(h, vec3(-0.055, 0.03, 0.0), vec3(-0.085 - curl * 0.035, 0.03 - dropH, 0.0), 0.128 + strandWave, 0.095 + len * 0.03 + strandWave);
+    // Despejar COMPLETAMENTE el rostro frontal (+X): cortar todo lo que pase por delante de la frente/pómulos!
+    float faceCut = h.x - (0.042 + smoothstep(0.04, 0.11, h.y) * 0.055);
+    float dHair = max(smin(crown, fall, 0.035), faceCut);
     if (uGroom[5] > 0.5) {
-      // Primitiva Barba 3D esculpida
-      float beard = sdEllipsoid(h - vec3(0.11, -0.09, 0.0), vec3(0.085, 0.10 + thk * 0.04, 0.11)) + strandWave * 0.5;
+      // Primitiva Barba 3D esculpida solo en mentón y mandíbula inferior
+      float beard = sdEllipsoid(h - vec3(0.075, -0.095, 0.0), vec3(0.068, 0.072 + thk * 0.025, 0.082)) + strandWave * 0.4;
       dHair = min(dHair, beard);
     }
     return dHair;
@@ -1070,13 +1260,23 @@ vec2 mapScene(vec3 p) {
   if (dHair < dAni && dHair < dAni2 && dHair < dEnv && dHair < dProp) return vec2(dHair, 8.0);
   if (dAni2 < dAni && dAni2 < dEnv && dAni2 < dProp) return vec2(dAni2, 7.0);
   if (dProp < dAni && dProp < dEnv) return vec2(dProp, 5.0);
-  // Ojos (dEyes) y nariz (dNose) ligeros
-  if (uComp[1] > 1.5 && uComp[1] < 11.5 && abs(uComp[1] - 4.0) > 0.5 && abs(uComp[1] - 6.0) > 0.5) {
+  // Ojos (dEyes) y nariz (dNose) adaptados a Humano (12), Cocodrilo (7) y Cuadrúpedos
+  if (uComp[1] > 11.5) {
+    float sc = max(0.45, uComp[18]);
+    vec3 q = p1; q.y -= (-0.05); q /= sc;
+    float dEyes = (length(vec3(q.x, q.y, abs(q.z)) - vec3(0.102, 0.502, 0.044)) - 0.018) * sc;
+    if (dEyes < dAni && dEyes < dEnv) return vec2(dEyes, 3.0);
+  } else if (uComp[1] > 6.5 && uComp[1] < 7.5) {
+    float sc = max(0.45, uComp[18]);
+    vec3 q = p1; q.y -= (-0.52 + 0.14 * max(0.35, uComp[13])); q /= sc;
+    float dEyes = (length(vec3(q.x, q.y, abs(q.z)) - vec3(0.56, 0.105, 0.068)) - 0.022) * sc;
+    if (dEyes < dAni && dEyes < dEnv) return vec2(dEyes, 3.0);
+  } else if (uComp[1] > 1.5 && uComp[1] < 11.5 && abs(uComp[1] - 4.0) > 0.5 && abs(uComp[1] - 6.0) > 0.5) {
     float sc = max(0.45, uComp[18]);
     vec3 q = p1; q.y -= (-0.52 + 0.40 * max(0.35, uComp[13])); q /= sc;
     vec3 hp = vec3(0.36 * max(0.55, uComp[12]) + 0.18, 0.28, 0.0);
     float dEyes = (length(vec3(q.x, q.y, abs(q.z)) - (hp + vec3(0.11, 0.04, 0.08))) - 0.025) * sc;
-    float dNose = (length(q - (hp + vec3(0.10 + 0.18 * max(0.25, uComp[14]), -0.02, 0.0))) - 0.034) * sc;
+    float dNose = (length(q - (hp + vec3(0.10 + 0.18 * max(0.25, uComp[14]), -0.02, 0.0))) - 0.030) * sc;
     if (dEyes < dAni && dEyes < dEnv) return vec2(dEyes, 3.0);
     if (dNose < dAni && dNose < dEnv) return vec2(dNose, 4.0);
   }
@@ -1093,6 +1293,40 @@ vec3 calcNormal(vec3 p) {
 }
 
 vec3 getAnimalAlbedo(vec3 p, vec3 n) {
+  // Material Realista Humano (Piel natural, cejas, labios, rubor y ropa con tela real — CERO manchas de perro!)
+  if (uComp[1] > 11.5) {
+    float isFem = uGroom[14];
+    float y = p.y + 0.05;
+    vec3 skin = vec3(0.91, 0.72, 0.59) - vec3(0.04, 0.03, 0.02) * noise2(p.xy * 18.0);
+    // Cabeza, cuello y manos/brazos -> piel con rasgos faciales (cejas, labios, rubor)
+    if (y > 0.275 || (abs(p.z) > 0.145 && y < 0.14 && y > -0.15)) {
+      if (y > 0.32 && p.x > 0.065) {
+        // Cejas curvadas sobre los ojos
+        float brow = smoothstep(0.014, 0.004, abs(y - (0.530 - abs(abs(p.z) - 0.044) * 0.22))) * step(abs(abs(p.z) - 0.044), 0.028);
+        skin = mix(skin, vec3(uGroom[8], uGroom[9], uGroom[10]) * 0.65, brow * 0.85);
+        // Labios esculpidos
+        float lip = smoothstep(0.013, 0.004, abs(y - 0.415)) * smoothstep(0.038, 0.016, abs(p.z));
+        vec3 lipCol = isFem > 0.5 ? vec3(0.78, 0.28, 0.34) : vec3(0.72, 0.45, 0.40);
+        skin = mix(skin, lipCol, lip * 0.82);
+        // Rubor suave en mejillas
+        float blush = smoothstep(0.055, 0.015, length(vec2(y - 0.455, abs(p.z) - 0.058)));
+        skin = mix(skin, vec3(0.92, 0.58, 0.54), blush * (isFem > 0.5 ? 0.24 : 0.10));
+      }
+      return skin;
+    }
+    // Calzado
+    if (y < -0.475) return vec3(0.14, 0.12, 0.13);
+    // Ropa con micro-trama textil
+    float weave = (noise2(p.xy * 42.0 + p.z * 32.0) - 0.5) * 0.05;
+    if (isFem > 0.5) {
+      // Vestido/blusa elegante vino/coral + falda/pantalón estilizado
+      vec3 topCol = vec3(0.68, 0.16, 0.26) + weave;
+      vec3 botCol = (y > -0.22) ? vec3(0.62, 0.14, 0.24) + weave : skin;
+      return (y > -0.02) ? topCol : botCol;
+    }
+    // Hombre: camiseta azul marino + pantalón gris/denim oscuro
+    return (y > -0.04) ? (vec3(0.16, 0.30, 0.52) + weave) : (vec3(0.18, 0.20, 0.25) + weave);
+  }
   vec3 c1 = vec3(uComp[20], uComp[21], uComp[22]);
   vec3 c2 = vec3(uComp[23], uComp[24], uComp[25]);
   vec3 c3 = vec3(uComp[26], uComp[27], uComp[28]);
@@ -1131,7 +1365,49 @@ vec3 getAnimalAlbedo(vec3 p, vec3 n) {
 
 vec3 getEnvAlbedo(vec3 p, vec3 n, float envId) {
   if (envId < 1.5) return mix(vec3(0.04, 0.26, 0.46), vec3(0.86, 0.94, 0.98), smoothstep(0.10, 0.18, p.y + 0.55) * 0.65);
-  if (envId < 2.5) return vec3(0.14, 0.36, 0.15);
+  if (envId > 5.5 && envId < 6.5) {
+    // CIUDAD: Asfalto con líneas amarillas viales, aceras de concreto y edificios con ventanas iluminadas
+    if (p.y > -0.45) {
+      vec2 win = fract(vec2((p.x + p.z) * 3.2, p.y * 4.2));
+      float isWin = step(0.18, win.x) * step(win.x, 0.82) * step(0.22, win.y) * step(win.y, 0.78) * step(0.2, 1.0 - abs(n.y));
+      float lit = step(0.45, hash21(floor(vec2((p.x + p.z) * 3.2, p.y * 4.2))));
+      vec3 facade = mix(vec3(0.26, 0.29, 0.34), vec3(0.42, 0.46, 0.52), hash21(floor(p.xz / 2.2)));
+      vec3 glass = mix(vec3(0.16, 0.24, 0.34), vec3(0.95, 0.84, 0.56), lit * (0.35 + uComp[4] * 0.65));
+      return mix(facade, glass, isWin);
+    }
+    if (abs(p.x) > 1.38 && abs(p.z) > 1.38) return vec3(0.56, 0.58, 0.60) * (0.94 + 0.06 * noise2(p.xz * 8.0));
+    float dashX = step(0.45, fract(p.z * 0.8)) * step(abs(p.x), 0.045);
+    float dashZ = step(0.45, fract(p.x * 0.8)) * step(abs(p.z), 0.045);
+    float edgeLine = step(1.26, abs(p.x)) * step(abs(p.x), 1.33);
+    vec3 road = vec3(0.14, 0.15, 0.17) + (noise2(p.xz * 18.0) - 0.5) * 0.03;
+    road = mix(road, vec3(0.92, 0.76, 0.16), max(dashX, dashZ));
+    return mix(road, vec3(0.86, 0.88, 0.90), edgeLine);
+  }
+  if (envId > 7.5) {
+    // CAMPO + CASA FINCA: Tejas terracota, paredes blancas con ventanas/puerta, cerca de madera, árboles y camino rural
+    vec3 fh = p - vec3(-1.95, 0.08, -2.85);
+    if (abs(fh.x) < 1.15 && abs(fh.z) < 0.90 && fh.y > -0.65) {
+      if (fh.y > 0.58) return vec3(0.68, 0.24, 0.14) * (0.90 + 0.15 * sin(fh.x * 24.0)); // Tejas rojas
+      // Puerta de madera y ventanas cálidas en la fachada frontal
+      float door = step(abs(fh.x), 0.18) * step(fh.y, 0.08) * step(-0.62, fh.y);
+      float win = step(abs(abs(fh.x) - 0.52), 0.16) * step(abs(fh.y - 0.12), 0.16);
+      vec3 wall = vec3(0.93, 0.90, 0.84);
+      wall = mix(wall, vec3(0.42, 0.24, 0.12), door);
+      return mix(wall, vec3(0.96, 0.84, 0.52), win);
+    }
+    if (abs(p.z + 1.75) < 0.12 && p.y > -0.52) return vec3(0.48, 0.30, 0.16); // Cerca de madera
+    if (p.z < -1.9 && p.x > 0.35 && p.y > -0.35) {
+      return (p.y > 0.18) ? vec3(0.14, 0.42, 0.14) * (0.85 + 0.25 * noise2(p.xz * 4.0)) : vec3(0.36, 0.23, 0.13);
+    }
+    float isPath = 1.0 - smoothstep(0.42, 0.85, abs(p.x - 0.15));
+    vec3 grass = mix(vec3(0.18, 0.48, 0.16), vec3(0.28, 0.58, 0.20), noise2(p.xz * 1.4));
+    vec3 dirt = vec3(0.56, 0.42, 0.26) * (0.90 + 0.15 * noise2(p.xz * 9.0));
+    return mix(grass, dirt, isPath);
+  }
+  if (envId < 2.5) {
+    if (p.y > -0.25 && length(p.xz) > 1.85) return (p.y > 0.15) ? vec3(0.08, 0.30, 0.12) : vec3(0.32, 0.20, 0.11);
+    return mix(vec3(0.12, 0.34, 0.14), vec3(0.20, 0.42, 0.16), noise2(p.xz * 2.0));
+  }
   if (envId < 3.5) return mix(vec3(0.34, 0.36, 0.40), vec3(0.92, 0.95, 0.98), smoothstep(0.25, 0.75, p.y));
   if (envId < 4.5) return vec3(0.84, 0.66, 0.38);
   if (envId < 5.5) return vec3(0.20, 0.50, 0.22);
@@ -1144,9 +1420,12 @@ void main() {
   vec3 skyTop = vec3(uComp[6], uComp[7], uComp[8]);
   vec3 skyHor = vec3(uComp[9], uComp[10], uComp[11]);
 
-  float dist = 2.85 / max(0.35, uZoom);
-  vec3 ro = vec3(sin(uOrbit.x) * dist, 0.55 + uOrbit.y * 1.4, cos(uOrbit.x) * dist);
-  vec3 ww = normalize(vec3(0.0, 0.02, 0.0) - ro);
+  float camMode = uComp[46];
+  float baseDist = (camMode > 1.5) ? 4.45 : ((camMode > 0.5) ? 1.02 : 2.85);
+  float dist = baseDist / max(0.35, uZoom);
+  float camH = (camMode > 1.5) ? 0.85 : ((camMode > 0.5) ? 0.28 : 0.55);
+  vec3 ro = vec3(sin(uOrbit.x) * dist, camH + uOrbit.y * 1.4, cos(uOrbit.x) * dist);
+  vec3 ww = normalize(vec3(0.0, (camMode > 0.5 && camMode < 1.5) ? 0.08 : 0.02, 0.0) - ro);
   vec3 uu = normalize(cross(ww, vec3(0.0, 1.0, 0.0)));
   vec3 rd = normalize(uv.x * uu + uv.y * cross(uu, ww) + 1.55 * ww);
   vec3 lightDir = normalize(vec3(0.65, mix(0.85, 0.22, tod), 0.55));
@@ -1168,8 +1447,11 @@ void main() {
     vec3 propAlb = (uComp[33] < 1.5) ? vec3(0.90, 0.76, 0.34)
       : ((uComp[33] < 2.5) ? vec3(0.52, 0.32, 0.16) : vec3(0.74, 0.24, 0.18));
     vec3 hairAlb = vec3(uGroom[8], uGroom[9], uGroom[10]) * (0.85 + 0.30 * noise2(vec2(p.x * 35.0, p.y * 18.0 + p.z * 35.0)));
-    // Iris Real (matId==3): color del iris (uGroom[11..13]) + pupila oscura!
-    vec3 irisCol = mix(vec3(0.03, 0.03, 0.04), vec3(uGroom[11], uGroom[12], uGroom[13]), smoothstep(0.45, 0.85, max(dot(n, -rd), 0.0)));
+    // Iris Real (matId==3): esclerótica blanca + iris de color (uGroom[11..13]) + pupila negra!
+    float eyeFront = (uComp[1] > 11.5) ? max(n.x, 0.0) : max(dot(n, -rd), 0.0);
+    vec3 irisCol = (uComp[1] > 11.5)
+      ? mix(vec3(0.95, 0.94, 0.93), mix(vec3(uGroom[11], uGroom[12], uGroom[13]), vec3(0.02, 0.02, 0.03), smoothstep(0.88, 0.95, eyeFront)), smoothstep(0.68, 0.78, eyeFront))
+      : mix(vec3(0.03, 0.03, 0.04), vec3(uGroom[11], uGroom[12], uGroom[13]), smoothstep(0.45, 0.85, eyeFront));
     vec3 alb = (matId > 7.5) ? hairAlb
       : ((matId > 6.5) ? vec3(uComp[36], uComp[37], uComp[38])
       : ((matId > 5.5) ? vec3(0.88, 0.96, 1.0)
@@ -1181,14 +1463,26 @@ void main() {
 
     if (styleId < 0.5) {
       vec3 amb = mix(skyHor, skyTop, 0.5) * 0.34;
+      // LOD Fractal de Piel y Micro-Poros al hacer ZOOM (aparecen poros, arrugas finas y Subsurface Scattering!)
+      float microLod = smoothstep(2.2, 0.35, t);
+      float isHumanSkin = (uComp[1] > 11.5 && matId > 1.5 && matId < 2.5 && (p.y + 0.05) > 0.275) ? 1.0 : 0.0;
+      if (isHumanSkin > 0.5 && microLod > 0.02) {
+        float pore1 = noise2(p.xy * 190.0 + p.z * 170.0) - 0.5;
+        float pore2 = noise2(p.zy * 340.0 + p.x * 260.0) - 0.5;
+        n = normalize(n + vec3(pore1, pore2, pore1 - pore2) * (0.085 * microLod));
+        diff = max(dot(n, lightDir), 0.0);
+        alb *= (1.0 + pore1 * 0.055 * microLod);
+      }
+      // Subsurface Scattering (SSS) cálido rojizo en bordes de piel humana!
+      vec3 sss = vec3(0.95, 0.34, 0.18) * pow(clamp(dot(rd, lightDir) * 0.5 + 0.5, 0.0, 1.0), 2.2) * fresnel * (0.32 * isHumanSkin);
       // Iluminación Anisótropa Sedosa Kajiya-Kay para cabello/pelaje/melena!
       vec3 halfVec = normalize(lightDir - rd);
       vec3 tangent = normalize(cross(n, vec3(0.0, 0.0, 1.0) + vec3(0.01)));
       float tDotH = dot(tangent, halfVec);
       float kajiyaSpec = pow(sqrt(max(0.0, 1.0 - tDotH * tDotH)), 28.0) * uGroom[7] * (matId > 7.5 || (matId > 1.5 && matId < 2.5) ? 0.42 : 0.0);
       float spec = pow(max(dot(reflect(-lightDir, n), -rd), 0.0), matId > 2.5 ? 88.0 : 26.0);
-      float specAmt = (matId > 2.5 && matId < 4.5) ? 0.95 : (uGroom[0] > 3.5 && uGroom[0] < 4.5 && matId > 1.5 ? 0.55 * uGroom[15] : 0.24);
-      vec3 shaded = alb * (amb + diff * vec3(1.05, 0.98, 0.90)) * contactShadow + vec3(0.95) * (spec * specAmt + kajiyaSpec);
+      float specAmt = (matId > 2.5 && matId < 4.5) ? 0.95 : (uGroom[0] > 3.5 && uGroom[0] < 4.5 && matId > 1.5 ? 0.55 * uGroom[15] : (isHumanSkin > 0.5 ? 0.14 : 0.24));
+      vec3 shaded = alb * (amb + diff * vec3(1.05, 0.98, 0.90)) * contactShadow + sss + vec3(0.95) * (spec * specAmt + kajiyaSpec);
       col = mix(shaded, skyHor, 1.0 - exp(-0.004 * t * t));
     } else if (styleId < 1.5) {
       float band = (diff > 0.62) ? 1.0 : ((diff > 0.22) ? 0.68 : 0.38);
@@ -1227,6 +1521,205 @@ void main() {
 }`;
 }
 
+/**
+ * Shader Modular Ultra-Ligero (~9 KB, compila en < 300 ms en ANGLE/D3D11!)
+ * Exclusivo para Interacciones Multi-Humano y Macro:
+ *   - imode=1: Primer Plano Macro Manos 5 Dedos + Arrugas + Anillo de Oro y Diamante
+ *   - imode=2: 2 Personas Dándose las Manos (Plano Entero)
+ *   - imode=3: Interior de Iglesia/Catedral 3D + Novia con Velo + Novio + Cura con Biblia Abierta
+ */
+function emitInteractionGlsl300() {
+  return `#version 300 es
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime;
+uniform vec2 uOrbit;
+uniform float uZoom;
+uniform float uComp[48];
+out vec4 fragColor;
+
+float hash21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),f.x),f.y);}
+float smin(float a,float b,float k){float h=clamp(0.5+0.5*(b-a)/k,0.0,1.0);return mix(b,a,h)-k*h*(1.0-h);}
+float sdTaperedCapsule(vec3 p,vec3 a,vec3 b,float r1,float r2){vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-5),0.0,1.0);return length(pa-ba*h)-mix(r1,r2,h);}
+float sdBox(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.0))+min(max(q.x,max(q.y,q.z)),0.0);}
+float sdTorus(vec3 p,vec2 t){return length(vec2(length(p.xz)-t.x,p.y))-t.y;}
+float sdEllipsoid(vec3 p,vec3 r){float k0=length(p/r),k1=length(p/(r*r));return k0*(k0-1.0)/max(k1,1e-5);}
+
+float sdHand5(vec3 p, float side) {
+  vec3 q = p; if (side < 0.0) q.x = -q.x;
+  float wrist = sdTaperedCapsule(q, vec3(-0.55,-0.02,0.0), vec3(-0.18,0.0,0.0), 0.115, 0.095);
+  float palm  = sdEllipsoid(q - vec3(-0.04,0.0,0.0), vec3(0.165,0.048,0.145));
+  float f1 = smin(sdTaperedCapsule(q, vec3(0.10,0.0,-0.092), vec3(0.22,-0.01,-0.100), 0.024, 0.019), sdTaperedCapsule(q, vec3(0.22,-0.01,-0.100), vec3(0.32,-0.035,-0.104), 0.019, 0.014), 0.008);
+  float f2 = smin(sdTaperedCapsule(q, vec3(0.11,0.005,-0.030), vec3(0.26,-0.005,-0.032), 0.026, 0.021), sdTaperedCapsule(q, vec3(0.26,-0.005,-0.032), vec3(0.39,-0.025,-0.034), 0.021, 0.015), 0.008);
+  float f3 = smin(sdTaperedCapsule(q, vec3(0.11,0.008,0.032), vec3(0.28,-0.004,0.034), 0.027, 0.022), sdTaperedCapsule(q, vec3(0.28,-0.004,0.034), vec3(0.42,-0.022,0.036), 0.022, 0.016), 0.008);
+  float f4 = smin(sdTaperedCapsule(q, vec3(0.10,0.004,0.092), vec3(0.25,-0.008,0.098), 0.026, 0.020), sdTaperedCapsule(q, vec3(0.25,-0.008,0.098), vec3(0.37,-0.030,0.102), 0.020, 0.015), 0.008);
+  float thumb = smin(sdTaperedCapsule(q, vec3(-0.04,-0.01,0.12), vec3(0.08,-0.035,0.195), 0.034, 0.026), sdTaperedCapsule(q, vec3(0.08,-0.035,0.195), vec3(0.19,-0.055,0.225), 0.026, 0.019), 0.010);
+  float crease = sin(q.x * 115.0) * 0.0018 * smoothstep(0.05, 0.18, q.x) * smoothstep(0.36, 0.24, q.x);
+  return smin(smin(wrist, palm, 0.035), min(min(f1, f2), min(min(f3, f4), thumb)), 0.014) + crease;
+}
+
+float sdMiniHuman(vec3 p, float isFem, float armReach, float isGown) {
+  float torso = sdTaperedCapsule(p, vec3(0.0,0.01,0.0), vec3(0.0,0.24,0.0), mix(0.115,0.082,isFem), mix(0.145,0.112,isFem));
+  float skirt = (isGown > 0.5)
+    ? sdTaperedCapsule(p, vec3(0.0,-0.49,0.0), vec3(0.0,0.02,0.0), 0.23, 0.095)
+    : sdTaperedCapsule(vec3(p.x,p.y,abs(p.z)), vec3(0.0,-0.06,0.075), vec3(0.0,-0.49,0.075), 0.066, 0.034);
+  float head = sdEllipsoid(p - vec3(0.0,0.44,0.0), vec3(0.105,0.125,0.100));
+  float neck = sdTaperedCapsule(p, vec3(0.0,0.24,0.0), vec3(0.0,0.35,0.0), 0.046, 0.040);
+  float aOut = sdTaperedCapsule(p, vec3(0.0,0.21,0.13), vec3(armReach,0.04,0.08), 0.042, 0.026);
+  float aIn  = sdTaperedCapsule(p, vec3(0.0,0.21,-0.13), vec3(armReach*0.65,0.02,-0.09), 0.042, 0.026);
+  return smin(smin(smin(torso, skirt, 0.04), smin(neck, head, 0.025), 0.03), min(aOut, aIn), 0.025);
+}
+
+// IGLESIA / CATEDRAL 3D: Piso mármol + alfombra roja + escalinatas + mesa del altar + retablo + columnas + cruz dorada + flores + velas + bancas
+float sdChurch3d(vec3 p) {
+  float stepH = (p.z < -0.58) ? 0.24 : ((p.z < -0.32) ? 0.12 : 0.0);
+  float floorD = p.y + 0.55 - stepH;
+  float altar = sdBox(p - vec3(0.0, -0.02, -0.82), vec3(0.95, 0.32, 0.26));
+  float backWall = sdBox(p - vec3(0.0, 0.95, -1.78), vec3(3.4, 2.2, 0.14));
+  float cols = sdTaperedCapsule(vec3(abs(p.x) - 1.08, p.y, p.z + 1.58), vec3(0.0,-0.55,0.0), vec3(0.0,2.25,0.0), 0.13, 0.11);
+  float crossD = min(sdBox(p - vec3(0.0, 1.18, -1.56), vec3(0.038, 0.34, 0.035)),
+                     sdBox(p - vec3(0.0, 1.30, -1.56), vec3(0.20, 0.038, 0.035)));
+  float flowers = sdEllipsoid(vec3(abs(p.x) - 0.85, p.y - 0.36, p.z + 0.88), vec3(0.24, 0.20, 0.22));
+  float candles = sdTaperedCapsule(vec3(abs(p.x) - 1.18, p.y, p.z + 0.92), vec3(0.0,-0.30,0.0), vec3(0.0,0.55,0.0), 0.045, 0.032);
+  float pews = 1e5;
+  if (abs(p.x) > 1.02 && p.z > 0.35 && p.z < 3.6) {
+    float pz = mod(p.z, 0.78) - 0.39;
+    pews = min(sdBox(vec3(abs(p.x) - 1.65, p.y + 0.24, pz), vec3(0.62, 0.24, 0.16)),
+               sdBox(vec3(abs(p.x) - 1.65, p.y + 0.04, pz + 0.13), vec3(0.62, 0.20, 0.04)));
+  }
+  return min(min(min(floorD, altar), min(backWall, cols)), min(min(crossD, flowers), min(candles, pews)));
+}
+
+vec2 mapScene(vec3 p) {
+  float imode = uComp[47];
+  if (imode < 1.5) {
+    float slide = 0.04 * sin(uTime * 1.4);
+    float dHands = min(sdHand5(p - vec3(-0.22, 0.06, 0.0), 1.0), sdHand5(p - vec3(0.28 + slide, 0.10, -0.02), -1.0));
+    vec3 rp = p - vec3(-0.02 + slide * 0.65, 0.055, -0.032);
+    float ring = sdTorus(vec3(rp.y, rp.x, rp.z), vec2(0.029, 0.0085));
+    float gem  = length(rp - vec3(0.0, 0.035, 0.0)) - 0.014;
+    if (gem < ring && gem < dHands) return vec2(gem, 11.0);
+    if (ring < dHands) return vec2(ring, 10.0);
+    return vec2(dHands, 9.0);
+  }
+  if (imode < 2.5) {
+    float dEnv = p.y + 0.55;
+    float shakeY = sin(uTime * 3.8) * 0.028;
+    float pMan = smin(sdMiniHuman(p - vec3(-0.36, -0.04, 0.0), 0.0, 0.36, 0.0),
+                      sdEllipsoid(p - vec3(0.0, shakeY, 0.08), vec3(0.065, 0.045, 0.055)), 0.02);
+    vec3 qw = p - vec3(0.36, -0.04, 0.0); qw.x = -qw.x;
+    float pWom = sdMiniHuman(qw, 1.0, 0.36, 1.0);
+    if (pMan < pWom && pMan < dEnv) return vec2(pMan, 12.0);
+    if (pWom < dEnv) return vec2(pWom, 13.0);
+    return vec2(dEnv, 1.0);
+  }
+  float dEnv = (uComp[0] > 8.5) ? sdChurch3d(p) : (p.y + 0.55);
+  float dVeil = sdTaperedCapsule(p, vec3(-0.34, 0.44, 0.12), vec3(-0.36, -0.50, 0.72), 0.11, 0.28);
+  float dBride = min(sdMiniHuman(p - vec3(-0.34, -0.02, 0.06), 1.0, 0.28, 1.0), dVeil);
+  vec3 qg = p - vec3(0.34, -0.02, 0.06); qg.x = -qg.x;
+  float dGroom = sdMiniHuman(qg, 0.0, 0.28, 0.0);
+  vec3 qp = p - vec3(0.0, 0.20, -1.08);
+  float dPriest = sdMiniHuman(vec3(qp.z, qp.y, -qp.x), 0.0, 0.24, 1.0);
+  vec3 bp = p - vec3(0.0, 0.34, -0.80);
+  float dBible = min(sdBox(vec3(bp.x + 0.075, bp.y - abs(bp.x)*0.25, bp.z), vec3(0.085, 0.018, 0.105)),
+                     sdBox(vec3(bp.x - 0.075, bp.y - abs(bp.x)*0.25, bp.z), vec3(0.085, 0.018, 0.105)));
+  float dBest = dEnv; float mId = 1.0;
+  if (dPriest < dBest) { dBest = dPriest; mId = 15.0; }
+  if (dBible < dBest)  { dBest = dBible;  mId = 10.0; }
+  if (dGroom < dBest)  { dBest = dGroom;  mId = 12.0; }
+  if (dBride < dBest)  { dBest = dBride;  mId = 14.0; }
+  return vec2(dBest, mId);
+}
+
+vec3 calcNormal(vec3 p) {
+  vec3 n = vec3(0.0);
+  for (int i = min(0, int(uTime * 0.0)); i < 4; i++) {
+    vec3 e = 0.5773 * (2.0 * vec3((((i + 3) >> 1) & 1), ((i >> 1) & 1), (i & 1)) - 1.0);
+    n += e * mapScene(p + 0.003 * e).x;
+  }
+  return normalize(n);
+}
+
+vec3 getChurchAlbedo(vec3 p) {
+  if (uComp[0] < 8.5) return mix(vec3(0.18, 0.48, 0.18), vec3(0.26, 0.56, 0.22), noise2(p.xz * 2.0));
+  if (p.z < -1.48 && abs(p.x) < 0.24 && p.y > 0.80) return vec3(0.96, 0.78, 0.24);
+  if (abs(abs(p.x) - 1.18) < 0.08 && abs(p.z + 0.92) < 0.08 && p.y > -0.32)
+    return (p.y > 0.48) ? vec3(1.0, 0.88, 0.45) : ((p.y > 0.15) ? vec3(0.96, 0.94, 0.88) : vec3(0.76, 0.60, 0.22));
+  if (abs(abs(p.x) - 0.85) < 0.30 && abs(p.z + 0.88) < 0.28 && p.y > 0.14)
+    return mix(vec3(0.18, 0.40, 0.18), vec3(0.97, 0.94, 0.92), step(0.45, noise2(p.xy * 18.0 + p.z * 14.0)));
+  if (abs(p.x) < 0.98 && abs(p.z + 0.82) < 0.28 && p.y > -0.34 && p.y < 0.33)
+    return (p.y > 0.22) ? vec3(0.98, 0.97, 0.95) : mix(vec3(0.90, 0.88, 0.84), vec3(0.84, 0.68, 0.26), step(abs(p.x), 0.18) * step(abs(p.y + 0.02), 0.16));
+  if (abs(p.x) > 1.00 && p.z > 0.32 && p.y > -0.50 && p.y < 0.26) return vec3(0.42, 0.23, 0.11);
+  if (p.z < -1.42) {
+    float archGold = smoothstep(0.06, 0.01, abs(length(vec2(p.x, p.y - 0.70)) - 1.12));
+    return mix(vec3(0.93, 0.89, 0.80), vec3(0.84, 0.68, 0.28), archGold * 0.85 + step(0.92, abs(p.x)) * step(abs(p.x), 1.24) * 0.28);
+  }
+  if (abs(p.x) < 0.52 && p.z > -0.60) return vec3(0.72, 0.11, 0.12) * (0.94 + 0.06 * noise2(p.xz * 12.0));
+  return vec3(0.88, 0.85, 0.80) * (0.94 + 0.06 * sin(p.x * 6.0 + p.z * 4.0));
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
+  float camMode = uComp[46];
+  float baseDist = (camMode > 1.5) ? 3.85 : ((camMode > 0.5) ? 1.02 : 2.65);
+  float dist = baseDist / max(0.35, uZoom);
+  float camH = (camMode > 1.5) ? 0.78 : ((camMode > 0.5) ? 0.28 : 0.48);
+  vec3 ro = vec3(sin(uOrbit.x) * dist, camH + uOrbit.y * 1.4, cos(uOrbit.x) * dist);
+  vec3 ww = normalize(vec3(0.0, (camMode > 0.5 && camMode < 1.5) ? 0.08 : 0.14, (uComp[47] > 2.5 ? -0.45 : 0.0)) - ro);
+  vec3 uu = normalize(cross(ww, vec3(0.0, 1.0, 0.0)));
+  vec3 rd = normalize(uv.x * uu + uv.y * cross(uu, ww) + 1.55 * ww);
+  vec3 skyTop = vec3(uComp[6], uComp[7], uComp[8]);
+  vec3 skyHor = vec3(uComp[9], uComp[10], uComp[11]);
+  vec3 lightDir = normalize(vec3(0.45, 0.88, 0.55));
+  vec3 col = mix(skyHor, skyTop, clamp(rd.y * 1.4 + 0.15, 0.0, 1.0));
+
+  float t = 0.0, matId = 0.0;
+  for (int i = min(0, int(uTime * 0.0)); i < 56; i++) {
+    vec2 h = mapScene(ro + rd * t);
+    if (h.x < 0.0025) { matId = h.y; break; }
+    t += h.x * 0.90;
+    if (t > 18.0) break;
+  }
+  if (matId > 0.5) {
+    vec3 p = ro + rd * t;
+    vec3 n = calcNormal(p);
+    // LOD Microscópico por Distancia (al hacer ZOOM 2x..12x aparecen poros reales, arrugas en nudillos, uñas y SSS de piel!)
+    float microLod = smoothstep(2.2, 0.28, t);
+    float isSkin = (matId > 8.5 && matId < 9.5) ? 1.0 : ((matId > 11.5 && matId < 15.5 && p.y > 0.30) ? 0.85 : 0.0);
+    float isNail = (matId > 8.5 && matId < 9.5 && n.y > 0.55 && abs(p.x) < 0.22 && abs(p.x) > 0.11) ? smoothstep(0.55, 0.85, n.y) : 0.0;
+    if (isSkin > 0.5 && microLod > 0.02) {
+      float poreA = noise2(p.xz * 220.0 + p.y * 180.0) - 0.5;
+      float poreB = noise2(p.xy * 420.0 + p.z * 320.0) - 0.5;
+      float wrinkle = sin(p.x * 135.0 + poreA * 3.0) * smoothstep(0.02, 0.14, abs(p.x));
+      n = normalize(n + vec3(poreA * 0.10 + wrinkle * 0.09, poreB * 0.09, (poreA - poreB) * 0.08) * microLod * (1.0 - isNail));
+    }
+    float diff = max(dot(n, lightDir), 0.0);
+    float fresnel = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
+    float ao = clamp(0.48 + 0.52 * (mapScene(p + n * 0.035).x / 0.035), 0.40, 1.0);
+    vec3 skinBase = vec3(0.90, 0.71, 0.58)
+      - vec3(0.07, 0.06, 0.05) * smoothstep(0.35, 0.92, sin(p.x * 135.0) * 0.5 + 0.5) * (0.45 + 0.55 * microLod)
+      - vec3(0.04, 0.03, 0.02) * (noise2(p.xz * 220.0) - 0.5) * microLod;
+    skinBase = mix(skinBase, vec3(0.96, 0.82, 0.78), isNail * 0.72);
+    vec3 alb = (matId > 14.5) ? ((p.y > 0.48) ? vec3(0.90,0.72,0.58) : ((abs(p.x)<0.065 && p.y<0.44) ? vec3(0.86,0.70,0.24) : vec3(0.96,0.95,0.92)))
+      : ((matId > 13.5) ? ((p.y > 0.34 && p.z < 0.12) ? ((p.y > 0.42) ? vec3(0.28,0.18,0.12) : vec3(0.91,0.73,0.60)) : (vec3(0.98,0.97,0.99) - vec3(0.03)*noise2(p.xy*120.0)*microLod))
+      : ((matId > 12.5) ? ((p.y > 0.24) ? vec3(0.91,0.73,0.60) : vec3(0.68,0.16,0.26))
+      : ((matId > 11.5) ? ((p.y > 0.34) ? ((p.y > 0.44) ? vec3(0.10,0.09,0.10) : vec3(0.89,0.70,0.56)) : ((abs(p.x-0.34)<0.04 && p.y>0.08 && p.y<0.26) ? vec3(0.96) : vec3(0.11,0.15,0.24)))
+      : ((matId > 10.5) ? vec3(0.95,0.98,1.0)
+      : ((matId > 9.5)  ? (uComp[47] > 2.5 ? ((p.y > 0.35) ? vec3(0.96,0.93,0.85) : vec3(0.24,0.14,0.10)) : vec3(0.95,0.78,0.26))
+      : ((matId > 8.5)  ? skinBase
+      : getChurchAlbedo(p)))))));
+    vec3 amb = mix(skyHor, skyTop, 0.5) * 0.42;
+    vec3 sss = vec3(0.96, 0.36, 0.20) * pow(clamp(dot(rd, lightDir) * 0.5 + 0.5, 0.0, 1.0), 2.2) * fresnel * (0.34 * isSkin);
+    float spec = pow(max(dot(reflect(-lightDir, n), -rd), 0.0), (matId > 9.5 && matId < 11.5) ? 96.0 : (isNail > 0.3 ? 64.0 : 28.0));
+    float specAmt = (matId > 9.5 && matId < 11.5) ? 0.95 : (isNail > 0.3 ? 0.55 : (isSkin > 0.5 ? 0.16 : 0.20));
+    col = alb * (amb + diff * vec3(1.04, 0.98, 0.90)) * ao + sss + vec3(1.0, 0.96, 0.88) * spec * specAmt;
+    col = pow(clamp(col / (col + vec3(0.42)) * 1.28, 0.0, 1.0), vec3(0.92));
+  }
+  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}`;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     PHS_WAVE_DIM,
@@ -1239,6 +1732,7 @@ if (typeof module !== 'undefined' && module.exports) {
     normalizeSpeciesText,
     extractVisualFeaturesFromRgba,
     PhasorSpeciesBankZeroGC,
-    emitCompositionalGlsl300
+    emitCompositionalGlsl300,
+    emitInteractionGlsl300
   };
 }
